@@ -36,7 +36,9 @@ describe('Drupal.behaviors.bundleClassGenerator', () => {
       Drupal.behaviors.bundleClassGenerator.attach(document);
 
       const el = document.querySelector('[data-bundle_class_generator-time]');
-      expect(el.classList.contains('bundle_class_generator-processed')).toBe(true);
+      expect(el.classList.contains('bundle_class_generator-processed')).toBe(
+        true,
+      );
       expect(el.textContent).toBe(
         Drupal.behaviors.bundleClassGenerator.formatLoadTime(mockDate),
       );
