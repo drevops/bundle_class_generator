@@ -1,0 +1,47 @@
+<?php
+
+/**
+ * @file
+ * Code for bundle_class_generator module.
+ *
+ * Adds a <noscript> tag holding the text set in the configuration form,
+ * shown only when JavaScript is disabled, plus a
+ * div[data-bundle_class_generator-time] element that js/bundle_class_generator.js fills
+ * with the page load time. Attaches the bundle_class_generator/global library to
+ * every page.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Implements hook_page_attachments().
+ */
+function bundle_class_generator_page_attachments(array &$attachments): void {
+  $attachments['#attached']['library'][] = 'bundle_class_generator/global';
+}
+
+/**
+ * Implements hook_page_bottom().
+ */
+function bundle_class_generator_page_bottom(array &$page_bottom): void {
+  /** @var \Drupal\bundle_class_generator\BundleClassGeneratorService $bundle_class_generator_service */
+  $bundle_class_generator_service = \Drupal::service('bundle_class_generator.service');
+
+  $text = $bundle_class_generator_service->getText();
+
+  if (!empty($text)) {
+    $page_bottom['bundle_class_generator'] = [
+      '#type' => 'html_tag',
+      '#tag' => 'noscript',
+      '#value' => $text,
+    ];
+  }
+
+  $page_bottom['bundle_class_generator_time'] = [
+    '#type' => 'html_tag',
+    '#tag' => 'div',
+    '#attributes' => [
+      'data-bundle_class_generator-time' => TRUE,
+    ],
+  ];
+}

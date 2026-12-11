@@ -1,0 +1,28 @@
+{
+    "name": "drupal/bundle_class_generator",
+    "description": "Generates bundle classes, interfaces and traits for Drupal entities.",
+    "type": "drupal-module",
+    "license": "GPL-2.0-or-later",
+    "authors": [
+        {
+            "name": "Your Name",
+            "email": "bundle_class_generator@yourusername.com",
+            "homepage": "https://www.drupal.org/u/yourusername",
+            "role": "Maintainer"
+        }
+    ],
+    "homepage": "https://drupal.org/project/bundle_class_generator",
+    "support": {
+        "issues": "https://drupal.org/project/issues/bundle_class_generator",
+        "source": "https://git.drupalcode.org/project/bundle_class_generator"
+    },
+    "require": {
+        "php": ">=8.3"
+    },
+    "require-dev": {
+        "drupal/masquerade": "^2.2"
+    },
+    "suggest": {
+        "drupal/linkit": "Pick internal and external links in the text editor."
+    }
+}

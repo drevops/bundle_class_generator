@@ -1,0 +1,5 @@
+bundle_class_generator.settings_form:
+  title: 'Bundle Class Generator'
+  description: 'Bundle Class Generator Settings'
+  route_name: bundle_class_generator.settings_form
+  parent: system.admin_config_development

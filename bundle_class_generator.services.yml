@@ -1,0 +1,5 @@
+services:
+  bundle_class_generator.service:
+    class: Drupal\bundle_class_generator\BundleClassGeneratorService
+    arguments:
+      - '@config.factory'

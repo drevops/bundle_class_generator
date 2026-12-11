@@ -1,0 +1,9 @@
+name: Bundle Class Generator
+type: module
+description: Generates bundle classes, interfaces and traits for Drupal entities.
+package: Testing
+core_version_requirement: ^11
+
+dependencies:
+  - drupal:config
+  - drupal:user

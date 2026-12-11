@@ -1,0 +1,26 @@
+<?php
+
+/**
+ * @file
+ * Install and uninstall functions for bundle_class_generator module.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Implements hook_install().
+ */
+function bundle_class_generator_install(): void {
+  // Set default configuration values.
+  $config = \Drupal::configFactory()->getEditable('bundle_class_generator.settings');
+  $config->set('text', 'Default content to be displayed if JS is disabled.')->save();
+
+  \Drupal::service('router.builder')->rebuild();
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function bundle_class_generator_uninstall(): void {
+  \Drupal::configFactory()->getEditable('bundle_class_generator.settings')->delete();
+}

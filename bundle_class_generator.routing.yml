@@ -1,0 +1,9 @@
+bundle_class_generator.settings_form:
+  path: '/admin/config/development/bundle_class_generator'
+  defaults:
+    _form: '\Drupal\bundle_class_generator\Form\BundleClassGeneratorForm'
+    _title: 'Bundle Class Generator Settings'
+  requirements:
+    _permission: 'administer site configuration'
+  options:
+    _admin_route: TRUE

@@ -1,0 +1,16 @@
+/**
+ * @file
+ * Bundle Class Generator styles.
+ */
+
+[data-bundle_class_generator-time] {
+  color: #f00;
+  font-size: 0.875rem;
+  padding: 0.5rem;
+  text-align: center;
+}
+
+[data-bundle_class_generator-time].bundle_class_generator-processed {
+  opacity: 1;
+  transition: opacity 0.3s ease;
+}
