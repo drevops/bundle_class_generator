@@ -1,8 +1,0 @@
-global:
-  css:
-    component:
-      css/bundle_class_generator.css: {}
-  js:
-    js/bundle_class_generator.js: {}
-  dependencies:
-    - core/drupal
