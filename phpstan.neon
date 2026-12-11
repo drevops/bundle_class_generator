@@ -12,6 +12,9 @@ parameters:
 
   level: 7
 
+  # Prefer type checking over docblocks, which can become outdated.
+  treatPhpDocTypesAsCertain: false
+
   # PHPStan caches reflection data that embeds absolute paths into its own
   # PHAR. The default cache directory is shared by every project on the machine,
   # so entries left by a build that no longer exists break the next run. Keeping
@@ -40,6 +43,13 @@ parameters:
       # Rector writes them from the Drupal 11 set.
       messages:
         - '#^Attribute class PHPUnit\\Framework\\Attributes\\.+ does not exist\.$#'
+      reportUnmatched: false
+    -
+      # The generator tests read these fixture traits through reflection, so
+      # no class uses them.
+      identifier: trait.unused
+      paths:
+        - web/modules/custom/bundle_class_generator/tests/src/Unit/Fixtures/*
       reportUnmatched: false
 
   reportUnmatchedIgnoredErrors: false
