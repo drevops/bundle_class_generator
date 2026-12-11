@@ -6,9 +6,9 @@
  *
  * Adds a <noscript> tag holding the text set in the configuration form,
  * shown only when JavaScript is disabled, plus a
- * div[data-bundle_class_generator-time] element that js/bundle_class_generator.js fills
- * with the page load time. Attaches the bundle_class_generator/global library to
- * every page.
+ * div[data-bundle_class_generator-time] element that
+ * js/bundle_class_generator.js fills with the page load time. Attaches the
+ * bundle_class_generator/global library to every page.
  */
 
 declare(strict_types=1);

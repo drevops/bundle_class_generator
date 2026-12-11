@@ -11,9 +11,9 @@
             "role": "Maintainer"
         }
     ],
-    "homepage": "https://drupal.org/project/bundle_class_generator",
+    "homepage": "https://www.drupal.org/project/bundle_class_generator",
     "support": {
-        "issues": "https://drupal.org/project/issues/bundle_class_generator",
+        "issues": "https://www.drupal.org/project/issues/bundle_class_generator",
         "source": "https://git.drupalcode.org/project/bundle_class_generator"
     },
     "require": {

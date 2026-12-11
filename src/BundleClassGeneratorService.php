@@ -26,8 +26,8 @@ class BundleClassGeneratorService {
    * Returns the configured text with HTML tags stripped.
    *
    * @return string
-   *   The 'text' value of 'bundle_class_generator.settings', sanitized, or an empty
-   *   string when 'text' is not set.
+   *   The 'text' value of 'bundle_class_generator.settings', sanitized, or an
+   *   empty string when 'text' is not set.
    */
   public function getText(): string {
     $text = $this->configFactory->get('bundle_class_generator.settings')->get('text') ?? '';

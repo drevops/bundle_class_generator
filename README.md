@@ -1,5 +1,5 @@
 <div align="center">
-  <a href="" rel="noopener">
+  <a href="https://www.drupal.org/project/bundle_class_generator" rel="noopener">
   <img width=200px height=200px src="logo.png" alt="Bundle Class Generator logo"></a>
 </div>
 
@@ -9,6 +9,7 @@
 
 <div align="center">
 
+[![Drupal.org](https://img.shields.io/badge/Drupal.org-bundle__class__generator-0678BE?logo=drupal)](https://www.drupal.org/project/bundle_class_generator)
 [![GitHub Issues](https://img.shields.io/github/issues/drevops/bundle_class_generator.svg)](https://github.com/drevops/bundle_class_generator/issues)
 [![GitHub Pull Requests](https://img.shields.io/github/issues-pr/drevops/bundle_class_generator.svg)](https://github.com/drevops/bundle_class_generator/pulls)
 [![Build, test and deploy](https://github.com/drevops/bundle_class_generator/actions/workflows/test.yml/badge.svg)](https://github.com/drevops/bundle_class_generator/actions/workflows/test.yml)
