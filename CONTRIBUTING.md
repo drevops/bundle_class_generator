@@ -50,8 +50,8 @@ To build another Drupal version, set `DRUPAL_VERSION` when you run the build:
 # Newest stable Drupal 11 release.
 DRUPAL_VERSION=11 vendor/bin/eddy-assemble
 
-# Newest Drupal 11.1.x patch release.
-DRUPAL_VERSION=11.1.0 vendor/bin/eddy-assemble
+# Newest Drupal 11.4.x patch release.
+DRUPAL_VERSION=11.4.0 vendor/bin/eddy-assemble
 
 # Newest Drupal 11 beta, release candidate or stable release.
 DRUPAL_VERSION=11@beta vendor/bin/eddy-assemble
