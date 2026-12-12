@@ -36,9 +36,12 @@ Run the linters and the tests with the commands that `CONTRIBUTING.md` lists.
 ## Project Structure
 
 **Key Directories:**
-- `src/` - Extension source code (services, forms, etc.)
-- `tests/src/` - PHPUnit tests (Unit/, Kernel/, Functional/)
-- `config/schema/` - Configuration schema definitions
+- `src/` - Extension source code: the plan, registry, generator, merge and analysis services, and the Drush commands in `src/Drush/Commands/`
+- `templates/` - Twig templates the generator renders into PHP files
+- `tests/src/` - PHPUnit tests (Unit/, Kernel/)
+- `tests/fixtures/`, `tests/modules/`, `tests/src/Unit/Fixtures/` - Fixture config, test modules and fixture code the tests read
+- `docs/` - Module documentation: the manifest reference and the maintenance workflows
+- `skills/` - The AI agent skill that drives the Drush commands
 - `build/` - Assembled Drupal codebase (symlinked extension)
 - `vendor/` - The installed `drevops/eddy-tooling` package, whose commands (`vendor/bin/eddy-*`) assemble, start, provision and deploy the extension. Not committed and not part of the extension
 - `scripts/eddy-tooling` - Installs the tooling package into `vendor/` from the constraint in `composer.dev.json`. CI runs it before the tooling commands
@@ -46,10 +49,10 @@ Run the linters and the tests with the commands that `CONTRIBUTING.md` lists.
 
 ## Architecture
 
-- **Service-based architecture**: Main functionality in services registered via `*.services.yml`
-- **Configuration-driven**: Uses Drupal configuration system with schema validation
-- **Test coverage**: Unit, kernel, and functional test examples provided
-- **Form integration**: Admin forms in `src/Form/` for configuration
+- **Drush-only tool**: The module has no UI, routes or configuration. The `bcg:*` Drush commands in `src/Drush/Commands/` are its only entry point
+- **Autowired services**: Each service in `bundle_class_generator.services.yml` is autowired and aliased by its class
+- **Plan-driven generation**: Each layer module holds a `bundle_class_generator.manifest.yml` with its plan and the hashes of the files the generator wrote, as `docs/manifest.md` describes
+- **PHP 8.4**: The module's code uses PHP 8.4 syntax. The code it generates stays compatible with PHP 8.3
 
 ## Environment Variables
 
@@ -88,7 +91,7 @@ Run the linters and the tests with the commands that `CONTRIBUTING.md` lists.
 
 - **GitHub Actions**: `.github/workflows/test.yml` and deployment
 - **Matrix testing**:
-  - Drupal 11 on PHP 8.3-8.5
+  - Drupal 11 on PHP 8.4-8.5
 - **Automated deployment**: Mirror to Drupal.org after CI passes, for branches and for version tags on the default branch
 - **Code scanning**: `.github/workflows/audit.yml` uploads OpenSSF Scorecard, CodeQL and Semgrep results to code scanning
 - **Workflow permissions**: Every workflow starts from `permissions: {}` and grants each job only what it needs

@@ -5,14 +5,14 @@ description: Use when a Drupal site needs bundle classes generated, refreshed af
 
 # Convert bundle classes
 
-Decide how fields group into concept interfaces, then let `bundle_class_generator` write the code. This skill makes the judgment calls. The Drush commands render, validate, merge and report, and decide nothing. Read the `bundle_class_generator` README first: it holds the manifest format, the merge states, the workflows and the validation errors.
+Decide how fields group into concept interfaces, then let `bundle_class_generator` write the code. This skill makes the judgment calls. The Drush commands render, validate, merge and report, and decide nothing. Read `docs/manifest.md` and `docs/workflows.md` in the `bundle_class_generator` module first: they hold the manifest format, the merge states, the workflows and the validation errors.
 
 Every Bash call is 1 simple command. Run Drush through the project's own wrapper, such as `ahoy drush` or `ddev drush`, wherever this skill shows `drush`. Scratch files go under `.artifacts/tmp/bcg/`.
 
 ## Inputs
 
 - Modules: the layer modules, such as `base_entity,site_entity`. Each layer module holds a `bundle_class_generator.manifest.yml` in its root. The plan lives in its `plan` section, and the generator owns every other key.
-- Workflow: how the project treats generated code, as the `bundle_class_generator` README describes. Use the project's documented choice. When it has none, ask the human in Phase 3.
+- Workflow: how the project treats generated code, as `docs/workflows.md` in the `bundle_class_generator` module describes. Use the project's documented choice. When it has none, ask the human in Phase 3.
   - Generate and consume: run every `bcg:generate` with `--modified=fail`.
   - Scaffold and own: run every `bcg:generate` with `--missing=keep-deleted`.
 - Mode, detected in Phase 1:

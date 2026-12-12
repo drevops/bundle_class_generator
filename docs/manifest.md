@@ -1,0 +1,118 @@
+# The manifest
+
+This page is the reference for `bundle_class_generator.manifest.yml`, the file that holds a layer's plan and the record of the files the generator wrote. Use it to look up a key, a merge state or a validation error. To regenerate code or keep hand edits, see [Maintain generated code](workflows.md).
+
+## Where manifests live
+
+Each layer module holds 1 `bundle_class_generator.manifest.yml` in its root directory. The generator reads the manifest of every module in the codebase, installed or not. Modules that depend on each other form 1 chain of layers, upstream first. A module that shares no dependency with the other layer modules forms a chain of its own.
+
+## Manifest keys
+
+The following table lists the top-level keys:
+
+| Key | Holds | Written by |
+|---|---|---|
+| `format` | The manifest format version, `1` | The generator |
+| `generated_at` | When the record last changed, in UTC. A run that changes nothing leaves it as it is | The generator |
+| `plan` | The layer's plan, described in [Plan keys](#plan-keys) | You, an AI agent or `bcg:export` |
+| `files` | A hash of each generated file and of each of its members | The generator |
+| `checksum` | A hash of `files`, so an edit by hand or a broken merge shows up | The generator |
+
+A member is an import, the docblock, the declaration, an interface, a trait use, a constant, a property or a method.
+
+## Plan keys
+
+The following table lists the keys of `plan`:
+
+| Key | Holds | Default |
+|---|---|---|
+| `scheme` | The class structure. `concept_trait` is the only one | `concept_trait` |
+| `namespace` | The root namespace of the generated code | `Drupal\<module>\Entity` |
+| `source` | Where fields are read from: `site` for the active configuration, or `dir` for a config directory | `site` |
+| `source_dir` | The config directory, relative to the Drupal root. Required when `source` is `dir` | None |
+| `registration` | `attribute` for `#[Bundle]` on each class, or `fill_in` for a generated `EntityBundleInfoAlterHook` | `fill_in` when `source` is `dir`, otherwise `attribute` |
+| `entity_types` | The entity types the layer covers, in the order the generated docblocks list them. Each entity type lists the field `prefixes` stripped from method names, such as `field_n_` | None |
+| `bundle_prefixes` | Bundle prefixes stripped from class names, such as `mytheme_` | None |
+| `concepts` | Each concept's `scope` (`shared` or an entity type), an optional `description` and its `methods`: a field per entity type for each method name | None |
+| `manual` | Concepts whose interface and traits are written by hand | None |
+| `id_getters` | Extra getters that return target IDs, such as `field_topics: TopicIds` | None |
+| `method_names` | Method names that differ from the field name, such as `field_role: Roles` | None |
+| `bundles` | Per bundle, such as `node.project`: a `class` name that differs from the bundle name, and hand-written `traits` | None |
+| `exclude` | Fields that get no accessor. Accepts wildcards, such as `field_meta_*` | None |
+
+The following plan reads node fields from a theme's config directory and declares 1 shared concept:
+
+```yaml
+plan:
+  scheme: concept_trait
+  source: dir
+  source_dir: themes/contrib/mytheme/config/install
+  entity_types:
+    node:
+      prefixes:
+        - field_n_
+    paragraph:
+      prefixes:
+        - field_p_
+  bundle_prefixes:
+    - mytheme_
+  concepts:
+    Summary:
+      scope: shared
+      methods:
+        SummaryText:
+          node: field_n_summary
+          paragraph: field_p_summary
+  exclude:
+    - field_n_metatags
+```
+
+The generator assigns concepts to bundles on its own. A bundle that carries every field of a concept from any layer implements that concept's interface and uses its trait. Each field belongs to the most upstream layer whose source ships it.
+
+To create the manifest of a module that already holds bundle classes, rebuild its plan from the code. The options carry what the code can't show:
+
+```bash
+drush bcg:export base_entity --source-dir=themes/contrib/mytheme/config/install --entity-types=node,paragraph --manual=Image
+```
+
+A new manifest records a fresh render, so code that differs from the render shows as `modified` until you regenerate. Add `--force` to rebuild an existing manifest. Settings you don't pass as options are kept from it.
+
+## Merge states
+
+The generator compares 3 versions of each file and member: the code on disk, the hash the manifest recorded at the last run and a fresh render. The following table lists the states and what a run does with each by default:
+
+| State | Meaning | Default action |
+|---|---|---|
+| `current` | The disk matches the render | None |
+| `stale` | Unedited since the last run, and the render differs | Writes the render |
+| `new` | The render adds it | Writes the render |
+| `modified` | Edited since the last run, and the render is the same | Keeps the edit |
+| `conflict` | Edited since the last run, and the render changed too | Keeps the edit and reports it |
+| `custom` | Added by hand: neither recorded nor rendered | Keeps it, under every option |
+| `missing` | Recorded and rendered, and deleted from disk | Writes the render again |
+| `obsolete` | Recorded and unedited, and the plan no longer produces it | Deletes it |
+| `obsolete-modified` | Recorded and edited, and the plan no longer produces it | Keeps it |
+
+A file without a record is compared with the render alone: an identical file is `current`, and a file that differs is `modified`. When the checksum doesn't match `files`, the run ignores the record the same way and writes a fresh one. A run deletes only members and files the manifest records.
+
+The following table lists the `bcg:generate` options that change the default actions:
+
+| Option | Applies to | Values | Default |
+|---|---|---|---|
+| `--modified` | `modified`, `conflict` and `obsolete-modified` members | `keep`, `overwrite` or `fail` | `keep` |
+| `--missing` | `missing` members and files | `restore` or `keep-deleted` | `restore` |
+| `--obsolete` | `obsolete` members and files | `delete` or `keep` | `delete` |
+
+## Validation errors
+
+`bcg:validate` and `bcg:generate` stop on each of these problems. Each item gives the fix:
+
+- A field that 2 or more bundles carry is in no concept. Add it to a concept of the layer that owns it.
+- A concept names a field the source no longer ships, or a field another layer owns. Remove it from the concept, or declare the concept in the owning layer.
+- A bundle carries only part of a concept. Split the concept, unless another concept the bundle uses covers the rest.
+- A concept reads fields of different types on different entity types. Split it into separate concepts.
+- A getter or setter would replace a method of the core entity class. Give it another name in `concepts` or `method_names`.
+- A field has a type or a reference target no accessor handles. Add the field to `exclude`.
+- A bundle lists a hand-written trait that doesn't exist. Create the trait first.
+
+`bcg:validate` also reports a checksum that doesn't match `files` as an error. To recover, run `drush bcg:status` and review every `modified` file it lists, then run `drush bcg:generate` to write a fresh record.
