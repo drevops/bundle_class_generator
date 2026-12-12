@@ -50,7 +50,7 @@ Run the linters and the tests with the commands that `CONTRIBUTING.md` lists.
 ## Architecture
 
 - **Drush-only tool**: The module has no UI, routes or configuration. The `bcg:*` Drush commands in `src/Drush/Commands/` are its only entry point
-- **Autowired services**: Each service in `bundle_class_generator.services.yml` is autowired and aliased by its class
+- **Autowired services**: Every service in `bundle_class_generator.services.yml` is autowired. Most are also aliased by their class; `EntityTypeResolver` is aliased by its interface and `SiteFieldSource` is injected by service ID
 - **Plan-driven generation**: Each layer module holds a `bundle_class_generator.manifest.yml` with its plan and the hashes of the files the generator wrote, as `docs/manifest.md` describes
 - **PHP 8.4**: The module's code uses PHP 8.4 syntax. The code it generates stays compatible with PHP 8.3
 

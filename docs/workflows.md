@@ -8,7 +8,7 @@ Each of the following workflows names 1 `bcg:generate` option to pass on every r
 
 - **Generate and consume.** Nobody edits generated files, and custom logic lives in hand-written traits or feature modules. Run every `bcg:generate` with `--modified=fail`, so an edit stops the run before it writes anything.
 - **Scaffold and own.** Developers add methods to generated classes and change generated ones. Run every `bcg:generate` with `--missing=keep-deleted`, so deleted members stay deleted. Edits stay under the default `--modified=keep`. After a plan or template change, check `bcg:status` for `conflict` members.
-- **Upgrade.** A new generator version or a Drupal upgrade changes the templates. Preview with `drush bcg:generate --dry-run --diff`, check `bcg:status` for edits worth keeping, then run `drush bcg:generate --modified=overwrite`. Custom members survive the overwrite.
+- **Upgrade.** A new generator version or a Drupal upgrade changes the templates. Preview with `drush bcg:generate --dry-run --diff`, check `bcg:status` for edits worth keeping, then run `drush bcg:generate --modified=overwrite`. Custom members survive the overwrite, except in a file the plan no longer produces, which the run deletes whole. Move custom code out of such a file first.
 
 Write the choice down in your project's documentation, so every developer runs the same option.
 
@@ -94,9 +94,18 @@ To move a site from hand-written classes to generated ones:
 
     The report lists each method of the existing class, the fields it reads and the generated method that replaces it. It also lists logic with no replacement, methods that share a name but read different fields and the custom code that calls them.
 
-5. Move the logic with no replacement to a feature module, or to a hand-written trait that the plan lists under `bundles`.
+5. Move the logic with no replacement to a feature module, or to a hand-written trait that the plan lists under `bundles`. After a plan change, regenerate, so the generated class uses the new trait:
 
-6. Remove the `#[Bundle]` attribute from the old class, 1 bundle at a time. The generated `fill_in` hook then assigns the generated class to that bundle.
+    ```bash
+    drush bcg:generate
+    drush cr
+    ```
+
+6. Remove the `#[Bundle]` attribute from the old class, 1 bundle at a time, then rebuild the caches. The generated `fill_in` hook then assigns the generated class to that bundle:
+
+    ```bash
+    drush cr
+    ```
 
 The `bcg_test_legacy` and `bcg_test_generated` modules in `tests/modules` show a complete cut-over.
 

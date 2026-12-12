@@ -79,7 +79,7 @@ class ImportsTest extends UnitTestCase {
 
     yield 'leading backslash is stripped' => [
       [],
-      [[NodeInterface::class]],
+      [['\Drupal\node\NodeInterface']],
       ['NodeInterface'],
       [NodeInterface::class],
     ];

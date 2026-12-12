@@ -88,7 +88,7 @@ The generator compares 3 versions of each file and member: the code on disk, the
 | `new` | The render adds it | Writes the render |
 | `modified` | Edited since the last run, and the render is the same | Keeps the edit |
 | `conflict` | Edited since the last run, and the render changed too | Keeps the edit and reports it |
-| `custom` | Added by hand: neither recorded nor rendered | Keeps it, under every option |
+| `custom` | Added by hand: neither recorded nor rendered | Keeps it, unless `--modified=overwrite` deletes its `obsolete-modified` file |
 | `missing` | Recorded and rendered, and deleted from disk | Writes the render again |
 | `obsolete` | Recorded and unedited, and the plan no longer produces it | Deletes it |
 | `obsolete-modified` | Recorded and edited, and the plan no longer produces it | Keeps it |

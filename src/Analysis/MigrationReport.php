@@ -297,6 +297,7 @@ final class MigrationReport {
    */
   protected function callSites(string $class, array $methods): array {
     $own = (string) new \ReflectionClass($class)->getFileName();
+    $own = realpath($own) ?: $own;
     $patterns = ['/' . preg_quote($class, '/') . '\b/'];
 
     foreach ($methods as $method) {
@@ -306,7 +307,9 @@ final class MigrationReport {
     $sites = [];
 
     foreach ($this->sourceFiles() as $path => $lines) {
-      if ($path === $own) {
+      // A path through a symlinked directory differs from the resolved path
+      // that reflection reports for the same file.
+      if ((realpath($path) ?: $path) === $own) {
         continue;
       }
 
