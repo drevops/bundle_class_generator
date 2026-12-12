@@ -126,6 +126,14 @@ class PlanLoaderTest extends UnitTestCase {
     ];
     yield 'concept without methods' => [['layers' => [$valid + ['concepts' => ['Banner' => ['methods' => []]]]]], ['Layer foo: concept "Banner" needs a PascalCase name and at least 1 method.']];
     yield 'concept with methods not a mapping' => [['layers' => [$valid + ['concepts' => ['Banner' => ['methods' => 'Title']]]]], ['Layer foo: concept "Banner" needs a PascalCase name and at least 1 method.']];
+    $namespace_error = 'Layer foo has a "namespace" that is not a PHP namespace. Use a namespace under the module, such as "namespace: Drupal\foo\Entity".';
+
+    yield 'namespace with a parent segment' => [['layers' => [$valid + ['namespace' => 'Drupal\foo\..\..\x']]], [$namespace_error]];
+    yield 'namespace with an empty segment' => [['layers' => [$valid + ['namespace' => 'Drupal\foo\\\\Entity']]], [$namespace_error]];
+    yield 'namespace with a slash' => [['layers' => [$valid + ['namespace' => 'Drupal/foo']]], [$namespace_error]];
+    yield 'non-string namespace' => [['layers' => [$valid + ['namespace' => ['Drupal']]]], [$namespace_error]];
+    yield 'bundle class with a slash' => [['layers' => [$valid + ['bundles' => ['node.page' => ['class' => '../Page']]]]], ['Layer foo gives node.page a "class" that is not a PHP class name. Use a PascalCase name, such as "class: Story".']];
+    yield 'non-string bundle class' => [['layers' => [$valid + ['bundles' => ['node.page' => ['class' => ['Page']]]]]], ['Layer foo gives node.page a "class" that is not a PHP class name. Use a PascalCase name, such as "class: Story".']];
     yield 'non-string scheme' => [['scheme' => ['x'], 'layers' => [$valid]], ['The plan has a "scheme" that is not a string. Name 1 scheme, such as "concept_trait".']];
     yield 'blank source directory' => [['layers' => [['source' => 'dir', 'source_dir' => '  '] + $valid]], ['Layer foo reads a config directory but names none in "source_dir".']];
     yield 'entity types as a list' => [['layers' => [['module' => 'foo', 'entity_types' => ['node']]]], ['Layer foo lists entity types as a list. Map each entity type ID to its settings, such as "node: {  }".', 'Layer foo lists no entity types under "entity_types".']];
