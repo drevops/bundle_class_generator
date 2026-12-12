@@ -15,6 +15,7 @@ use org\bovigo\vfs\vfsStream;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\Filesystem\Exception\IOException;
 
 /**
  * Tests rendering files and comparing them with the files on disk.
@@ -44,6 +45,7 @@ class GeneratorTest extends UnitTestCase {
       'ct' => [
         'src' => [
           'Same.php' => 'same',
+          'Empty.php' => '',
           'Different.php' => 'old',
           'Scaffold.php' => 'hand-edited',
           'Stale.php' => self::OLD,
@@ -94,6 +96,7 @@ class GeneratorTest extends UnitTestCase {
     yield 'created' => [new GeneratedFile('ct', 'src/New.php', 'file.twig', ['value' => 'new']), FileResult::CREATED, '', 'new'];
     yield 'unchanged' => [new GeneratedFile('ct', 'src/Same.php', 'file.twig', ['value' => 'same']), FileResult::UNCHANGED, 'same', 'same'];
     yield 'different without a record is kept' => [new GeneratedFile('ct', 'src/Different.php', 'file.twig', ['value' => 'new']), FileResult::UNCHANGED, 'old', 'old'];
+    yield 'empty without a record is kept' => [new GeneratedFile('ct', 'src/Empty.php', 'file.twig', ['value' => 'new']), FileResult::UNCHANGED, '', ''];
     yield 'scaffold present is preserved' => [new GeneratedFile('ct', 'src/Scaffold.php', 'file.twig', ['value' => 'new'], TRUE), FileResult::PRESERVED, 'hand-edited', 'hand-edited'];
     yield 'scaffold missing is created' => [new GeneratedFile('site', 'src/Scaffold.php', 'file.twig', ['value' => 'new'], TRUE), FileResult::CREATED, '', 'new'];
     yield 'template from the root directory' => [new GeneratedFile('site', 'src/Root.php', 'root.twig', ['value' => 'value']), FileResult::CREATED, '', 'root value'];
@@ -135,6 +138,76 @@ class GeneratorTest extends UnitTestCase {
     $this->assertSame(self::OLD, $results[2]->old);
     $this->assertSame('', $results[2]->new);
     $this->assertSame($records['ct']['src/Hand.php'], $results[3]->record);
+  }
+
+  /**
+   * Tests a file that cannot be read stops the comparison.
+   *
+   * @param list<\Drupal\bundle_class_generator\Scheme\GeneratedFile> $files
+   *   The files.
+   * @param array<string, array<string, array{hash: string, members: array<string, string>}>> $records
+   *   The recorded hashes.
+   */
+  #[DataProvider('dataProviderCompareUnreadable')]
+  public function testCompareUnreadable(array $files, array $records): void {
+    // Prepare.
+    $generator = new Generator(vfsStream::url('root/templates'));
+    chmod(vfsStream::url('root/ct/src/Different.php'), 0000);
+
+    // Assert.
+    $this->expectException(IOException::class);
+    $this->expectExceptionMessage('Failed to read file "vfs://root/ct/src/Different.php"');
+
+    // Act.
+    $generator->compare(self::scheme(), $files, self::destinations(), NULL, $records, new MergePolicy(MergePolicy::OVERWRITE));
+  }
+
+  /**
+   * Data provider for testCompareUnreadable.
+   */
+  public static function dataProviderCompareUnreadable(): \Iterator {
+    yield 'produced file' => [[new GeneratedFile('ct', 'src/Different.php', 'file.twig', ['value' => 'new'])], []];
+    yield 'retired file' => [[], ['ct' => ['src/Different.php' => ['hash' => Members::hash('old'), 'members' => []]]]];
+  }
+
+  /**
+   * Tests the record keeps the hashes of obsolete members left on disk.
+   *
+   * @param string $disk
+   *   The file on disk.
+   * @param \Drupal\bundle_class_generator\Merge\MergePolicy $policy
+   *   The policy.
+   * @param list<string> $carried
+   *   The members whose recorded hashes are expected to stay.
+   */
+  #[DataProvider('dataProviderCompareObsoleteMembers')]
+  public function testCompareObsoleteMembers(string $disk, MergePolicy $policy, array $carried): void {
+    // Prepare.
+    $generator = new Generator(vfsStream::url('root/templates'));
+    $render = self::page(['getA' => 'a']);
+    $recorded = $generator->record(self::page(['getA' => 'a', 'getB' => 'b']));
+    file_put_contents(vfsStream::url('root/ct/src/Page.php'), $disk);
+    $expected = $generator->record($render);
+    $expected['members'] += array_intersect_key($recorded['members'], array_flip($carried));
+
+    // Act.
+    $results = $generator->compare(self::scheme(), [new GeneratedFile('ct', 'src/Page.php', 'file.twig', ['value' => $render])], self::destinations(), NULL, ['ct' => ['src/Page.php' => $recorded]], $policy);
+
+    // Assert.
+    $this->assertSame($expected, $results[0]->record);
+  }
+
+  /**
+   * Data provider for testCompareObsoleteMembers.
+   */
+  public static function dataProviderCompareObsoleteMembers(): \Iterator {
+    $unedited = self::page(['getA' => 'edited', 'getB' => 'b']);
+    $edited = self::page(['getA' => 'edited', 'getB' => 'edited']);
+
+    yield 'unedited, deleted' => [$unedited, new MergePolicy(), []];
+    yield 'unedited, kept' => [$unedited, new MergePolicy(obsolete: MergePolicy::KEEP), ['method getB']];
+    yield 'edited, kept' => [$edited, new MergePolicy(), ['method getB']];
+    yield 'edited, overwritten' => [$edited, new MergePolicy(MergePolicy::OVERWRITE), []];
   }
 
   /**
@@ -211,11 +284,11 @@ class GeneratorTest extends UnitTestCase {
     // Prepare.
     $generator = new Generator(vfsStream::url('root/templates'));
     $results = [
-      self::fileResult('ct', 'src/Created/New.php', FileResult::CREATED, 'created'),
-      self::fileResult('ct', 'src/Different.php', FileResult::UPDATED, 'updated'),
-      self::fileResult('ct', 'src/Stale.php', FileResult::DELETED, ''),
-      self::fileResult('ct', 'src/Same.php', FileResult::UNCHANGED, 'ignored'),
-      self::fileResult('ct', 'src/Scaffold.php', FileResult::PRESERVED, 'ignored'),
+      self::fileResult('ct', 'src/Created/New.php', FileResult::CREATED, '', 'created'),
+      self::fileResult('ct', 'src/Different.php', FileResult::UPDATED, 'old', 'updated'),
+      self::fileResult('ct', 'src/Stale.php', FileResult::DELETED, self::OLD, ''),
+      self::fileResult('ct', 'src/Same.php', FileResult::UNCHANGED, 'stale', 'ignored'),
+      self::fileResult('ct', 'src/Scaffold.php', FileResult::PRESERVED, 'stale', 'ignored'),
     ];
 
     // Act.
@@ -227,6 +300,43 @@ class GeneratorTest extends UnitTestCase {
     $this->assertFileDoesNotExist(vfsStream::url('root/ct/src/Stale.php'));
     $this->assertSame('same', file_get_contents(vfsStream::url('root/ct/src/Same.php')));
     $this->assertSame('hand-edited', file_get_contents(vfsStream::url('root/ct/src/Scaffold.php')));
+  }
+
+  /**
+   * Tests a file that changed after the comparison stops every write.
+   */
+  #[DataProvider('dataProviderApplyChanged')]
+  public function testApplyChanged(string $path, string $status, string $old): void {
+    // Prepare.
+    $generator = new Generator(vfsStream::url('root/templates'));
+    $results = [
+      self::fileResult('ct', 'src/Created/New.php', FileResult::CREATED, '', 'created'),
+      self::fileResult('ct', $path, $status, $old, $status === FileResult::DELETED ? '' : 'written'),
+    ];
+    $exception = NULL;
+
+    // Act.
+    try {
+      $generator->apply($results);
+    }
+    catch (IOException $caught) {
+      $exception = $caught;
+    }
+
+    // Assert.
+    $this->assertInstanceOf(IOException::class, $exception);
+    $this->assertSame(sprintf('%s changed after it was compared, so nothing was written. Run the command again.', vfsStream::url('root/ct/' . $path)), $exception->getMessage());
+    $this->assertFileDoesNotExist(vfsStream::url('root/ct/src/Created/New.php'));
+  }
+
+  /**
+   * Data provider for testApplyChanged.
+   */
+  public static function dataProviderApplyChanged(): \Iterator {
+    yield 'updated file edited since' => ['src/Different.php', FileResult::UPDATED, 'compared'];
+    yield 'deleted file edited since' => ['src/Stale.php', FileResult::DELETED, 'compared'];
+    yield 'deleted file removed since' => ['src/Gone.php', FileResult::DELETED, self::OLD];
+    yield 'created file added since' => ['src/Same.php', FileResult::CREATED, ''];
   }
 
   /**
@@ -294,8 +404,24 @@ class GeneratorTest extends UnitTestCase {
   /**
    * Builds a result for a file under the virtual root.
    */
-  protected static function fileResult(string $module, string $path, string $status, string $new): FileResult {
-    return new FileResult($module, $path, vfsStream::url('root/' . $module . '/' . $path), $status, '', $new);
+  protected static function fileResult(string $module, string $path, string $status, string $old, string $new): FileResult {
+    return new FileResult($module, $path, vfsStream::url('root/' . $module . '/' . $path), $status, $old, $new);
+  }
+
+  /**
+   * Builds a class with methods returning strings.
+   *
+   * @param array<string, string> $methods
+   *   The value each method returns, keyed by method name.
+   */
+  protected static function page(array $methods): string {
+    $code = "<?php\n\nnamespace Drupal\\x;\n\nclass Page {\n";
+
+    foreach ($methods as $name => $value) {
+      $code .= sprintf("\n  public function %s(): string {\n    return '%s';\n  }\n", $name, $value);
+    }
+
+    return $code . "\n}\n";
   }
 
 }

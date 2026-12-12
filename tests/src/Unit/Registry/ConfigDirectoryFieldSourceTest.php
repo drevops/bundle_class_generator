@@ -53,6 +53,13 @@ class ConfigDirectoryFieldSourceTest extends UnitTestCase {
       'field.storage.paragraph.field_body.yml' => ['type' => 'text_long'],
       'field.field.paragraph.banner.field_body.yml' => ['label' => '[TEST] Body'],
       'paragraphs.paragraphs_type.banner.yml' => ['label' => '[TEST] Banner'],
+      'field.field.node.retired.field_tags.yml' => ['label' => '[TEST] Retired tags'],
+      'field.field.node.archived.field_title.yml' => ['label' => '[TEST] Archived title'],
+      'node.type.page.old.yml' => ['name' => '[TEST] Old page'],
+      'field.storage.node.field_legacy.old.yml' => ['type' => 'string'],
+      'field.field.node.page.field_legacy.yml' => ['label' => '[TEST] Legacy'],
+      'field.storage.node.field_subtitle.yml' => ['type' => 'string'],
+      'field.field.node.page.field_subtitle.old.yml' => ['label' => '[TEST] Old subtitle'],
       'README.txt' => 'ignored',
     ]);
     $source = new ConfigDirectoryFieldSource($directory, $this->resolver());
@@ -100,6 +107,29 @@ class ConfigDirectoryFieldSourceTest extends UnitTestCase {
   public static function dataProviderReadMissingDirectory(): \Iterator {
     yield 'missing directory' => ['/missing'];
     yield 'file instead of a directory' => ['/file.yml'];
+  }
+
+  /**
+   * Tests a config file that cannot be read.
+   */
+  public function testReadUnreadableFile(): void {
+    // Prepare.
+    $directory = $this->fixture(['node.type.page.yml' => ['name' => '[TEST] Page']]);
+    chmod($directory . '/node.type.page.yml', 0000);
+    $source = new ConfigDirectoryFieldSource($directory, $this->resolver());
+    set_error_handler(static fn(): bool => TRUE, E_WARNING);
+
+    try {
+      // Assert.
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage(sprintf('Cannot read the config file %s/node.type.page.yml.', $directory));
+
+      // Act.
+      $source->read(['node']);
+    }
+    finally {
+      restore_error_handler();
+    }
   }
 
   /**

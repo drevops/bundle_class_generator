@@ -7,7 +7,7 @@
 {% endblock %}
 
 {% block ids %}
-{% embed 'partials/method.twig' with {summary: 'Gets the IDs of the entities ' ~ a.label ~ ' references.', fallback: 'Gets the IDs of the referenced entities.', return: 'int[]', return_description: 'The target IDs, in field order, without loading the entities.'} %}
+{% embed 'partials/method.twig' with {summary: 'Gets the IDs of the entities ' ~ a.label ~ ' references.', fallback: 'Gets the IDs of the referenced entities.', return: 'int[]|string[]', return_description: 'The target IDs, in field order, without loading the entities.'} %}
 {% block signature %}get{{ a.id_getter }}(): array{% endblock %}
 {% block body %}return $this->getFieldTargetIds('{{ a.field }}');{% endblock %}
 {% endembed %}

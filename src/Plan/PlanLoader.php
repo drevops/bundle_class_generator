@@ -131,7 +131,35 @@ final class PlanLoader {
           continue;
         }
 
-        $concepts[$name] = new Concept($name, (string) ($concept['scope'] ?? Concept::SHARED), (string) ($concept['description'] ?? Concept::defaultDescription($name)), $methods);
+        $scope = $concept['scope'] ?? Concept::SHARED;
+        $description = $concept['description'] ?? Concept::defaultDescription($name);
+
+        if (!is_string($description)) {
+          $errors[] = sprintf('%s: concept "%s" has a "description" that is not a string. Write it as text, such as "description: banner appearance".', $label, $name);
+        }
+
+        if (!is_string($scope)) {
+          $errors[] = sprintf('%s: concept "%s" has a "scope" that is not a string. Use "shared" or an entity type ID, such as "scope: node".', $label, $name);
+        }
+
+        $concepts[$name] = new Concept($name, $this->text($scope), $this->text($description), $methods);
+      }
+
+      foreach (['method_names' => 'field_role: Roles', 'id_getters' => 'field_topics: TopicIds'] as $key => $example) {
+        if (!isset($layer[$key])) {
+          continue;
+        }
+
+        if (!is_array($layer[$key]) || ($layer[$key] !== [] && array_is_list($layer[$key]))) {
+          $errors[] = sprintf('%s has "%s" that is not a mapping. Map each field name to 1 name, such as "%s: { %s }".', $label, $key, $key, $example);
+          continue;
+        }
+
+        foreach ($layer[$key] as $field_name => $value) {
+          if (!is_scalar($value)) {
+            $errors[] = sprintf('%s has "%s" with a value for %s that is not a string. Map each field name to 1 name, such as "%s: { %s }".', $label, $key, $field_name, $key, $example);
+          }
+        }
       }
 
       $traits = [];
@@ -140,7 +168,10 @@ final class PlanLoader {
       foreach ($this->map($layer['bundles'] ?? NULL) as $key => $settings) {
         $settings = is_array($settings) ? $settings : [];
 
-        if (isset($settings['traits'])) {
+        if (isset($settings['traits']) && (!is_array($settings['traits']) || !array_is_list($settings['traits']))) {
+          $errors[] = sprintf('%s has "traits" for %s that is not a list. Write it as a list, such as "traits: [StoryLabelTrait]".', $label, $key);
+        }
+        elseif (isset($settings['traits'])) {
           $traits[(string) $key] = $this->strings($settings['traits']);
         }
 

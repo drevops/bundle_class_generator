@@ -100,6 +100,14 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
       $this->assertSame(0, $command->export('bcg_test_generated', ['source-dir' => self::FIXTURE_DIR, 'entity-types' => 'node', 'exclude' => 'field_bcg_x', 'manual' => ''] + $options));
       $this->assertStringContainsString('Created bcg_test_generated/bundle_class_generator.manifest.yml.', $this->buffer->fetch());
       $this->assertStringContainsString('- field_bcg_x', (string) file_get_contents($manifest));
+
+      file_put_contents($manifest, "format: 2\n");
+      $this->container->get('bundle_class_generator.manifest_repository')->reset();
+      $this->assertSame(1, $command->export('bcg_test_generated', $options));
+      $this->assertStringContainsString('[error] bcg_test_generated/bundle_class_generator.manifest.yml has format 2.', $this->buffer->fetch());
+      $this->assertSame(0, $command->export('bcg_test_generated', ['source-dir' => self::FIXTURE_DIR, 'entity-types' => 'node', 'force' => TRUE] + $options), 'Forcing rebuilds a manifest that does not load.');
+      $this->assertStringContainsString('Updated bcg_test_generated/bundle_class_generator.manifest.yml.', $this->buffer->fetch());
+      $this->assertStringContainsString('Subtitle:', (string) file_get_contents($manifest));
     }
     finally {
       file_put_contents($manifest, $original);
@@ -152,6 +160,29 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
   }
 
   /**
+   * Tests validating reports the errors of every chain at once.
+   */
+  public function testValidateEveryChain(): void {
+    $manifest = $this->moduleDirectory() . '/' . Manifest::FILENAME;
+    $original = (string) file_get_contents($manifest);
+    $legacy = $this->root . '/' . $this->container->get('extension.list.module')->getPath('bcg_test_legacy') . '/' . Manifest::FILENAME;
+    file_put_contents($manifest, str_replace(['node: field_bcg_subtitle', 'checksum: '], ['node: field_bcg_missing', "checksum: 0\nx: "], $original));
+    file_put_contents($legacy, "format: 1\nplan:\n  source: dir\n  source_dir: " . self::FIXTURE_DIR . "\n  entity_types:\n    node: {  }\n  concepts:\n    Absent:\n      scope: node\n      methods:\n        Absent:\n          node: field_bcg_absent\n");
+
+    try {
+      $this->assertSame(1, $this->command()->validate('', ['format' => 'table']));
+      $output = $this->buffer->fetch();
+      $this->assertStringContainsString('[error] Concept Subtitle names node.field_bcg_missing', $output);
+      $this->assertStringContainsString('[error] Concept Absent names node.field_bcg_absent', $output);
+      $this->assertStringContainsString('[error] The files section of bcg_test_generated/bundle_class_generator.manifest.yml does not match its checksum.', $output);
+    }
+    finally {
+      file_put_contents($manifest, $original);
+      unlink($legacy);
+    }
+  }
+
+  /**
    * Tests generating into a destination and into the module.
    */
   public function testGenerate(): void {
@@ -174,6 +205,17 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
 
     $this->assertSame(1, $command->generate('bcg_test_generated', ['modified' => 'merge'] + $options));
     $this->assertStringContainsString('[error] --modified is "merge". Use keep, overwrite, fail.', $this->buffer->fetch());
+
+    $story = $this->scratch . '/out/bcg_test_generated/src/Entity/Node/Story.php';
+    chmod($story, 0000);
+
+    try {
+      $this->assertSame(1, $command->generate('bcg_test_generated', $options), 'A file that cannot be read is reported instead of escaping.');
+      $this->assertMatchesRegularExpression('/^\[error\] .*Story\.php/m', $this->buffer->fetch());
+    }
+    finally {
+      chmod($story, 0644);
+    }
   }
 
   /**
@@ -324,6 +366,33 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
     $this->assertSame(1, $command->coverage(['format' => 'json'] + $options));
     $this->assertStringContainsString('node.bcg_story: field_bcg_extra has no accessor.', $this->buffer->fetch());
     $this->assertSame(0, $command->coverage(['check' => FALSE] + $options), 'Without the check, a gap is only reported.');
+    $this->buffer->fetch();
+
+    $this->assertSame(1, $command->coverage(['source' => 'dir', 'dir' => 'modules/missing'] + $options));
+    $this->assertStringContainsString('[error] Cannot read the config directory', $this->buffer->fetch());
+
+    $manifest = $this->moduleDirectory() . '/' . Manifest::FILENAME;
+    $original = (string) file_get_contents($manifest);
+
+    try {
+      file_put_contents($manifest, "format: 2\n");
+      $this->container->get('bundle_class_generator.manifest_repository')->reset();
+      $this->assertSame(1, $command->coverage(['check' => FALSE] + $options), 'A manifest that does not load fails instead of losing its exclusions.');
+      $this->assertStringContainsString('[error] bcg_test_generated/bundle_class_generator.manifest.yml has format 2.', $this->buffer->fetch());
+    }
+    finally {
+      file_put_contents($manifest, $original);
+    }
+  }
+
+  /**
+   * Tests the field list from a config directory that cannot be read.
+   */
+  public function testFieldsUnreadableDirectory(): void {
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('Cannot read the config directory');
+
+    $this->command()->fields(['source' => 'dir', 'dir' => 'modules/missing', 'entity-type' => 'node', 'bundle' => NULL, 'exclude' => NULL, 'groups' => FALSE, 'format' => 'table']);
   }
 
   /**

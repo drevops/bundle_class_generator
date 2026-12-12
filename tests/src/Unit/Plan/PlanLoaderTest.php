@@ -135,6 +135,38 @@ class PlanLoaderTest extends UnitTestCase {
     yield 'concept method without a field map' => [['layers' => [$valid + ['concepts' => ['Summary' => ['methods' => ['Summary' => 'field_summary']]]]]], ['Layer foo: method Summary of concept "Summary" maps no field. Map it per entity type, such as "Summary: { node: field_name }".']];
     yield 'concept method with a non-string field' => [['layers' => [$valid + ['concepts' => ['Summary' => ['methods' => ['Summary' => ['node' => ['x']]]]]]]], ['Layer foo: method Summary of concept "Summary" maps no field. Map it per entity type, such as "Summary: { node: field_name }".']];
     yield 'concept not a mapping' => [['layers' => [$valid + ['concepts' => ['Banner' => 'Title']]]], ['Layer foo: concept "Banner" needs a PascalCase name and at least 1 method.']];
+    yield 'concept description not a string' => [
+      ['layers' => [$valid + ['concepts' => ['Banner' => ['description' => ['heading'], 'methods' => ['Title' => ['node' => 'field_title']]]]]]],
+      ['Layer foo: concept "Banner" has a "description" that is not a string. Write it as text, such as "description: banner appearance".'],
+    ];
+    yield 'concept scope not a string' => [
+      ['layers' => [$valid + ['concepts' => ['Banner' => ['scope' => ['node'], 'methods' => ['Title' => ['node' => 'field_title']]]]]]],
+      ['Layer foo: concept "Banner" has a "scope" that is not a string. Use "shared" or an entity type ID, such as "scope: node".'],
+    ];
+    yield 'bundle traits as a scalar' => [
+      ['layers' => [$valid + ['bundles' => ['node.story' => ['traits' => 'StoryLabelTrait']]]]],
+      ['Layer foo has "traits" for node.story that is not a list. Write it as a list, such as "traits: [StoryLabelTrait]".'],
+    ];
+    yield 'bundle traits as a mapping' => [
+      ['layers' => [$valid + ['bundles' => ['node.story' => ['traits' => ['a' => 'StoryLabelTrait']]]]]],
+      ['Layer foo has "traits" for node.story that is not a list. Write it as a list, such as "traits: [StoryLabelTrait]".'],
+    ];
+    yield 'method name override not a string' => [
+      ['layers' => [$valid + ['method_names' => ['field_subtitle' => ['Subtitle'], 'field_role' => 'Roles']]]],
+      ['Layer foo has "method_names" with a value for field_subtitle that is not a string. Map each field name to 1 name, such as "method_names: { field_role: Roles }".'],
+    ];
+    yield 'method name overrides as a list' => [
+      ['layers' => [$valid + ['method_names' => ['Roles']]]],
+      ['Layer foo has "method_names" that is not a mapping. Map each field name to 1 name, such as "method_names: { field_role: Roles }".'],
+    ];
+    yield 'method name overrides as a scalar' => [
+      ['layers' => [$valid + ['method_names' => 'Roles']]],
+      ['Layer foo has "method_names" that is not a mapping. Map each field name to 1 name, such as "method_names: { field_role: Roles }".'],
+    ];
+    yield 'ID getter not a string' => [
+      ['layers' => [$valid + ['id_getters' => ['field_topics' => ['TopicIds']]]]],
+      ['Layer foo has "id_getters" with a value for field_topics that is not a string. Map each field name to 1 name, such as "id_getters: { field_topics: TopicIds }".'],
+    ];
     yield 'duplicate module' => [['layers' => [$valid, $valid, $valid]], ['Module foo appears in more than 1 layer.']];
     yield 'several duplicate modules' => [
       ['layers' => [$valid, ['module' => 'bar'] + $valid, $valid, ['module' => 'bar'] + $valid]],

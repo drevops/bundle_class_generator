@@ -42,7 +42,7 @@ final readonly class PlanExporter {
    */
   public function layer(string $module, string $path, array $settings): array {
     $namespace = is_string($settings['namespace'] ?? NULL) ? $settings['namespace'] : 'Drupal\\' . $module . '\\Entity';
-    $declarations = $this->declarations($path, $namespace);
+    $declarations = $this->declarations($module, $path, $namespace);
     $entity_types = $this->strings($settings['entity_types'] ?? []) ?: $this->entityTypes($declarations, $namespace);
     $manual = $this->strings($settings['manual'] ?? []);
     $by_namespace = array_combine(array_map(Naming::camel(...), $entity_types), $entity_types);
@@ -145,6 +145,8 @@ final readonly class PlanExporter {
   /**
    * Lists the classes, interfaces and traits under a module namespace.
    *
+   * @param string $module
+   *   The module.
    * @param string $path
    *   The module directory.
    * @param string $namespace
@@ -152,9 +154,18 @@ final readonly class PlanExporter {
    *
    * @return array<class-string, string>
    *   The declaration type, keyed by name and sorted.
+   *
+   * @throws \Drupal\bundle_class_generator\Plan\PlanException
+   *   When the namespace is outside the module.
    */
-  protected function declarations(string $path, string $namespace): array {
-    $directory = $path . '/' . substr(ConceptTraitScheme::path((string) explode('\\', $namespace)[1], $namespace, 'X'), 0, -6);
+  protected function declarations(string $module, string $path, string $namespace): array {
+    try {
+      $directory = $path . '/' . substr(ConceptTraitScheme::path($module, $namespace, 'X'), 0, -6);
+    }
+    catch (\InvalidArgumentException $exception) {
+      throw new PlanException([sprintf('%s Use a namespace under Drupal\\%s, such as Drupal\\%s\\Entity.', $exception->getMessage(), $module, $module)]);
+    }
+
     $declarations = [];
 
     if (!is_dir($directory)) {
@@ -213,9 +224,10 @@ final readonly class PlanExporter {
   /**
    * Reads the accessors a class or trait declares itself.
    *
-   * A setter names the 1 field it writes through set(), and a getter reading
-   * the same field under another name is its ID getter. A setter that writes
-   * several fields is hand-written, so it maps no field.
+   * A setter names the 1 field it writes through set(), and a getter that
+   * reads the target IDs of the same field under another name is its ID
+   * getter. A setter that writes several fields is hand-written, so it maps
+   * no field.
    *
    * @param class-string $class
    *   The class or trait.
@@ -242,7 +254,7 @@ final readonly class PlanExporter {
         continue;
       }
 
-      foreach (str_starts_with($method->getName(), 'get') ? $this->fieldReadParser->parse($this->source($method)) : [] as $field_name) {
+      foreach (str_starts_with($method->getName(), 'get') && $this->readsTargetIds($method) ? $this->fieldReadParser->parse($this->source($method)) : [] as $field_name) {
         $getters[$field_name][] = $base;
       }
     }
@@ -255,6 +267,23 @@ final readonly class PlanExporter {
     }
 
     return $accessors;
+  }
+
+  /**
+   * Checks whether a getter can be the ID getter of a field.
+   *
+   * Only a multi-value reference field has an ID getter, and it returns the
+   * target IDs as an array. A getter that declares another return type, or
+   * reads no target ID, is a helper.
+   */
+  protected function readsTargetIds(\ReflectionMethod $method): bool {
+    $type = $method->getReturnType();
+
+    if ($type instanceof \ReflectionType && (!$type instanceof \ReflectionNamedType || $type->getName() !== 'array')) {
+      return FALSE;
+    }
+
+    return preg_match('/target_?id/i', $this->source($method)) === 1;
   }
 
   /**
@@ -368,7 +397,16 @@ final readonly class PlanExporter {
         }
       }
 
-      $plain[$entity_type_id] = ($plain[$entity_type_id] ?? []) + $this->accessors($name);
+      foreach ($this->accessors($name) as $field_name => $accessor) {
+        $known = $plain[$entity_type_id][$field_name]['method'] ?? $accessor['method'];
+
+        if ($known !== $accessor['method']) {
+          throw new PlanException([sprintf('Field %s.%s has the methods %s, %s in different bundle classes, which 1 plan cannot name. Give the methods 1 name before you export.', $entity_type_id, $field_name, $known, $accessor['method'])]);
+        }
+
+        $plain[$entity_type_id][$field_name] ??= $accessor;
+      }
+
       $registrations[$name] = new \ReflectionClass($name)->getAttributes(Bundle::class) !== [];
     }
 

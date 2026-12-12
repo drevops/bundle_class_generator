@@ -56,6 +56,25 @@ final class ManifestRepository {
       return $this->manifests;
     }
 
+    $this->chains = $this->arrange($this->read());
+    $this->manifests = array_merge([], ...$this->chains);
+
+    return $this->manifests;
+  }
+
+  /**
+   * Decodes every manifest, in module list order, without caching them.
+   *
+   * @param list<string> $lenient
+   *   Modules whose invalid manifest is left out rather than reported.
+   *
+   * @return array<string, \Drupal\bundle_class_generator\Manifest\Manifest>
+   *   The manifests, keyed by module.
+   *
+   * @throws \Drupal\bundle_class_generator\Plan\PlanException
+   *   When the manifest of any other module is invalid.
+   */
+  public function read(array $lenient = []): array {
     $manifests = [];
     $errors = [];
 
@@ -70,7 +89,9 @@ final class ManifestRepository {
         $manifests[(string) $name] = $this->decode((string) $name, $directory, (string) file_get_contents($directory . '/' . Manifest::FILENAME));
       }
       catch (PlanException $exception) {
-        array_push($errors, ...$exception->errors);
+        if (!in_array((string) $name, $lenient, TRUE)) {
+          array_push($errors, ...$exception->errors);
+        }
       }
     }
 
@@ -78,10 +99,7 @@ final class ManifestRepository {
       throw new PlanException($errors);
     }
 
-    $this->chains = $this->arrange($manifests);
-    $this->manifests = array_merge([], ...$this->chains);
-
-    return $this->manifests;
+    return $manifests;
   }
 
   /**
@@ -242,13 +260,22 @@ final class ManifestRepository {
     $files = [];
 
     foreach (is_array($data['files'] ?? NULL) ? $data['files'] : [] as $path => $record) {
+      $path = (string) $path;
+
+      // A run deletes obsolete recorded files, so a path must not reach
+      // outside the module directory.
+      if (preg_match('/^[a-z]:/i', $path) === 1 || array_intersect(preg_split('#[/\\\\]#', $path) ?: [], ['', '.', '..']) !== []) {
+        $errors[] = sprintf('%s records "%s", which is not a relative path inside the module directory.', $label, $path);
+        continue;
+      }
+
       if (!is_array($record) || !is_string($record['hash'] ?? NULL) || !is_array($record['members'] ?? [])) {
         $errors[] = sprintf('%s records %s without a "hash" string and a "members" mapping.', $label, $path);
         continue;
       }
 
       $members = array_map(strval(...), $record['members'] ?? []);
-      $files[(string) $path] = ['hash' => $record['hash'], 'members' => $members];
+      $files[$path] = ['hash' => $record['hash'], 'members' => $members];
     }
 
     if ($errors !== []) {

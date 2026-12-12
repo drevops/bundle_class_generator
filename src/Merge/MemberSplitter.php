@@ -12,10 +12,10 @@ use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\PropertyItem;
 use PhpParser\Node\Stmt\Class_;
-use PhpParser\Node\Stmt\GroupUse;
 use PhpParser\Node\Stmt\ClassConst;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
+use PhpParser\Node\Stmt\Declare_;
 use PhpParser\Node\Stmt\Interface_;
 use PhpParser\Node\Stmt\Namespace_;
 use PhpParser\Node\Stmt\Property;
@@ -39,7 +39,8 @@ final class MemberSplitter {
    *
    * @return \Drupal\bundle_class_generator\Merge\Members|null
    *   The members, or NULL when the code does not parse, does not hold
-   *   exactly 1 class, interface or trait in 1 namespace, or groups imports.
+   *   exactly 1 class, interface or trait in 1 namespace, groups imports or
+   *   holds other code outside the class.
    */
   public function split(string $code): ?Members {
     try {
@@ -62,14 +63,21 @@ final class MemberSplitter {
       return NULL;
     }
 
-    // A grouped import has no member key, so the file merges as a whole.
-    if (array_filter($namespace->stmts, static fn(Node $node): bool => $node instanceof GroupUse) !== []) {
+    // A grouped import has no member key and code outside the class belongs
+    // to no member, so such a file merges as a whole.
+    $outside = [
+      ...array_filter($statements, static fn(Node $node): bool => !$node instanceof Namespace_ && !$node instanceof Declare_),
+      ...array_filter($namespace->stmts, static fn(Node $node): bool => !$node instanceof Use_ && !$node instanceof ClassLike),
+    ];
+
+    if ($outside !== []) {
       return NULL;
     }
 
     $class = $classes[0];
     $ranges = [];
-    $imports_at = $namespace->name->getEndFilePos() + 2;
+    $name_end = $namespace->name->getEndFilePos() + 1;
+    $imports_at = $name_end + strcspn($code, ';{', $name_end) + 1;
 
     foreach ($namespace->stmts as $statement) {
       if ($statement instanceof Use_) {
@@ -152,7 +160,12 @@ final class MemberSplitter {
    * Finds the start of the line holding a position.
    */
   protected function lineStart(string $code, int $position): int {
-    $newline = strrpos(substr($code, 0, $position), "\n");
+    // strrpos() throws for a negative offset before the start of the code.
+    if ($position === 0) {
+      return 0;
+    }
+
+    $newline = strrpos($code, "\n", $position - strlen($code) - 1);
 
     return $newline === FALSE ? 0 : $newline + 1;
   }

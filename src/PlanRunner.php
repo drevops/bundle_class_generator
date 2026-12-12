@@ -57,14 +57,18 @@ final readonly class PlanRunner {
   /**
    * Reads the manifests of every layer, upstream first.
    *
+   * @param list<string> $lenient
+   *   Modules whose invalid manifest is left out rather than reported. When
+   *   any is given, the manifests are neither ordered nor cached.
+   *
    * @return array<string, \Drupal\bundle_class_generator\Manifest\Manifest>
    *   The manifests, keyed by module.
    *
    * @throws \Drupal\bundle_class_generator\Plan\PlanException
    *   When a manifest is invalid or a chain has no single order.
    */
-  public function manifests(): array {
-    return $this->manifestRepository->load();
+  public function manifests(array $lenient = []): array {
+    return $lenient === [] ? $this->manifestRepository->load() : $this->manifestRepository->read($lenient);
   }
 
   /**
@@ -128,21 +132,24 @@ final readonly class PlanRunner {
    *   Layer settings the code cannot show: 'source_dir', 'entity_types' and
    *   'exclude'.
    * @param bool $force
-   *   Whether to replace a manifest the module already has.
+   *   Whether to replace a manifest the module already has, including one
+   *   that is invalid.
    *
    * @return \Drupal\bundle_class_generator\Generator\FileResult
    *   The manifest file, ready to apply.
    *
    * @throws \Drupal\bundle_class_generator\Plan\PlanException
-   *   When the module has a manifest and $force is not set, or when the code
-   *   holds no valid plan.
+   *   When the module has a manifest and $force is not set, when another
+   *   manifest is invalid, or when the code holds no valid plan.
+   * @throws \Symfony\Component\Filesystem\Exception\IOException
+   *   When a generated file on disk cannot be read.
    */
   public function export(string $module, array $settings, bool $force = FALSE): FileResult {
     if (!$this->moduleExtensionList->exists($module)) {
       throw new PlanException([sprintf('Module %s does not exist.', $module)]);
     }
 
-    $manifests = $this->manifests();
+    $manifests = $this->manifests($force ? [$module] : []);
     $previous = $manifests[$module] ?? NULL;
 
     if ($previous instanceof Manifest && !$force) {
@@ -194,6 +201,8 @@ final readonly class PlanRunner {
    *
    * @throws \Drupal\bundle_class_generator\Plan\PlanException
    *   When the manifests or the plan are invalid.
+   * @throws \Symfony\Component\Filesystem\Exception\IOException
+   *   When a file on disk cannot be read.
    */
   public function compare(array $modules = [], ?string $destination = NULL, ?string $templates = NULL, bool $tests = TRUE, MergePolicy $policy = new MergePolicy()): array {
     $manifests = $this->manifests();
@@ -242,6 +251,8 @@ final readonly class PlanRunner {
    *
    * @throws \Drupal\bundle_class_generator\Plan\PlanException
    *   When the plan is invalid.
+   * @throws \Symfony\Component\Filesystem\Exception\IOException
+   *   When a file on disk cannot be read.
    */
   protected function compareChain(array $chain, array $modules, ?string $destination, ?string $templates, bool $tests, MergePolicy $policy): array {
     $plan = $this->manifestRepository->plan($chain);

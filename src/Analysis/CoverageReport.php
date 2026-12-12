@@ -32,6 +32,9 @@ final readonly class CoverageReport {
    *   exclusions in the manifests.
    * @param list<string> $site_modules
    *   Modules whose stale accessors are errors.
+   *
+   * @throws \Drupal\bundle_class_generator\Plan\PlanException
+   *   When a manifest is invalid or its exclusions are not a list.
    */
   public function build(FieldRegistry $registry, array $bundles, array $exclude, array $site_modules): CoverageResult {
     $exclude = [...$exclude, ...$this->layerExclusions()];
@@ -48,10 +51,9 @@ final readonly class CoverageReport {
       $reads = [];
 
       foreach ($class === '' ? [] : $this->classInspector->accessors($class) as $accessor) {
-        // A read counts when it names a field of the entity type, or a field_
-        // name read on $this, so a deleted field still shows as stale while
-        // base fields and fields of referenced entities do not.
-        if (in_array($accessor->field, $known, TRUE) || ($accessor->direct && str_starts_with($accessor->field, 'field_'))) {
+        // Only a read on $this counts, whether it names a field of the entity
+        // type or any field_ name, so a deleted field still shows as stale.
+        if ($accessor->direct && (in_array($accessor->field, $known, TRUE) || str_starts_with($accessor->field, 'field_'))) {
           $reads[$accessor->field][] = $accessor;
         }
       }
@@ -185,23 +187,28 @@ final readonly class CoverageReport {
    * Collects the exclusions in the manifests.
    *
    * @return list<string>
-   *   The field names and patterns, or an empty list when a manifest is
-   *   invalid.
+   *   The field names and patterns.
+   *
+   * @throws \Drupal\bundle_class_generator\Plan\PlanException
+   *   When a manifest is invalid or its exclusions are not a list.
    */
   protected function layerExclusions(): array {
     $exclude = [];
+    $errors = [];
 
-    try {
-      $manifests = $this->manifestRepository->load();
-    }
-    catch (PlanException) {
-      return [];
-    }
+    foreach ($this->manifestRepository->load() as $manifest) {
+      $patterns = $manifest->plan['exclude'] ?? [];
 
-    foreach ($manifests as $manifest) {
-      if (is_array($manifest->plan['exclude'] ?? NULL)) {
-        array_push($exclude, ...array_map(strval(...), $manifest->plan['exclude']));
+      if (!is_array($patterns) || !array_is_list($patterns)) {
+        $errors[] = sprintf('Layer %s has "exclude" that is not a list. Write it as a list, such as "exclude: [value]".', $manifest->module);
+        continue;
       }
+
+      array_push($exclude, ...array_map(strval(...), $patterns));
+    }
+
+    if ($errors !== []) {
+      throw new PlanException($errors);
     }
 
     return $exclude;

@@ -17,7 +17,10 @@ use Drupal\bundle_class_generator\Registry\Bundle;
 use Drupal\bundle_class_generator\Registry\FieldRegistry;
 use Drupal\node\NodeInterface;
 use Drupal\taxonomy\TermInterface;
+use Drupal\Tests\bundle_class_generator\Unit\Fixtures\BodyContractTrait;
+use Drupal\Tests\bundle_class_generator\Unit\Fixtures\CaptionTrait;
 use Drupal\Tests\bundle_class_generator\Unit\Fixtures\HandWrittenTrait;
+use Drupal\Tests\bundle_class_generator\Unit\Fixtures\ImageCaptionTrait;
 use Drupal\Tests\bundle_class_generator\Unit\Traits\PlanFixtureTrait;
 use Drupal\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -99,10 +102,69 @@ class PlanResolverTest extends UnitTestCase {
       'node.page gets getBody() from field field_s_client, which replaces the inherited method that reads field_n_body. Give the method another name in the plan.',
     ];
 
+    $restored = self::registry([self::nodeType(), self::paragraphType()], [self::field('node.field_n_body', 'string', ['page'])]);
+
     yield 'upstream field stored differently in the site' => [
       new Plan('concept_trait', [self::upstreamLayer(), self::layer('site', ['node' => ['field_n_']])]),
-      ['ct' => $upstream, 'site' => self::registry([self::nodeType(), self::paragraphType()], [self::field('node.field_n_body', 'string', ['page'])])],
-      'node.field_n_body is stored differently in the sources of layers ct and site, so the inherited accessor has the wrong shape. Align the storage, or exclude the field.',
+      ['ct' => $upstream, 'site' => $restored],
+      'node.field_n_body is stored differently in the sources of layers ct and site, so the inherited accessor has the wrong shape. Align the storage, or exclude the field in layer ct.',
+    ];
+
+    yield 'upstream field stored differently in the site that excludes it' => [
+      new Plan('concept_trait', [self::upstreamLayer(), self::layer('site', ['node' => ['field_n_']], ['exclude' => ['field_n_body']])]),
+      ['ct' => $upstream, 'site' => $restored],
+      'node.field_n_body is stored differently in the sources of layers ct and site, so the inherited accessor has the wrong shape. Align the storage, or exclude the field in layer ct.',
+    ];
+
+    $single_tags = self::registry([self::nodeType()], [self::field('node.field_n_tags', 'entity_reference', ['page'], 1, TermInterface::class)]);
+    $multi_tags = self::registry([self::nodeType()], [self::field('node.field_n_tags', 'entity_reference', ['page'], -1, TermInterface::class)]);
+
+    yield 'field stored differently from the middle layer that reads it' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']], ['exclude' => ['field_n_tags']]), self::layer('theme', ['node' => ['field_n_']]), self::layer('site', ['node' => ['field_n_']])]),
+      ['ct' => $single_tags, 'theme' => $single_tags, 'site' => $multi_tags],
+      'node.field_n_tags is stored differently in the sources of layers theme and site, so the inherited accessor has the wrong shape. Align the storage, or exclude the field in layer theme.',
+    ];
+
+    $single_related = self::registry([self::nodeType()], [self::field('node.field_n_related', 'entity_reference', ['event', 'page'], 1, NodeInterface::class)]);
+    $multi_related = self::registry([self::nodeType()], [self::field('node.field_n_related', 'entity_reference', ['event', 'page'], -1, NodeInterface::class)]);
+
+    yield 'lower concept adopted for a field stored differently' => [
+      new Plan('concept_trait', [
+        self::layer('ct', ['node' => ['field_n_']], ['concepts' => ['Related' => self::concept('Related', 'node', ['Related' => ['node' => 'field_n_related']])], 'exclude' => ['field_n_related']]),
+        self::layer('site', ['node' => ['field_n_']]),
+      ]),
+      ['ct' => $single_related, 'site' => $multi_related],
+      'node.field_n_related is stored differently in the sources of layers ct and site, so the accessor of concept Related has the wrong shape. Align the storage, or exclude the field in layer site.',
+    ];
+
+    yield 'concept mapping an entity type the layer does not list' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']], ['concepts' => ['Caption' => self::concept('Caption', Concept::SHARED, ['Caption' => ['paragraph' => 'field_p_title']])]])]),
+      ['ct' => $upstream],
+      'Concept Caption maps Caption to paragraph.field_p_title, but layer ct does not list entity type paragraph. Add it under "entity_types", or remove the mapping.',
+    ];
+
+    yield 'bundles that differ only by a bundle prefix' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']], ['bundlePrefixes' => ['site_']])]),
+      ['ct' => self::registry([self::nodeType()], [], ['node.page', 'node.site_page'])],
+      'node.page and node.site_page get the same class Page. Give all but 1 of them another "class" under "bundles" in layer ct.',
+    ];
+
+    yield 'hand-written traits declaring the same method' => [
+      new Plan('concept_trait', [self::upstreamLayer(['traits' => ['node.event' => [CaptionTrait::class, ImageCaptionTrait::class]]])]),
+      ['ct' => $upstream],
+      'node.event gets getCaption() from trait ' . CaptionTrait::class . ' and trait ' . ImageCaptionTrait::class . '. Rename the method in a hand-written trait, or give the accessor another name in the plan.',
+    ];
+
+    yield 'hand-written trait declaring a generated plain method' => [
+      new Plan('concept_trait', [self::upstreamLayer(['traits' => ['node.page' => [CaptionTrait::class]]])]),
+      ['ct' => $upstream],
+      'node.page gets getBody() from field field_n_body and trait ' . CaptionTrait::class . '. Rename the method in a hand-written trait, or give the accessor another name in the plan.',
+    ];
+
+    yield 'hand-written trait declaring a generated concept method' => [
+      new Plan('concept_trait', [self::upstreamLayer(['traits' => ['node.event' => [CaptionTrait::class]], 'concepts' => self::upstreamConcepts(['Summary' => self::concept('Summary', 'node', ['Caption' => ['node' => 'field_n_summary']])])])]),
+      ['ct' => $upstream],
+      'node.event gets getCaption() from concept Summary and trait ' . CaptionTrait::class . '. Rename the method in a hand-written trait, or give the accessor another name in the plan.',
     ];
 
     yield 'manual concept not declared' => [
@@ -238,6 +300,45 @@ class PlanResolverTest extends UnitTestCase {
       new Plan('concept_trait', [self::upstreamLayer(['traits' => ['node.page' => ['\Drupal\ct\Missing\MissingTrait']]])]),
       ['ct' => $upstream],
       'node.page lists the hand-written trait Drupal\ct\Missing\MissingTrait, which does not exist. Create it before generating.',
+    ];
+  }
+
+  /**
+   * Tests plans that look close to an error resolve without one.
+   *
+   * @param \Drupal\bundle_class_generator\Plan\Plan $plan
+   *   The plan.
+   * @param array<string, \Drupal\bundle_class_generator\Registry\FieldRegistry> $registries
+   *   The registries, keyed by module.
+   */
+  #[DataProvider('dataProviderResolveAccepted')]
+  public function testResolveAccepted(Plan $plan, array $registries): void {
+    // Act.
+    $layers = new PlanResolver()->resolve($plan, $registries);
+
+    // Assert.
+    $this->assertCount(count($plan->layers), $layers);
+  }
+
+  /**
+   * Data provider for testResolveAccepted.
+   */
+  public static function dataProviderResolveAccepted(): \Iterator {
+    $single_tags = self::registry([self::nodeType()], [self::field('node.field_n_tags', 'entity_reference', ['page'], 1, TermInterface::class)]);
+
+    yield 'field the middle layer reads stored the same in the site' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']], ['exclude' => ['field_n_tags']]), self::layer('theme', ['node' => ['field_n_']]), self::layer('site', ['node' => ['field_n_']])]),
+      ['ct' => $single_tags, 'theme' => $single_tags, 'site' => $single_tags],
+    ];
+
+    yield 'hand-written trait requiring a generated plain method' => [
+      new Plan('concept_trait', [self::upstreamLayer(['traits' => ['node.page' => [BodyContractTrait::class]]])]),
+      ['ct' => self::upstreamRegistry()],
+    ];
+
+    yield 'bundle prefix with a class name that tells the bundles apart' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']], ['bundlePrefixes' => ['site_'], 'classNames' => ['node.site_page' => 'SitePage']])]),
+      ['ct' => self::registry([self::nodeType()], [], ['node.page', 'node.site_page'])],
     ];
   }
 

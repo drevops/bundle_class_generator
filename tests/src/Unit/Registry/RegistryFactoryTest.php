@@ -53,6 +53,10 @@ class RegistryFactoryTest extends UnitTestCase {
     yield 'relative to the Drupal root' => ['../config/missing', '/app/web/../config/missing'];
     yield 'absolute' => ['/missing/config', '/missing/config'];
     yield 'stream wrapper' => ['vfs://missing/config', 'vfs://missing/config'];
+    // Only a Windows host reads a drive path as absolute.
+    $root = DIRECTORY_SEPARATOR === '\\' ? '' : '/app/web/';
+    yield 'Windows drive' => ['C:\\missing\\config', $root . 'C:\\missing\\config'];
+    yield 'Windows drive with forward slashes' => ['C:/missing/config', $root . 'C:/missing/config'];
   }
 
   /**

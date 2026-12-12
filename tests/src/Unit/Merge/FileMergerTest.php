@@ -244,6 +244,119 @@ class FileMergerTest extends UnitTestCase {
       ['doc' => MemberState::MODIFIED],
     ];
 
+    $user_lower = "  public function getUser(): ?userInterface {\n    return \$this->user;\n  }";
+    $limit = "  public function getLimit(): string {\n    return 'limit';\n  }";
+
+    yield 'obsolete import kept for a reference in another case' => [
+      $base,
+      self::build(['imports' => ['Drupal\x\A', UserInterface::class], 'members' => [self::method('getA', 'a'), $user_lower]]),
+      $with_user,
+      $keep,
+      MemberState::CONFLICT,
+      self::build(['imports' => [UserInterface::class, 'Drupal\x\A'], 'members' => [self::method('getA', 'a'), $user_lower]]),
+      ['import Drupal\user\UserInterface' => MemberState::OBSOLETE, 'method getUser' => MemberState::OBSOLETE_MODIFIED],
+    ];
+    yield 'obsolete constant import dropped for a reference in another case' => [
+      $base,
+      self::build(['imports' => ['Drupal\x\A', 'const Drupal\x\LIMIT'], 'members' => [self::method('getA', 'a'), $limit]]),
+      self::build(['imports' => ['Drupal\x\A', 'const Drupal\x\LIMIT'], 'members' => [self::method('getA', 'a'), self::method('getLimit', 'x')]]),
+      $keep,
+      MemberState::CONFLICT,
+      self::build(['members' => [self::method('getA', 'a'), $limit]]),
+      ['import Drupal\x\LIMIT' => MemberState::OBSOLETE, 'method getLimit' => MemberState::OBSOLETE_MODIFIED],
+    ];
+    yield 'edited import text, kept' => [
+      $base,
+      self::build(['imports' => ['\Drupal\x\A']]),
+      $base,
+      $keep,
+      MemberState::MODIFIED,
+      self::build(['imports' => ['\Drupal\x\A']]),
+      ['import Drupal\x\A' => MemberState::MODIFIED],
+    ];
+    yield 'new import clashes with a custom import' => [
+      self::build(['imports' => ['Drupal\file\FileInterface', 'Drupal\x\A']]),
+      self::build(['imports' => ['Drupal\x\A', 'Site\Legacy\FileInterface']]),
+      $base,
+      $keep,
+      MemberState::CONFLICT,
+      self::build(['imports' => ['Drupal\file\FileInterface', 'Drupal\x\A', 'Site\Legacy\FileInterface']]),
+      ['import Drupal\file\FileInterface' => MemberState::NEW, 'import Site\Legacy\FileInterface' => MemberState::CUSTOM],
+      ['imports Drupal\file\FileInterface and Site\Legacy\FileInterface both bind FileInterface'],
+    ];
+    yield 'new import clashes with a custom alias in another case' => [
+      self::build(['imports' => ['Drupal\file\FileInterface', 'Drupal\x\A']]),
+      self::build(['imports' => ['Drupal\x\A', 'Site\Legacy\File as fileInterface']]),
+      $base,
+      $keep,
+      MemberState::CONFLICT,
+      self::build(['imports' => ['Drupal\file\FileInterface', 'Drupal\x\A', 'Site\Legacy\File as fileInterface']]),
+      ['import Drupal\file\FileInterface' => MemberState::NEW, 'import Site\Legacy\File as fileInterface' => MemberState::CUSTOM],
+      ['imports Drupal\file\FileInterface and Site\Legacy\File as fileInterface both bind fileInterface'],
+    ];
+    yield 'function import beside a class import of the same name' => [
+      self::build(['imports' => ['Drupal\file\FileInterface', 'Drupal\x\A']]),
+      self::build(['imports' => ['Drupal\x\A', 'function Site\Legacy\FileInterface']]),
+      $base,
+      $keep,
+      MemberState::CONFLICT,
+      self::build(['imports' => ['Drupal\file\FileInterface', 'Drupal\x\A', 'function Site\Legacy\FileInterface']]),
+      ['import Drupal\file\FileInterface' => MemberState::NEW, 'import Site\Legacy\FileInterface' => MemberState::CUSTOM],
+    ];
+
+    yield 'method renamed in another case, kept' => [
+      $base,
+      self::build(['members' => [self::method('geta', 'a')]]),
+      $base,
+      $keep,
+      MemberState::MODIFIED,
+      self::build(['members' => [self::method('geta', 'a')]]),
+      ['method getA' => MemberState::MODIFIED],
+    ];
+    yield 'interface renamed in another case, kept' => [
+      $base,
+      self::build(['implements' => ['ainterface']]),
+      $base,
+      $keep,
+      MemberState::MODIFIED,
+      self::build(['implements' => ['ainterface']]),
+      ['implements AInterface' => MemberState::MODIFIED],
+    ];
+
+    $nowdoc = "  public function getC(): string {\n    return <<<'TXT'\n      a\n\n\n      b\n      TXT;\n  }";
+
+    yield 'blank lines in a kept member survive a removal' => [
+      $two,
+      self::build(['members' => [self::method('getA', 'a'), $nowdoc]]),
+      $two,
+      $keep_deleted,
+      MemberState::MODIFIED,
+      self::build(['members' => [self::method('getA', 'a'), $nowdoc]]),
+      ['method getB' => MemberState::MISSING, 'method getC' => MemberState::CUSTOM],
+    ];
+
+    $brace = "<?php\n\nnamespace Drupal\\x;\n\nclass Page {\n  public function getA(): string {\n    return 'a';\n  }}\n";
+    $empty = "<?php\n\nnamespace Drupal\\x;\n\nclass Page {\n}\n";
+
+    yield 'member removed before the closing brace on its line' => [$brace, $empty, $brace, $keep_deleted, MemberState::MODIFIED, $empty, ['method getA' => MemberState::MISSING]];
+
+    $outside = $base . "\nfunction helper(): void {\n}\n";
+
+    yield 'code outside the class, kept' => [$base, $outside, $base, $keep, MemberState::MODIFIED, $outside];
+    yield 'code outside the class, failed' => [$base, $outside, $base, $fail, MemberState::MODIFIED, $outside, [], ['(file) is modified']];
+
+    $spaced = static fn(string $code): string => str_replace('namespace Drupal\x;', 'namespace Drupal\x ;', $code);
+
+    yield 'custom import into a namespace with a space before the semicolon' => [
+      $spaced(self::build(['imports' => []])),
+      $spaced(self::build(['imports' => ['Drupal\y\C']])),
+      NULL,
+      $keep,
+      MemberState::MODIFIED,
+      $spaced(self::build(['imports' => ['Drupal\y\C']])),
+      ['import Drupal\y\C' => MemberState::CUSTOM],
+    ];
+
     yield 'unparsable render, kept' => [$unparsable, $base, NULL, $keep, MemberState::MODIFIED, $base];
     yield 'unparsable disk, overwritten' => [$base, $unparsable, NULL, $overwrite, MemberState::MODIFIED, $base];
     yield 'unparsable disk, failed' => [$base, $unparsable, $base, $fail, MemberState::MODIFIED, $unparsable, [], ['(file) is modified']];

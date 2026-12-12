@@ -43,7 +43,9 @@ final readonly class MergePolicy {
    * Constructs the policy.
    *
    * @param string $modified
-   *   For an edited generated member: 'keep', 'overwrite' or 'fail'.
+   *   For an edited generated member: 'keep', 'overwrite' or 'fail'. For an
+   *   edited member or file the plan no longer produces, 'keep' keeps it,
+   *   'overwrite' deletes it and 'fail' stops.
    * @param string $missing
    *   For a deleted generated member or file: 'restore' or 'keep-deleted'.
    * @param string $obsolete

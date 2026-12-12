@@ -153,7 +153,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
   #[CLI\Option(name: 'entity-types', description: 'The entity types, comma separated, in the order the generated docblocks list them. Defaults to the entity types the code holds, sorted.')]
   #[CLI\Option(name: 'exclude', description: 'Fields that get no accessor, comma separated. Accepts wildcards.')]
   #[CLI\Option(name: 'manual', description: 'Concepts whose interface and traits are written by hand, comma separated.')]
-  #[CLI\Option(name: 'force', description: 'Replace the manifest the module already has. Settings not given as options are kept from it.')]
+  #[CLI\Option(name: 'force', description: 'Replace the manifest the module already has, even one that does not load. Settings not given as options are kept from a manifest that loads.')]
   #[CLI\Usage(name: 'drush bcg:export base_entity --source-dir=themes/contrib/civictheme/config/install --manual=Image', description: 'Create the manifest of an upstream layer whose fields come from a theme.')]
   #[CLI\Usage(name: 'drush bcg:export site_entity --exclude=field_n_metatags', description: 'Create the manifest of the site layer.')]
   #[CLI\Usage(name: 'drush bcg:export site_entity --force', description: "Rebuild a manifest from the code, keeping the manifest's settings.")]
@@ -168,7 +168,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
     ],
   ): int {
     try {
-      $previous = $this->planRunner->manifests()[$module]->plan ?? [];
+      $previous = $this->planRunner->manifests($options['force'] ? [$module] : [])[$module]->plan ?? [];
       $settings = [
         'namespace' => $previous['namespace'] ?? NULL,
         'source_dir' => $options['source-dir'] ?? $previous['source_dir'] ?? NULL,
@@ -206,7 +206,13 @@ final class BundleClassGeneratorCommands extends DrushCommands {
       $selected = [];
 
       foreach ($this->planRunner->plans($this->list($modules)) as $plan) {
-        $this->planRunner->resolve($plan);
+        try {
+          $this->planRunner->resolve($plan);
+        }
+        catch (PlanException $exception) {
+          $errors = [...$errors, ...$exception->errors];
+        }
+
         $selected = [...$selected, ...array_map(static fn(Layer $layer): string => $layer->module, $plan->layers)];
       }
 
@@ -238,7 +244,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
    */
   #[CLI\Command(name: 'bundle-class-generator:generate', aliases: ['bcg:generate'])]
   #[CLI\Argument(name: 'modules', description: 'Generate only these layers, comma separated. Every layer of their chains is still validated.')]
-  #[CLI\Option(name: 'modified', description: 'For generated code edited by hand: keep, overwrite or fail.')]
+  #[CLI\Option(name: 'modified', description: 'For generated code edited by hand: keep, overwrite or fail. Overwrite also deletes edited code the plan no longer produces.')]
   #[CLI\Option(name: 'missing', description: 'For generated code deleted by hand: restore or keep-deleted.')]
   #[CLI\Option(name: 'obsolete', description: 'For unedited generated code the plan no longer produces: delete or keep.')]
   #[CLI\Option(name: 'dry-run', description: 'Render and merge, but write nothing.')]
@@ -251,7 +257,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
   #[CLI\Usage(name: 'drush bcg:generate site_entity', description: 'Generate 1 layer only.')]
   #[CLI\Usage(name: 'drush bcg:generate --dry-run --diff', description: 'Show what would change without writing.')]
   #[CLI\Usage(name: 'drush bcg:generate --modified=fail', description: 'Stop when generated code was edited by hand.')]
-  #[CLI\Usage(name: 'drush bcg:generate --modified=overwrite', description: 'Replace edited generated code with the new render.')]
+  #[CLI\Usage(name: 'drush bcg:generate --modified=overwrite', description: 'Replace edited generated code with the new render, and delete edited code the plan no longer produces.')]
   public function generate(
     string $modules = '',
     array $options = [
@@ -270,7 +276,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
       $policy = new MergePolicy((string) $options['modified'], (string) $options['missing'], (string) $options['obsolete']);
       $results = $this->planRunner->compare($this->list($modules), $options['destination'], $options['templates'], !$options['no-tests'], $policy);
     }
-    catch (PlanException | \InvalidArgumentException $exception) {
+    catch (PlanException | \InvalidArgumentException | IOException $exception) {
       return $this->failure($exception instanceof PlanException ? $exception->errors : [$exception->getMessage()]);
     }
 
@@ -284,7 +290,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
     }
 
     if ($failures !== []) {
-      $failures[] = 'Generated code was edited by hand, so nothing was written. Run "drush bcg:status" to see each edit.';
+      $failures[] = 'The files above could not be merged, so nothing was written. Run "drush bcg:status" to see the state of each file and member.';
 
       return $this->failure($failures);
     }
@@ -349,8 +355,8 @@ final class BundleClassGeneratorCommands extends DrushCommands {
     try {
       $results = $this->planRunner->compare($this->list($modules));
     }
-    catch (PlanException $exception) {
-      throw new \RuntimeException(implode("\n", $exception->errors), 0, $exception);
+    catch (PlanException | IOException $exception) {
+      throw new \RuntimeException($exception instanceof PlanException ? implode("\n", $exception->errors) : $exception->getMessage(), 0, $exception);
     }
 
     $this->warnUntrusted();
@@ -418,7 +424,14 @@ final class BundleClassGeneratorCommands extends DrushCommands {
   ): int {
     $entity_types = $this->entityTypes($options['entity-type']);
     $source = $options['source'] === Layer::SOURCE_DIR ? $this->registryFactory->directorySource((string) $options['dir']) : $this->registryFactory->siteSource();
-    $report = $this->coverageReport->build($source->read($entity_types), $this->list($options['bundle']), $this->list($options['exclude']), $this->list($options['site-modules']));
+
+    try {
+      $report = $this->coverageReport->build($source->read($entity_types), $this->list($options['bundle']), $this->list($options['exclude']), $this->list($options['site-modules']));
+    }
+    catch (\RuntimeException $exception) {
+      return $this->failure($exception instanceof PlanException ? $exception->errors : [$exception->getMessage()]);
+    }
+
     $this->output()->write($this->coverageReport->render($report, (string) $options['format'], $this->list($options['module']), (string) $options['show']));
 
     return $options['check'] && $report->failures() !== [] ? self::EXIT_FAILURE : self::EXIT_SUCCESS;

@@ -120,7 +120,7 @@ Modules that depend on each other form a chain of layers, upstream first. A laye
 | Value | Registers classes with | Default for |
 |---|---|---|
 | `attribute` | The core `#[Bundle]` attribute on each class | `source: site` |
-| `fill_in` | A generated `hook_entity_bundle_info_alter()` that assigns a class only to a bundle no other class claims | `source: dir` |
+| `fill_in` | A generated `hook_entity_bundle_info_alter()` that assigns a class to a bundle no other class claims, or replaces a class it extends that has no `#[Bundle]` | `source: dir` |
 
 Core applies `#[Bundle]` attributes before alter hooks run, so a class with `#[Bundle]` always wins over a class that a `fill_in` hook assigns to the same bundle.
 

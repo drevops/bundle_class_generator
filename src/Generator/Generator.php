@@ -17,6 +17,7 @@ use DrupalCodeGenerator\Twig\TwigEnvironment;
 use Psr\Log\NullLogger;
 use SebastianBergmann\Diff\Differ;
 use SebastianBergmann\Diff\Output\UnifiedDiffOutputBuilder;
+use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Filesystem\Filesystem;
 use Twig\Loader\FilesystemLoader;
 
@@ -64,6 +65,9 @@ final readonly class Generator {
    *
    * @return list<\Drupal\bundle_class_generator\Generator\FileResult>
    *   The results, in file order, followed by retired files.
+   *
+   * @throws \Symfony\Component\Filesystem\Exception\IOException
+   *   When a file on disk cannot be read.
    */
   public function compare(HierarchySchemeInterface $scheme, array $files, array $destinations, ?string $templates = NULL, array $records = [], MergePolicy $policy = new MergePolicy()): array {
     $renderer = $this->renderer($scheme, $templates);
@@ -74,7 +78,7 @@ final readonly class Generator {
       $directory = $destinations[$file->module] ?? throw new \InvalidArgumentException(sprintf('No destination was given for module %s.', $file->module));
       $absolute = $directory . '/' . $file->path;
       $produced[$file->module][$file->path] = TRUE;
-      $old = is_file($absolute) ? (string) file_get_contents($absolute) : NULL;
+      $old = is_file($absolute) ? $this->filesystem->readFile($absolute) : NULL;
 
       if ($file->scaffold && $old !== NULL) {
         $results[] = new FileResult($file->module, $file->path, $absolute, FileResult::PRESERVED, $old, $old);
@@ -88,8 +92,9 @@ final readonly class Generator {
         continue;
       }
 
-      $merged = $this->fileMerger->merge($new, $old, $records[$file->module][$file->path] ?? NULL, $policy);
-      $results[] = $this->result($file->module, $file->path, $absolute, $old, $merged, $this->record($new));
+      $previous = $records[$file->module][$file->path] ?? NULL;
+      $merged = $this->fileMerger->merge($new, $old, $previous, $policy);
+      $results[] = $this->result($file->module, $file->path, $absolute, $old, $merged, $this->keepObsolete($this->record($new), $merged->content, $previous));
     }
 
     foreach ($records as $module => $module_records) {
@@ -100,12 +105,37 @@ final readonly class Generator {
           continue;
         }
 
-        $merged = $this->fileMerger->retire((string) file_get_contents($absolute), $record, $policy);
-        $results[] = $this->result($module, $path, $absolute, (string) file_get_contents($absolute), $merged, $merged->content === NULL ? NULL : $record);
+        $old = $this->filesystem->readFile($absolute);
+        $merged = $this->fileMerger->retire($old, $record, $policy);
+        $results[] = $this->result($module, $path, $absolute, $old, $merged, $merged->content === NULL ? NULL : $record);
       }
     }
 
     return $results;
+  }
+
+  /**
+   * Adds the recorded hashes of obsolete members the merge kept.
+   *
+   * @param array{hash: string, members: array<string, string>} $record
+   *   The record of the render.
+   * @param string|null $content
+   *   The merged content, or NULL when the file is to be absent.
+   * @param array{hash: string, members: array<string, string>}|null $previous
+   *   The record of the last run, or NULL.
+   *
+   * @return array{hash: string, members: array<string, string>}
+   *   The record, with each kept obsolete member's earlier hash.
+   */
+  protected function keepObsolete(array $record, ?string $content, ?array $previous): array {
+    if ($content === NULL || $previous === NULL) {
+      return $record;
+    }
+
+    $kept = $this->memberSplitter->split($content)->ranges ?? [];
+    $record['members'] += array_diff_key(array_intersect_key($previous['members'], $kept), $record['members']);
+
+    return $record;
   }
 
   /**
@@ -121,14 +151,28 @@ final readonly class Generator {
   /**
    * Applies results to disk.
    *
+   * Nothing is written when a file to change no longer holds the content it
+   * was compared with.
+   *
    * @param list<\Drupal\bundle_class_generator\Generator\FileResult> $results
    *   The results of compare().
    *
    * @throws \Symfony\Component\Filesystem\Exception\IOException
-   *   When a file cannot be written or deleted.
+   *   When a file changed after the comparison, or cannot be read, written or
+   *   deleted.
    */
   public function apply(array $results): void {
-    foreach ($results as $result) {
+    $changes = array_filter($results, static fn(FileResult $result): bool => $result->isChange());
+
+    foreach ($changes as $result) {
+      $disk = is_file($result->absolutePath) ? $this->filesystem->readFile($result->absolutePath) : NULL;
+
+      if ($disk !== ($result->status === FileResult::CREATED ? NULL : $result->old)) {
+        throw new IOException(sprintf('%s changed after it was compared, so nothing was written. Run the command again.', $result->absolutePath), 0, NULL, $result->absolutePath);
+      }
+    }
+
+    foreach ($changes as $result) {
       match ($result->status) {
         FileResult::CREATED, FileResult::UPDATED => $this->filesystem->dumpFile($result->absolutePath, $result->new),
         FileResult::DELETED => $this->filesystem->remove($result->absolutePath),

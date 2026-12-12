@@ -54,13 +54,15 @@ files:
       'method getSubtitle': 3673a9fbd4efd73e
       'method setSubtitle': babd8da29917f5a2
   src/Hook/EntityBundleInfoAlterHook.php:
-    hash: eb0cf374e75a0311
+    hash: 9d35d4d64b32a43b
     members:
       'import Drupal\bcg_test_generated\Entity\Node\Event': 391a5f3beb80f03b
       'import Drupal\bcg_test_generated\Entity\Node\Story': 2a30e1c15db76a85
+      'import Drupal\Core\Entity\Attribute\Bundle': ebb23c4834e314c0
       'import Drupal\Core\Hook\Attribute\Hook': 5d960b9b23947cba
-      doc: 278da970899b5e39
+      doc: 1738ea4bfecd87b4
       declaration: f8f632edbb6f5968
       'const CLASSES': 066077d2f5dd0bd6
-      'method alter': 92dda06bf1e3bc05
-checksum: 8a929c3cbc9a4aaf
+      'method alter': 7e6e9b982fde0e79
+      'method overrides': 73d2cbf07bbf97ee
+checksum: ed205f9d2ba1a4fc

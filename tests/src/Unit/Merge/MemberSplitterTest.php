@@ -164,7 +164,58 @@ class MemberSplitterTest extends UnitTestCase {
     yield 'no class' => ["<?php\n\nnamespace A;\n\nfunction b(): void {\n}\n"];
     yield '2 classes' => ["<?php\n\nnamespace A;\n\nclass B {\n}\n\nclass C {\n}\n"];
     yield 'grouped import' => ["<?php\n\nnamespace A;\n\nuse B\\{C, D};\n\nclass E {\n}\n"];
+    yield 'function after the class' => ["<?php\n\nnamespace A;\n\nclass B {\n}\n\nfunction c(): void {\n}\n"];
+    yield 'constant before the class' => ["<?php\n\nnamespace A;\n\nconst B = 1;\n\nclass C {\n}\n"];
+    yield 'function outside a braced namespace' => ["<?php\n\nnamespace A {\n  class B {\n  }\n}\n\nnamespace {\n  function c(): void {\n  }\n}\n"];
     yield 'not PHP' => ['plain text'];
+  }
+
+  /**
+   * Tests where new imports go in a file without imports.
+   */
+  #[DataProvider('dataProviderImportsAt')]
+  public function testImportsAt(string $code, string $before): void {
+    // Act.
+    $members = new MemberSplitter()->split($code);
+
+    // Assert.
+    $this->assertInstanceOf(Members::class, $members);
+    $this->assertSame(strlen($before), $members->importsAt);
+  }
+
+  /**
+   * Data provider for testImportsAt.
+   */
+  public static function dataProviderImportsAt(): \Iterator {
+    yield 'semicolon after the name' => ["<?php\n\nnamespace A;\n\nclass B {\n}\n", "<?php\n\nnamespace A;"];
+    yield 'space before the semicolon' => ["<?php\n\nnamespace A ;\n\nclass B {\n}\n", "<?php\n\nnamespace A ;"];
+    yield 'braced namespace' => ["<?php\n\nnamespace A {\n  class B {\n  }\n}\n", "<?php\n\nnamespace A {"];
+  }
+
+  /**
+   * Tests finding the start of the line holding a position.
+   */
+  #[DataProvider('dataProviderLineStart')]
+  public function testLineStart(int $position, int $expected): void {
+    // Prepare.
+    $method = new \ReflectionMethod(MemberSplitter::class, 'lineStart');
+
+    // Act.
+    $start = $method->invoke(new MemberSplitter(), "ab\ncd\nef", $position);
+
+    // Assert.
+    $this->assertSame($expected, $start);
+  }
+
+  /**
+   * Data provider for testLineStart.
+   */
+  public static function dataProviderLineStart(): \Iterator {
+    yield 'offset zero' => [0, 0];
+    yield 'first line' => [2, 0];
+    yield 'right after a newline' => [3, 3];
+    yield 'inside a line' => [4, 3];
+    yield 'end of the code' => [8, 6];
   }
 
 }

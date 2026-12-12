@@ -206,6 +206,11 @@ class MigrationReportTest extends UnitTestCase {
         . "[collision] [TEST] collision\n[call site] [TEST] call site\n\n",
     ];
     yield 'json' => [[$quiet], 'json', json_encode([$quiet], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n"];
+    yield 'json, invalid UTF-8 in a call site' => [
+      [array_replace($quiet, ['call_sites' => ["[TEST] caf\xE9"]])],
+      'json',
+      json_encode([array_replace($quiet, ['call_sites' => ["[TEST] caf\u{FFFD}"]])], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n",
+    ];
     yield 'json, no entries' => [[], 'json', "[]\n"];
     yield 'table, no entries' => [[], 'table', "No bundle is claimed by a class other than the generated one.\n"];
     yield 'markdown, no entries' => [[], 'markdown', "No bundle is claimed by a class other than the generated one.\n"];

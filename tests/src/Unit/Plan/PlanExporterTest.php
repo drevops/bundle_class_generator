@@ -11,6 +11,9 @@ use Drupal\bundle_class_generator\Plan\Layer;
 use Drupal\bundle_class_generator\Plan\PlanException;
 use Drupal\bundle_class_generator\Plan\PlanExporter;
 use Drupal\bundle_class_generator\Plan\PlanLoader;
+use Drupal\Tests\bundle_class_generator\Unit\Fixtures\Export\Node\Article;
+use Drupal\Tests\bundle_class_generator\Unit\Fixtures\Export\Node\Note;
+use Drupal\Tests\bundle_class_generator\Unit\Fixtures\ExportAccessorsTrait;
 use Drupal\Tests\bundle_class_generator\Unit\Fixtures\FixtureRoot;
 use Drupal\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -103,6 +106,50 @@ class PlanExporterTest extends UnitTestCase {
   }
 
   /**
+   * Tests a namespace outside the exported module is refused.
+   *
+   * @param string $namespace
+   *   The namespace setting.
+   */
+  #[DataProvider('dataProviderExportNamespaceOutsideModule')]
+  public function testExportNamespaceOutsideModule(string $namespace): void {
+    // Prepare.
+    FixtureRoot::register();
+
+    // Assert.
+    $this->expectException(PlanException::class);
+    $this->expectExceptionMessage(sprintf('Namespace %s is outside the bcg_fixture_ids module. Use a namespace under Drupal\bcg_fixture_ids, such as Drupal\bcg_fixture_ids\Entity.', $namespace));
+
+    // Act.
+    new PlanExporter()->layer('bcg_fixture_ids', FixtureRoot::modulePath('bcg_fixture_ids'), ['namespace' => $namespace]);
+  }
+
+  /**
+   * Data provider for testExportNamespaceOutsideModule.
+   */
+  public static function dataProviderExportNamespaceOutsideModule(): \Iterator {
+    yield 'another module' => ['Drupal\bcg_fixture_upstream\Entity'];
+    yield 'no Drupal prefix' => ['Acme\Bundles'];
+    yield 'a single segment' => ['Acme'];
+  }
+
+  /**
+   * Tests a field 2 classes of 1 entity type name differently is refused.
+   */
+  public function testExportBundleMethodConflict(): void {
+    // Prepare.
+    FixtureRoot::register();
+    $declarations = [Article::class => 'class', Note::class => 'class'];
+
+    // Assert.
+    $this->expectException(PlanException::class);
+    $this->expectExceptionMessage('Field node.field_subtitle has the methods Subtitle, Summary in different bundle classes, which 1 plan cannot name. Give the methods 1 name before you export.');
+
+    // Act.
+    new \ReflectionMethod(PlanExporter::class, 'bundles')->invoke(new PlanExporter(), $declarations, 'Drupal\Tests\bundle_class_generator\Unit\Fixtures\Export', ['Node' => 'node']);
+  }
+
+  /**
    * Tests the entity types and the source come from the code and settings.
    */
   public function testExportDerivedSettings(): void {
@@ -169,6 +216,20 @@ class PlanExporterTest extends UnitTestCase {
     $this->assertSame(['field_fx_related' => 'RelatedKeys'], $layer->idGetters);
     $this->assertSame(['Related'], array_keys($layer->concepts), 'An interface without a concept trait is not a concept.');
     $this->assertSame(['Related' => ['node' => 'field_fx_related']], $layer->concepts['Related']->methods);
+  }
+
+  /**
+   * Tests only a getter that returns target IDs is taken as an ID getter.
+   */
+  public function testAccessorsIdGetter(): void {
+    // Act.
+    $accessors = new \ReflectionMethod(PlanExporter::class, 'accessors')->invoke(new PlanExporter(), ExportAccessorsTrait::class);
+
+    // Assert.
+    $this->assertSame([
+      'field_subtitle' => ['method' => 'Subtitle', 'id_getter' => NULL],
+      'field_topics' => ['method' => 'Topics', 'id_getter' => 'TopicIds'],
+    ], $accessors);
   }
 
   /**

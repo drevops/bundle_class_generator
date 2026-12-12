@@ -6,6 +6,7 @@ namespace Drupal\bundle_class_generator\Registry;
 
 use Drupal\bundle_class_generator\Plan\Layer;
 use Drupal\bundle_class_generator\Plan\Plan;
+use Symfony\Component\Filesystem\Path;
 
 /**
  * Builds the field registry each layer of a plan reads from.
@@ -25,7 +26,7 @@ final readonly class RegistryFactory {
    *   The directory, absolute or relative to the Drupal root.
    */
   public function directorySource(string $directory): FieldSourceInterface {
-    return new ConfigDirectoryFieldSource(str_starts_with($directory, '/') || str_contains($directory, '://') ? $directory : $this->root . '/' . $directory, $this->entityTypeResolver);
+    return new ConfigDirectoryFieldSource(Path::isAbsolute($directory) ? $directory : $this->root . '/' . $directory, $this->entityTypeResolver);
   }
 
   /**
@@ -50,7 +51,7 @@ final readonly class RegistryFactory {
     $registries = [];
 
     foreach ($plan->layers as $layer) {
-      $source = $layer->source === Layer::SOURCE_DIR ? $this->directorySource((string) $layer->sourceDir) : $this->fieldSource;
+      $source = $layer->source === Layer::SOURCE_DIR ? $this->directorySource((string) $layer->sourceDir) : $this->siteSource();
       $registries[$layer->module] = $source->read(array_keys($layer->entityTypes));
     }
 

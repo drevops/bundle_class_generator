@@ -33,6 +33,11 @@ final readonly class FileMerger {
    */
   private const string FAIL = 'fail';
 
+  /**
+   * Key prefixes of members whose names PHP matches without regard to case.
+   */
+  protected const array CASE_INSENSITIVE = ['method ', 'implements ', 'trait '];
+
   public function __construct(
     protected MemberSplitter $memberSplitter = new MemberSplitter(),
   ) {}
@@ -99,6 +104,7 @@ final readonly class FileMerger {
    *   The policy.
    */
   protected function mergeMembers(string $state, Members $new, Members $old, array $recorded, MergePolicy $policy): Merged {
+    $old = $this->alignKeys($old, array_keys($new->ranges + $recorded));
     $render_hashes = $new->hashes();
     $disk_hashes = $old->hashes();
     $states = [];
@@ -122,7 +128,6 @@ final readonly class FileMerger {
 
     $choices = $this->keepUsedImports($choices, $old);
     $edits = [];
-    $removed = FALSE;
     $imports = [];
     $interfaces = [];
     $body = [];
@@ -155,15 +160,15 @@ final readonly class FileMerger {
       [$start, $end] = $new->ranges[$key];
 
       if ($choice === self::NONE) {
-        $edits[] = [$start, $end + 1, ''];
-        $removed = TRUE;
+        $edits[] = $this->removal($new->code, $start, $end);
       }
       elseif ($choice === self::DISK) {
         $edits[] = [$start, $end, $text];
       }
     }
 
-    $removed = $this->importEdits($new, $imports, $edits) || $removed;
+    $failures = [...$failures, ...$this->importClashes($imports)];
+    $this->importEdits($new, $imports, $edits);
     $this->implementsEdits($new, $interfaces, $edits);
     $this->bodyEdits($new, $body, $edits);
     usort($edits, static fn(array $a, array $b): int => $b[0] <=> $a[0]);
@@ -173,11 +178,96 @@ final readonly class FileMerger {
       $content = substr_replace($content, $text, $start, $end - $start);
     }
 
-    if ($removed) {
-      $content = (string) preg_replace("/\n{3,}/", "\n\n", $content);
+    return new Merged($state, $content, $states, $failures);
+  }
+
+  /**
+   * Renames disk members to the render or record key they match in PHP.
+   *
+   * @param \Drupal\bundle_class_generator\Merge\Members $old
+   *   The file on disk.
+   * @param list<string> $keys
+   *   The member keys of the render and the record.
+   *
+   * @return \Drupal\bundle_class_generator\Merge\Members
+   *   The members, with each key spelled as in $keys where the 2 differ only
+   *   in the case of a name PHP matches without regard to case.
+   */
+  protected function alignKeys(Members $old, array $keys): Members {
+    $canonical = [];
+
+    foreach ($keys as $key) {
+      if (array_any(self::CASE_INSENSITIVE, static fn(string $prefix): bool => str_starts_with($key, $prefix))) {
+        $canonical[strtolower($key)] = $key;
+      }
     }
 
-    return new Merged($state, $content, $states, $failures);
+    $ranges = [];
+
+    foreach ($old->ranges as $key => $range) {
+      $aligned = $canonical[strtolower($key)] ?? $key;
+      $ranges[isset($old->ranges[$aligned]) ? $key : $aligned] = $range;
+    }
+
+    if ($ranges === $old->ranges) {
+      return $old;
+    }
+
+    return new Members($old->code, $ranges, $old->importsAt, $old->implementsAt, $old->hasImplements, $old->implementsSeparator, $old->bodyEnd);
+  }
+
+  /**
+   * Builds the edit that removes a range of the render.
+   *
+   * The newline ending the range goes with it, and further newlines after it
+   * go until at most 1 blank line remains at the join.
+   *
+   * @return array{int, int, string}
+   *   The edit.
+   */
+  protected function removal(string $code, int $start, int $end): array {
+    $before = 0;
+
+    while ($before < 2 && $start - $before > 0 && $code[$start - $before - 1] === "\n") {
+      $before++;
+    }
+
+    $after = strspn($code, "\n", $end);
+
+    return [$start, $end + min($after, max(1, $before + $after - 2)), ''];
+  }
+
+  /**
+   * Lists kept imports that bind the same name.
+   *
+   * @param array<string, string> $imports
+   *   The import statements to keep, keyed by member key.
+   *
+   * @return list<string>
+   *   A failure for each name bound twice.
+   */
+  protected function importClashes(array $imports): array {
+    $bound = [];
+    $failures = [];
+
+    foreach ($imports as $key => $text) {
+      $kind = preg_match('/^\s*use\s+(function|const)\b/i', $text, $matches) === 1 ? strtolower($matches[1]) : 'class';
+
+      foreach (explode(', ', substr($key, strlen('import '))) as $import) {
+        $name = (string) preg_replace('/^.* as |^.*\\\\/', '', $import);
+        $local = $kind . ' ' . ($kind === 'const' ? $name : strtolower($name));
+
+        if (isset($bound[$local])) {
+          $failures[] = sprintf('imports %s and %s both bind %s', $bound[$local], $import, $name);
+
+          continue;
+        }
+
+        $bound[$local] = $import;
+      }
+    }
+
+    return $failures;
   }
 
   /**
@@ -205,10 +295,13 @@ final readonly class FileMerger {
         continue;
       }
 
+      // Only constant names are case-sensitive in PHP.
+      $flags = preg_match('/^\s*use\s+const\b/i', $old->text($key)) === 1 ? '' : 'i';
+
       foreach (explode(', ', substr($key, strlen('import '))) as $import) {
         $name = (string) preg_replace('/^.* as |^.*\\\\/', '', $import);
 
-        if (preg_match('/\b' . preg_quote($name, '/') . '\b/', $kept) === 1) {
+        if (preg_match('/\b' . preg_quote($name, '/') . '\b/' . $flags, $kept) === 1) {
           $choices[$key] = self::DISK;
         }
       }
@@ -226,15 +319,12 @@ final readonly class FileMerger {
    *   The import statements to keep, keyed by member key.
    * @param list<array{int, int, string}> $edits
    *   The edits, extended in place.
-   *
-   * @return bool
-   *   Whether the edit leaves blank lines to collapse.
    */
-  protected function importEdits(Members $new, array $imports, array &$edits): bool {
+  protected function importEdits(Members $new, array $imports, array &$edits): void {
     $rendered = array_values(array_filter(array_keys($new->ranges), static fn(string $key): bool => str_starts_with($key, 'import ')));
 
-    if (array_keys($imports) === $rendered) {
-      return FALSE;
+    if (array_keys($imports) === $rendered && array_values($imports) === array_map($new->text(...), $rendered)) {
+      return;
     }
 
     if (array_diff(array_keys($imports), $rendered) !== []) {
@@ -244,14 +334,12 @@ final readonly class FileMerger {
     if ($rendered === []) {
       $edits[] = [$new->importsAt, $new->importsAt, "\n\n" . implode("\n", $imports)];
 
-      return FALSE;
+      return;
     }
 
     $start = $new->ranges[$rendered[0]][0];
     $end = $new->ranges[$rendered[array_key_last($rendered)]][1];
-    $edits[] = [$start, $end, implode("\n", $imports)];
-
-    return $imports === [];
+    $edits[] = $imports === [] ? $this->removal($new->code, $start, $end) : [$start, $end, implode("\n", $imports)];
   }
 
   /**
@@ -267,7 +355,7 @@ final readonly class FileMerger {
   protected function implementsEdits(Members $new, array $interfaces, array &$edits): void {
     $rendered = array_values(array_filter(array_keys($new->ranges), static fn(string $key): bool => str_starts_with($key, 'implements ')));
 
-    if (array_keys($interfaces) === $rendered) {
+    if (array_keys($interfaces) === $rendered && array_values($interfaces) === array_map($new->text(...), $rendered)) {
       return;
     }
 

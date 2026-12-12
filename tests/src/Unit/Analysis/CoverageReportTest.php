@@ -12,6 +12,7 @@ use Drupal\bundle_class_generator\Analysis\CoverageReport;
 use Drupal\bundle_class_generator\Analysis\CoverageResult;
 use Drupal\bundle_class_generator\Manifest\Manifest;
 use Drupal\bundle_class_generator\Manifest\ManifestRepository;
+use Drupal\bundle_class_generator\Plan\PlanException;
 use Drupal\bundle_class_generator\Registry\Bundle;
 use Drupal\bundle_class_generator\Registry\EntityTypeInfo;
 use Drupal\bundle_class_generator\Registry\Field;
@@ -19,6 +20,7 @@ use Drupal\bundle_class_generator\Registry\FieldRegistry;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Extension\ModuleExtensionList;
 use Drupal\Tests\bundle_class_generator\Unit\Fixtures\InspectorTrait;
+use Drupal\Tests\bundle_class_generator\Unit\Fixtures\RelatedStory;
 use Drupal\Tests\bundle_class_generator\Unit\Fixtures\TestExtension;
 use Drupal\Tests\UnitTestCase;
 use org\bovigo\vfs\vfsStream;
@@ -84,7 +86,7 @@ class CoverageReportTest extends UnitTestCase {
       [],
       [
         'node.fx_home|' . LandingPage::class . '|field_fx_hero|covered|getHero(), setHero()|' . $upstream,
-        'node.fx_plain||field_fx_body|uncovered||',
+        'node.fx_plain||field_fx_body|excluded||',
         'node.fx_story|' . SiteStory::class . '|field_fx_author_name|covered|getAuthorName(), setAuthorName()|' . $upstream,
         'node.fx_story|' . SiteStory::class . '|field_fx_meta_tags|excluded||',
         'node.fx_story|' . SiteStory::class . '|field_fx_subtitle|covered|getSubtitle(), setSubtitle()|' . $upstream,
@@ -96,7 +98,6 @@ class CoverageReportTest extends UnitTestCase {
         'node.fx_story|' . SiteStory::class . '|field_fxs_reading_time|stale|getReadingTime(), setReadingTime()|' . $site,
       ],
       [
-        'node.fx_plain: field_fx_body has no accessor.',
         'node.fx_story: field_fx_uncovered has no accessor.',
         'node.fx_story: field_fxs_reading_time is read by getReadingTime(), setReadingTime(), but the bundle does not carry it.',
       ],
@@ -123,10 +124,10 @@ class CoverageReportTest extends UnitTestCase {
     $this->assertStringStartsWith("Coverage per module\n\nbcg_fixture_site\n\nField                 Bundles\n--------------------  --------\nnode.field_fxs_label  fx_story\n\nbcg_fixture_upstream\n\n", $output);
     $this->assertStringContainsString("node.field_fx_hero         fx_home\n", $output);
     $this->assertStringContainsString("\nCoverage per bundle\n\nBundle", $output);
-    $this->assertMatchesRegularExpression('/^node\.fx_plain +\(none\) +field_fx_body +uncovered$/m', $output);
+    $this->assertMatchesRegularExpression('/^node\.fx_plain +\(none\) +field_fx_body +excluded$/m', $output);
     $this->assertMatchesRegularExpression('/^node\.fx_story +' . preg_quote(SiteStory::class, '/') . ' +field_fxs_reading_time +stale +getReadingTime\(\), setReadingTime\(\) +bcg_fixture_site$/m', $output);
-    $this->assertStringContainsString("\n5 covered, 2 uncovered, 2 excluded, 2 stale.\n", $output);
-    $this->assertStringEndsWith("[error] node.fx_plain: field_fx_body has no accessor.\n[error] node.fx_story: field_fx_uncovered has no accessor.\n[error] node.fx_story: field_fxs_reading_time is read by getReadingTime(), setReadingTime(), but the bundle does not carry it.\n", $output);
+    $this->assertStringContainsString("\n5 covered, 1 uncovered, 3 excluded, 2 stale.\n", $output);
+    $this->assertStringEndsWith("[error] node.fx_story: field_fx_uncovered has no accessor.\n[error] node.fx_story: field_fxs_reading_time is read by getReadingTime(), setReadingTime(), but the bundle does not carry it.\n", $output);
     $this->assertStringNotContainsString('## ', $output);
   }
 
@@ -154,7 +155,7 @@ class CoverageReportTest extends UnitTestCase {
     // Assert.
     $this->assertStringStartsWith("## Coverage per module\n\n", $output);
     $this->assertStringContainsString("## Coverage per bundle\n\n| Bundle | Class | Field | Status | Accessors | Modules |\n|---|---|---|---|---|---|\n", $output);
-    $this->assertStringContainsString("\n5 covered, 2 uncovered, 2 excluded, 2 stale.\n", $output);
+    $this->assertStringContainsString("\n5 covered, 1 uncovered, 3 excluded, 2 stale.\n", $output);
 
     foreach ($present as $string) {
       $this->assertStringContainsString($string, $output);
@@ -175,9 +176,9 @@ class CoverageReportTest extends UnitTestCase {
       [
         "### bcg_fixture_site\n\n| Field | Bundles |\n|---|---|\n| node.field_fxs_label | fx_story |\n",
         "### bcg_fixture_upstream\n\n",
-        '| node.fx_plain | (none) | field_fx_body | uncovered |  |  |',
+        '| node.fx_plain | (none) | field_fx_body | excluded |  |  |',
         '| field_fx_hero | covered |',
-        "[error] node.fx_plain: field_fx_body has no accessor.\n",
+        "[error] node.fx_story: field_fx_uncovered has no accessor.\n",
       ],
       ['[error] node.fx_story: field_fxs_reading_time'],
     ];
@@ -191,7 +192,7 @@ class CoverageReportTest extends UnitTestCase {
       [],
       CoverageResult::STALE,
       ['| field_fx_title_text | stale |', '| field_fxs_reading_time | stale |', '### bcg_fixture_upstream'],
-      ['| field_fx_hero | covered |', '| field_fx_body | uncovered |'],
+      ['| field_fx_hero | covered |', '| field_fx_body | excluded |'],
     ];
   }
 
@@ -220,21 +221,86 @@ class CoverageReportTest extends UnitTestCase {
         'node.field_fx_tags' => ['fx_story'],
       ],
     ], $data['modules']);
-    $this->assertSame(['field_fx_body', 'field_fx_uncovered'], array_column($data['bundles'], 'field'));
-    $this->assertSame(['covered' => 5, 'uncovered' => 2, 'excluded' => 2, 'stale' => 2], $data['totals']);
-    $this->assertCount(3, $data['failures']);
+    $this->assertSame(['field_fx_uncovered'], array_column($data['bundles'], 'field'));
+    $this->assertSame(['covered' => 5, 'uncovered' => 1, 'excluded' => 3, 'stale' => 2], $data['totals']);
+    $this->assertCount(2, $data['failures']);
   }
 
   /**
-   * Tests an invalid manifest adds no exclusions.
+   * Tests a read through a referenced entity does not count for the bundle.
+   *
+   * @param list<string> $field_names
+   *   The fields the bundle carries.
+   * @param list<string> $expected_rows
+   *   The expected rows as 'bundle|field|status|accessors|modules'.
    */
-  public function testBuildWithInvalidManifest(): void {
+  #[DataProvider('dataProviderBuildReferencedRead')]
+  public function testBuildReferencedRead(array $field_names, array $expected_rows): void {
+    // Prepare.
+    $inspector = $this->createInspector(['node' => ['fx_related' => ['label' => '[TEST] Related', 'class' => RelatedStory::class]]]);
+    $report = new CoverageReport($inspector, $this->createManifests([]));
+    $entity_type = new EntityTypeInfo('node', 'Node', CoreEntity::class, 'content item', 'content type', 'node.type', CoreEntityInterface::class);
+    $registry = new FieldRegistry([$entity_type], [new Bundle('node', 'fx_related', '[TEST] Related', $field_names), new Bundle('node', 'fx_story', '[TEST] Story', ['field_fx_subtitle'])], [
+      new Field('node', 'field_fx_related', '[TEST] Related', 'entity_reference', -1, 'node', CoreEntityInterface::class, ['fx_related']),
+      new Field('node', 'field_fx_subtitle', '[TEST] Subtitle', 'string', 1, NULL, NULL, in_array('field_fx_subtitle', $field_names, TRUE) ? ['fx_related', 'fx_story'] : ['fx_story']),
+    ]);
+
     // Act.
-    $result = $this->createReport(['site' => "format: 2\n"])->build($this->createRegistry(), ['fx_story'], [], []);
+    $result = $report->build($registry, ['fx_related'], [], []);
 
     // Assert.
-    $statuses = array_column($result->rows, 'status', 'field');
-    $this->assertSame(CoverageResult::UNCOVERED, $statuses['field_fx_meta_tags']);
+    $this->assertSame($expected_rows, array_map(self::describe(...), $result->rows));
+  }
+
+  /**
+   * Data provider for testBuildReferencedRead.
+   */
+  public static function dataProviderBuildReferencedRead(): \Iterator {
+    $prefix = 'node.fx_related|' . RelatedStory::class . '|';
+
+    yield 'field the bundle does not carry' => [['field_fx_related'], [$prefix . 'field_fx_related|covered|getRelatedSubtitle()|Tests']];
+    yield 'field the bundle carries' => [
+      ['field_fx_related', 'field_fx_subtitle'],
+      [$prefix . 'field_fx_related|covered|getRelatedSubtitle()|Tests', $prefix . 'field_fx_subtitle|uncovered||'],
+    ];
+  }
+
+  /**
+   * Tests manifests whose exclusions cannot be read fail the report.
+   *
+   * @param array<string, string> $manifests
+   *   The YAML of each manifest, keyed by module directory.
+   * @param list<string> $expected_errors
+   *   The expected errors.
+   */
+  #[DataProvider('dataProviderBuildWithInvalidManifest')]
+  public function testBuildWithInvalidManifest(array $manifests, array $expected_errors): void {
+    // Prepare.
+    $report = $this->createReport($manifests);
+
+    // Act.
+    try {
+      $report->build($this->createRegistry(), ['fx_story'], [], []);
+      $this->fail('A report was built over invalid manifests.');
+    }
+    catch (PlanException $exception) {
+      // Assert.
+      $this->assertSame($expected_errors, $exception->errors);
+    }
+  }
+
+  /**
+   * Data provider for testBuildWithInvalidManifest.
+   */
+  public static function dataProviderBuildWithInvalidManifest(): \Iterator {
+    yield 'manifest that does not load' => [['site' => "format: 2\n"], ['site/bundle_class_generator.manifest.yml has format 2. This generator reads format 1.', 'site/bundle_class_generator.manifest.yml has no "plan" mapping.']];
+    yield 'exclusions that are not a list' => [
+      ['upstream' => "format: 1\nplan:\n  exclude: field_fx_body\n", 'site' => "format: 1\nplan:\n  exclude: { body: field_fx_body }\n"],
+      [
+        'Layer upstream has "exclude" that is not a list. Write it as a list, such as "exclude: [value]".',
+        'Layer site has "exclude" that is not a list. Write it as a list, such as "exclude: [value]".',
+      ],
+    ];
   }
 
   /**
@@ -254,7 +320,7 @@ class CoverageReportTest extends UnitTestCase {
     ]);
 
     return new CoverageReport($inspector, $this->createManifests($manifests ?? [
-      'upstream' => "format: 1\nplan:\n  exclude: field_fx_body\n",
+      'upstream' => "format: 1\nplan:\n  exclude: [field_fx_body]\n",
       'site' => "format: 1\nplan:\n  exclude: ['field_fx_meta_*']\n",
     ]));
   }

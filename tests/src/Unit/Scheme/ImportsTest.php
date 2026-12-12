@@ -129,21 +129,48 @@ class ImportsTest extends UnitTestCase {
 
   /**
    * Tests importing a class under a given alias.
+   *
+   * @param list<array{0: 'alias'|'name', 1: list<string>}> $calls
+   *   The method and the arguments of each call.
+   * @param list<string> $expected_names
+   *   The name each call returns.
+   * @param list<string> $expected_lines
+   *   The import lines.
    */
-  public function testAlias(): void {
+  #[DataProvider('dataProviderAlias')]
+  public function testAlias(array $calls, array $expected_names, array $expected_lines): void {
     // Prepare.
     $imports = new Imports('Drupal\Tests\ct\Unit', ['CtFieldAccessorTest']);
 
     // Act.
-    $alias = $imports->alias('\Drupal\ct\Entity\Node\Page', 'NodePage');
-    $name = $imports->name('Drupal\ct\Entity\Node\Page');
-    $plain = $imports->alias('Drupal\ct\Entity\Paragraph\Card', 'Card');
+    $names = array_map(static fn(array $call): string => $call[0] === 'alias' ? $imports->alias(...$call[1]) : $imports->name(...$call[1]), $calls);
 
     // Assert.
-    $this->assertSame('NodePage', $alias);
-    $this->assertSame('NodePage', $name);
-    $this->assertSame('Card', $plain);
-    $this->assertSame(['Drupal\ct\Entity\Node\Page as NodePage', 'Drupal\ct\Entity\Paragraph\Card'], $imports->lines());
+    $this->assertSame($expected_names, $names);
+    $this->assertSame($expected_lines, $imports->lines());
+  }
+
+  /**
+   * Data provider for testAlias.
+   */
+  public static function dataProviderAlias(): \Iterator {
+    yield 'alias is kept by later name calls' => [
+      [['alias', ['\Drupal\ct\Entity\Node\Page', 'NodePage']], ['name', ['Drupal\ct\Entity\Node\Page']], ['alias', ['Drupal\ct\Entity\Paragraph\Card', 'Card']]],
+      ['NodePage', 'NodePage', 'Card'],
+      ['Drupal\ct\Entity\Node\Page as NodePage', 'Drupal\ct\Entity\Paragraph\Card'],
+    ];
+
+    yield 'alias replaces the name an earlier call returned' => [
+      [['name', ['Drupal\ct\Entity\Node\Page']], ['alias', ['Drupal\ct\Entity\Node\Page', 'NodePage']], ['name', ['Drupal\ct\Entity\Node\Page']]],
+      ['Page', 'NodePage', 'NodePage'],
+      ['Drupal\ct\Entity\Node\Page as NodePage'],
+    ];
+
+    yield 'alias is not checked against reserved names' => [
+      [['alias', ['Drupal\ct\Entity\Node\Page', 'CtFieldAccessorTest']], ['name', ['Drupal\ct\CtFieldAccessorTest']]],
+      ['CtFieldAccessorTest', 'UpstreamCtFieldAccessorTest'],
+      ['Drupal\ct\CtFieldAccessorTest as UpstreamCtFieldAccessorTest', 'Drupal\ct\Entity\Node\Page as CtFieldAccessorTest'],
+    ];
   }
 
 }

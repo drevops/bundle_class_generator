@@ -7,6 +7,9 @@ namespace Drupal\Tests\bundle_class_generator\Unit\Generator;
 use Drupal\node\Entity\Node;
 use Drupal\datetime\Plugin\Field\FieldType\DateTimeItemInterface;
 use Drupal\Core\Field\FieldItemListInterface;
+use Drupal\Core\Field\FieldDefinitionInterface;
+use Drupal\Core\Field\FieldStorageDefinitionInterface;
+use Drupal\Core\TypedData\DataDefinitionInterface;
 use Drupal\Core\Field\EntityReferenceFieldItemListInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\node\NodeInterface;
@@ -42,6 +45,111 @@ class TemplateFixtureTest extends UnitTestCase {
    * The directory holding the expected output.
    */
   protected const string EXPECTED_DIRECTORY = __DIR__ . '/../../../fixtures/templates/expected';
+
+  /**
+   * The imports of the field trait scaffold.
+   */
+  protected const array FIELD_TRAIT_IMPORTS = [DrupalDateTime::class, EntityInterface::class, EntityReferenceFieldItemListInterface::class, FieldItemListInterface::class, DateTimeItemInterface::class, LinkItemInterface::class];
+
+  /**
+   * The class Page the fill-in hook assigns, and the classes a bundle can have.
+   */
+  protected const string RUNTIME_ENTITY_CLASSES = <<<'PHP'
+    <?php
+
+    declare(strict_types=1);
+
+    namespace Drupal\bcg_runtime\Entity;
+
+    use Drupal\Core\Entity\Attribute\Bundle;
+
+    #[Bundle(entityType: 'node', bundle: 'page')]
+    class AttributedPage {
+
+      public const string BUNDLE = 'page';
+
+    }
+
+    class FilledInPage extends AttributedPage {}
+
+    class Page extends FilledInPage {}
+
+    class CustomPage extends Page {}
+
+    class LegacyPage {
+
+      public const string BUNDLE = 'page';
+
+    }
+
+    PHP;
+
+  /**
+   * Returns a callable that runs the fill-in hook on bundle info.
+   */
+  protected const string RUNTIME_HOOK_RUNNER = <<<'PHP'
+    <?php
+
+    declare(strict_types=1);
+
+    use Drupal\bcg_runtime\Hook\EntityBundleInfoAlterHook;
+
+    return static function (array $bundles): array {
+      (new EntityBundleInfoAlterHook())->alter($bundles);
+
+      return $bundles;
+    };
+
+    PHP;
+
+  /**
+   * A class using the field trait, with 1 field holding the given items.
+   */
+  protected const string RUNTIME_FIELD_TRAIT_USER = <<<'PHP'
+    <?php
+
+    declare(strict_types=1);
+
+    namespace Drupal\bcg_runtime\Entity;
+
+    use Drupal\Core\Field\FieldItemListInterface;
+
+    final class FieldTraitUser {
+
+      use FieldTrait;
+
+      public function __construct(protected FieldItemListInterface $items) {}
+
+      public function hasField(string $field_name): bool {
+        return TRUE;
+      }
+
+      public function get(string $field_name): FieldItemListInterface {
+        return $this->items;
+      }
+
+      public function targetIds(): array {
+        return $this->getFieldTargetIds('field_references');
+      }
+
+    }
+
+    PHP;
+
+  /**
+   * Returns a callable that reads the target IDs of the given items.
+   */
+  protected const string RUNTIME_FIELD_TRAIT_RUNNER = <<<'PHP'
+    <?php
+
+    declare(strict_types=1);
+
+    use Drupal\bcg_runtime\Entity\FieldTraitUser;
+    use Drupal\Core\Field\FieldItemListInterface;
+
+    return static fn(FieldItemListInterface $items): array => (new FieldTraitUser($items))->targetIds();
+
+    PHP;
 
   /**
    * {@inheritdoc}
@@ -205,7 +313,7 @@ class TemplateFixtureTest extends UnitTestCase {
       'scaffold/field-trait.php.twig',
       [
         'namespace' => 'Drupal\ct_entity\Entity',
-        'imports' => [DrupalDateTime::class, EntityInterface::class, EntityReferenceFieldItemListInterface::class, FieldItemListInterface::class, DateTimeItemInterface::class, LinkItemInterface::class],
+        'imports' => self::FIELD_TRAIT_IMPORTS,
       ],
       'scaffold-field-trait',
     ];
@@ -323,6 +431,121 @@ class TemplateFixtureTest extends UnitTestCase {
   }
 
   /**
+   * Tests the fill-in hook assigns a class only where it may.
+   *
+   * @param array<string, array<string, array<string, string>>> $bundles
+   *   The bundle info before the hook runs.
+   * @param array<string, array<string, array<string, string>>> $expected
+   *   The bundle info after the hook runs.
+   */
+  #[DataProvider('dataProviderBundleInfoAlterHook')]
+  public function testBundleInfoAlterHook(array $bundles, array $expected): void {
+    // Prepare.
+    $this->load(self::RUNTIME_ENTITY_CLASSES, 'Drupal\bcg_runtime\Entity\Page');
+    $this->load($this->render('bundle-info-alter-hook.php.twig', ['namespace' => 'Drupal\bcg_runtime\Hook', 'imports' => [Hook::class, 'Drupal\bcg_runtime\Entity\Page'], 'module' => 'bcg_runtime', 'class_map' => ['node' => ['Page']]]), 'Drupal\bcg_runtime\Hook\EntityBundleInfoAlterHook');
+    $alter = $this->load(self::RUNTIME_HOOK_RUNNER);
+    $this->assertIsCallable($alter);
+
+    // Act.
+    $actual = $alter($bundles);
+
+    // Assert.
+    $this->assertSame($expected, $actual);
+  }
+
+  /**
+   * Data provider for testBundleInfoAlterHook.
+   */
+  public static function dataProviderBundleInfoAlterHook(): \Iterator {
+    $namespace = 'Drupal\bcg_runtime\Entity\\';
+
+    yield 'bundle without a class gets the class' => [
+      ['node' => ['page' => ['label' => 'Page']]],
+      ['node' => ['page' => ['label' => 'Page', 'class' => $namespace . 'Page']]],
+    ];
+
+    yield 'class the module class extends is replaced' => [
+      ['node' => ['page' => ['class' => $namespace . 'FilledInPage']]],
+      ['node' => ['page' => ['class' => $namespace . 'Page']]],
+    ];
+
+    yield 'class with #[Bundle] the module class extends is kept' => [
+      ['node' => ['page' => ['class' => $namespace . 'AttributedPage']]],
+      ['node' => ['page' => ['class' => $namespace . 'AttributedPage']]],
+    ];
+
+    yield 'unrelated class is kept' => [
+      ['node' => ['page' => ['class' => $namespace . 'LegacyPage']]],
+      ['node' => ['page' => ['class' => $namespace . 'LegacyPage']]],
+    ];
+
+    yield 'class that does not exist is kept' => [
+      ['node' => ['page' => ['class' => $namespace . 'MissingPage']]],
+      ['node' => ['page' => ['class' => $namespace . 'MissingPage']]],
+    ];
+
+    yield 'class extending the module class is kept' => [
+      ['node' => ['page' => ['class' => $namespace . 'CustomPage']]],
+      ['node' => ['page' => ['class' => $namespace . 'CustomPage']]],
+    ];
+
+    yield 'missing bundle gets no entry' => [
+      ['node' => ['article' => ['label' => 'Article']]],
+      ['node' => ['article' => ['label' => 'Article']]],
+    ];
+
+    yield 'missing entity type gets no entry' => [
+      ['user' => ['user' => ['label' => 'User']]],
+      ['user' => ['user' => ['label' => 'User']]],
+    ];
+  }
+
+  /**
+   * Tests the field trait reads target IDs in the type of the target's IDs.
+   *
+   * @param string $data_type
+   *   The data type of the 'target_id' property.
+   * @param list<array<string, mixed>> $values
+   *   The values of the field items.
+   * @param list<int|string> $expected
+   *   The target IDs.
+   */
+  #[DataProvider('dataProviderFieldTargetIds')]
+  public function testFieldTargetIds(string $data_type, array $values, array $expected): void {
+    // Prepare.
+    $this->load($this->render('scaffold/field-trait.php.twig', ['namespace' => 'Drupal\bcg_runtime\Entity', 'imports' => self::FIELD_TRAIT_IMPORTS]), 'Drupal\bcg_runtime\Entity\FieldTrait');
+    $this->load(self::RUNTIME_FIELD_TRAIT_USER, 'Drupal\bcg_runtime\Entity\FieldTraitUser');
+    $read = $this->load(self::RUNTIME_FIELD_TRAIT_RUNNER);
+    $this->assertIsCallable($read);
+
+    $property = $this->createStub(DataDefinitionInterface::class);
+    $property->method('getDataType')->willReturn($data_type);
+    $storage = $this->createStub(FieldStorageDefinitionInterface::class);
+    $storage->method('getPropertyDefinition')->willReturn($property);
+    $definition = $this->createStub(FieldDefinitionInterface::class);
+    $definition->method('getFieldStorageDefinition')->willReturn($storage);
+    $items = $this->createStub(FieldItemListInterface::class);
+    $items->method('getValue')->willReturn($values);
+    $items->method('getFieldDefinition')->willReturn($definition);
+
+    // Act.
+    $actual = $read($items);
+
+    // Assert.
+    $this->assertSame($expected, $actual);
+  }
+
+  /**
+   * Data provider for testFieldTargetIds.
+   */
+  public static function dataProviderFieldTargetIds(): \Iterator {
+    yield 'integer IDs are cast and empty items dropped' => ['integer', [['target_id' => '3'], ['target_id' => NULL], ['target_id' => '1'], ['target_id' => '']], [3, 1]];
+    yield 'string IDs are kept' => ['string', [['target_id' => 'editor'], ['target_id' => 'administrator']], ['editor', 'administrator']];
+    yield 'numeric string IDs stay strings' => ['string', [['target_id' => '42']], ['42']];
+    yield 'empty field' => ['integer', [], []];
+  }
+
+  /**
    * Renders a template of the concept trait scheme through the generator.
    *
    * @param string $template
@@ -334,6 +557,28 @@ class TemplateFixtureTest extends UnitTestCase {
     $results = new Generator()->compare(new ConceptTraitScheme(), [new GeneratedFile('ct_entity', 'src/Rendered.php', $template, $variables)], ['ct_entity' => vfsStream::url('root/ct_entity')]);
 
     return $results[0]->new;
+  }
+
+  /**
+   * Runs PHP code from a file, unless an earlier run declared its class.
+   *
+   * @param string $code
+   *   The PHP code.
+   * @param string|null $declares
+   *   The class or trait the code declares, if any.
+   *
+   * @return mixed
+   *   What the code returns.
+   */
+  protected function load(string $code, ?string $declares = NULL): mixed {
+    if ($declares !== NULL && (class_exists($declares, FALSE) || trait_exists($declares, FALSE))) {
+      return NULL;
+    }
+
+    $file = vfsStream::url('root/ct_entity/' . md5($code) . '.php');
+    file_put_contents($file, $code);
+
+    return require $file;
   }
 
   /**

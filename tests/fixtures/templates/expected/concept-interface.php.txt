@@ -265,7 +265,7 @@ interface ExampleFieldInterface {
   /**
    * Gets the IDs of the entities 'Related' references.
    *
-   * @return int[]
+   * @return int[]|string[]
    *   The target IDs, in field order, without loading the entities.
    */
   public function getRelatedIds(): array;

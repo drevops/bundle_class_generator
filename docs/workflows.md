@@ -57,12 +57,12 @@ drush bcg:status
 
 ## Check field coverage
 
-`bcg:coverage` resolves the class each bundle loads as and parses each method for the field names it reads. It lists the accessor and module that cover each field, and reports 2 kinds of problem:
+`bcg:coverage` resolves the class each bundle loads as and parses each method for the field names it reads on `$this`. A read through a referenced entity covers nothing. It lists the accessor and module that cover each field, and reports 2 kinds of problem:
 
 - **An uncovered field** has no accessor in any module, and isn't in the `exclude` list of a manifest.
 - **A stale accessor** reads a field the bundle doesn't carry. It's an error in a module that `--site-modules` lists, and a warning in any other module.
 
-Before you commit a field or bundle change, run the report with `--check`. It exits with code 1 on an uncovered field, or on a stale accessor in a module that `--site-modules` lists:
+Before you commit a field or bundle change, run the report with `--check`. It exits with code 1 on an uncovered field, on a stale accessor in a module that `--site-modules` lists, or on a manifest that fails to load:
 
 ```bash
 drush bcg:coverage --check --site-modules=site_entity --show=uncovered

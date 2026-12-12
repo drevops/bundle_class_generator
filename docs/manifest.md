@@ -75,7 +75,7 @@ To create the manifest of a module that already holds bundle classes, rebuild it
 drush bcg:export base_entity --source-dir=themes/contrib/mytheme/config/install --entity-types=node,paragraph --manual=Image
 ```
 
-A new manifest records a fresh render, so code that differs from the render shows as `modified` until you regenerate. Add `--force` to rebuild an existing manifest. Settings you don't pass as options are kept from it.
+A new manifest records a fresh render, so code that differs from the render shows as `modified` until you regenerate. Add `--force` to rebuild an existing manifest, including one that fails to load. Settings you don't pass as options are kept from a manifest that loads; for one that doesn't, pass every setting again. `bcg:export` records an ID getter only for a method that returns target IDs. It stops when the module's namespace is outside `Drupal\<module>`, or when 2 bundle classes of 1 entity type name a field's methods differently.
 
 ## Merge states
 
@@ -94,6 +94,16 @@ The generator compares 3 versions of each file and member: the code on disk, the
 | `obsolete-modified` | Recorded and edited, and the plan no longer produces it | Keeps it |
 
 A file without a record is compared with the render alone: an identical file is `current`, and a file that differs is `modified`. When the checksum doesn't match `files`, the run ignores the record the same way and writes a fresh one. A run deletes only members and files the manifest records.
+
+A few cases merge differently:
+
+- A file that holds code outside its class, such as a function or a second statement, merges as 1 whole file under the same options.
+- A member renamed only in letter case, such as `getA()` to `geta()`, counts as `modified`, because PHP treats both names as 1 method.
+- A member that `--obsolete=keep` or `--modified=keep` leaves on disk keeps its recorded hash, so a later run still classes it as `obsolete` or `obsolete-modified`.
+- When the kept imports and the rendered imports bind 1 short name to 2 classes, the run stops under every `--modified` value. Alias or remove the custom import.
+- A failed read of an existing file stops the run before it writes anything.
+
+The scaffold files `FieldTrait`, `BundleGuardTrait`, each entity interface and each abstract base class are written once and never rewritten. To pick up a template change in a scaffold file, delete the file and regenerate.
 
 The following table lists the `bcg:generate` options that change the default actions:
 
@@ -114,5 +124,11 @@ The following table lists the `bcg:generate` options that change the default act
 - A getter or setter would replace a method of the core entity class. Give it another name in `concepts` or `method_names`.
 - A field has a type or a reference target no accessor handles. Add the field to `exclude`.
 - A bundle lists a hand-written trait that doesn't exist. Create the trait first.
+- A method of a hand-written trait clashes with a method of another listed trait or with a generated accessor. Rename the method in the trait, or give the accessor another name in the plan.
+- A layer stores a field differently from the lower layer whose generated accessor its classes inherit. Align the storage, or exclude the field in the layer the error names.
+- 2 bundles of 1 entity type get the same class name, such as after `bundle_prefixes` strips their prefixes. Set another `class` under `bundles` for all but 1 of them.
+- A concept maps a method to an entity type that the layer doesn't list under `entity_types`. Add the entity type, or remove the mapping.
+- A plan value has the wrong shape: a concept `description` or `scope` that isn't a string, `traits` that isn't a list, or `method_names` or `id_getters` that isn't a map of names. Write it in the form the [Plan keys](#plan-keys) table shows.
+- The `files` section records a path outside the module directory. Remove the entry, then regenerate.
 
-`bcg:validate` also reports a checksum that doesn't match `files` as an error. To recover, run `drush bcg:status` and review every `modified` file it lists, then run `drush bcg:generate` to write a fresh record.
+`bcg:validate` reports the errors of every chain of layers in 1 run. It also reports a checksum that doesn't match `files` as an error. To recover, run `drush bcg:status` and review every `modified` file it lists, then run `drush bcg:generate` to write a fresh record.

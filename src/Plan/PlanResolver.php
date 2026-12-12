@@ -126,7 +126,34 @@ final class PlanResolver {
       }
     }
 
+    $this->checkClassNames($layer, $bundles);
+
     return new ResolvedLayer($layer, $registry, $concepts, $bundles);
+  }
+
+  /**
+   * Records an error when 2 bundles of 1 entity type get the same class.
+   *
+   * Both classes would be written to 1 file. PHP compares class names
+   * case-insensitively.
+   *
+   * @param \Drupal\bundle_class_generator\Plan\Layer $layer
+   *   The layer.
+   * @param list<\Drupal\bundle_class_generator\Plan\ResolvedBundle> $bundles
+   *   The classes the layer generates.
+   */
+  protected function checkClassNames(Layer $layer, array $bundles): void {
+    $by_class = [];
+
+    foreach ($bundles as $bundle) {
+      $by_class[$bundle->bundle->entityType . '.' . strtolower($bundle->className)][] = $bundle;
+    }
+
+    foreach ($by_class as $same) {
+      if (count($same) > 1) {
+        $this->errors[] = sprintf('%s get the same class %s. Give all but 1 of them another "class" under "bundles" in layer %s.', implode(' and ', array_map(static fn(ResolvedBundle $bundle): string => $bundle->bundle->key(), $same)), $same[0]->className, $layer->module);
+      }
+    }
   }
 
   /**
@@ -166,6 +193,11 @@ final class PlanResolver {
         $id_getters = [];
 
         foreach ($by_type as $entity_type_id => $field_name) {
+          if (!isset($layer->entityTypes[$entity_type_id])) {
+            $this->errors[] = sprintf('Concept %s maps %s to %s.%s, but layer %s does not list entity type %s. Add it under "entity_types", or remove the mapping.', $name, $method, $entity_type_id, $field_name, $layer->module, $entity_type_id);
+            continue;
+          }
+
           $field = $registry->field($entity_type_id, $field_name);
 
           if (!$field instanceof Field) {
@@ -256,7 +288,8 @@ final class PlanResolver {
    *
    * A lower layer generates its accessors from its own source, so a field
    * whose cardinality or target differs in this layer's source would be read
-   * through an accessor of the wrong shape.
+   * through an accessor of the wrong shape. Excluding the field in this layer
+   * leaves the inherited accessor in place, so it does not clear the error.
    *
    * @param \Drupal\bundle_class_generator\Plan\Layer $layer
    *   The layer.
@@ -269,35 +302,25 @@ final class PlanResolver {
     foreach (array_keys($layer->entityTypes) as $entity_type_id) {
       foreach ($registry->fields($entity_type_id) as $field) {
         foreach ($lower as $below) {
-          $upstream = isset($below->layer->entityTypes[$entity_type_id]) ? $below->registry->field($entity_type_id, $field->name) : NULL;
-
-          if (!$upstream instanceof Field) {
-            continue;
+          foreach ($this->lowerReaders($below, $field) as $module => $read) {
+            if (!$this->isSameShape($field, $read)) {
+              $this->errors[] = sprintf('%s is stored differently in the sources of layers %s and %s, so the inherited accessor has the wrong shape. Align the storage, or exclude the field in layer %s.', $field->key(), $module, $layer->module, $module);
+            }
           }
-
-          // Hand-written accessors decide for themselves how to read a field,
-          // and a field no lower accessor reads gets an accessor in this layer.
-          if (!in_array(FALSE, $this->lowerReaders($below, $upstream), TRUE)) {
-            break;
-          }
-
-          $is_same = $field->type === $upstream->type && ($field->cardinality === 1) === ($upstream->cardinality === 1) && $field->targetInterface === $upstream->targetInterface;
-
-          if (!$is_same && !$layer->excludes($field->name)) {
-            $this->errors[] = sprintf('%s is stored differently in the sources of layers %s and %s, so the inherited accessor has the wrong shape. Align the storage, or exclude the field.', $field->key(), $below->layer->module, $layer->module);
-          }
-
-          break;
         }
       }
     }
   }
 
   /**
-   * Lists the accessors a layer's classes read a field through.
+   * Lists the fields a layer's generated accessors were built from.
    *
-   * @return list<bool>
-   *   For each accessor, whether a manual concept declares it.
+   * Hand-written accessors decide for themselves how to read a field, so
+   * manual concepts are left out.
+   *
+   * @return array<string, \Drupal\bundle_class_generator\Registry\Field>
+   *   The field each accessor was generated from, keyed by the module of the
+   *   layer whose class uses the accessor.
    */
   protected function lowerReaders(ResolvedLayer $layer, Field $field): array {
     $readers = [];
@@ -309,20 +332,27 @@ final class PlanResolver {
 
       foreach ($bundle->concepts as $concept) {
         foreach ($concept->accessors[$field->entityType] ?? [] as $accessor) {
-          if ($accessor->field->name === $field->name) {
-            $readers[] = $concept->manual;
+          if (!$concept->manual && $accessor->field->name === $field->name) {
+            $readers[$bundle->module] = $accessor->field;
           }
         }
       }
 
       foreach ($bundle->plain as $accessor) {
         if ($accessor->field->name === $field->name) {
-          $readers[] = FALSE;
+          $readers[$bundle->module] = $accessor->field;
         }
       }
     }
 
     return $readers;
+  }
+
+  /**
+   * Checks whether 2 descriptions of a field need the same accessor.
+   */
+  protected function isSameShape(Field $field, Field $other): bool {
+    return $field->type === $other->type && ($field->cardinality === 1) === ($other->cardinality === 1) && $field->targetInterface === $other->targetInterface;
   }
 
   /**
@@ -372,6 +402,21 @@ final class PlanResolver {
       }
     }
 
+    // A lower concept's trait is generated from the lower source.
+    foreach ($used as $concept) {
+      if ($concept->module === $layer->module || $concept->manual) {
+        continue;
+      }
+
+      foreach ($concept->accessors[$bundle->entityType] ?? [] as $accessor) {
+        $field = $registry->field($bundle->entityType, $accessor->field->name);
+
+        if ($field instanceof Field && !$this->isSameShape($field, $accessor->field)) {
+          $this->errors[] = sprintf('%s is stored differently in the sources of layers %s and %s, so the accessor of concept %s has the wrong shape. Align the storage, or exclude the field in layer %s.', $field->key(), $concept->module, $layer->module, $concept->concept->name, $layer->module);
+        }
+      }
+    }
+
     $plain = [];
 
     foreach (array_diff($fields, $covered) as $field_name) {
@@ -400,6 +445,8 @@ final class PlanResolver {
 
       $traits[] = $fqcn;
     }
+
+    $this->checkTraitCollisions($bundle, $used, $plain, $traits);
 
     return new ResolvedBundle($layer->module, $bundle, Naming::className($layer, $bundle->entityType, $bundle->name), $parent, $used, $plain, $traits);
   }
@@ -549,6 +596,58 @@ final class PlanResolver {
   }
 
   /**
+   * Records an error when a hand-written trait method meets another method.
+   *
+   * PHP refuses a class whose traits declare the same method, and a method
+   * the class declares silently replaces a trait method. Abstract methods
+   * are requirements, and a method reached through 2 traits is 1 method.
+   *
+   * @param \Drupal\bundle_class_generator\Registry\Bundle $bundle
+   *   The bundle.
+   * @param list<\Drupal\bundle_class_generator\Plan\ResolvedConcept> $concepts
+   *   The concepts the class uses.
+   * @param list<\Drupal\bundle_class_generator\Plan\Accessor> $plain
+   *   The plain accessors of the class.
+   * @param list<string> $traits
+   *   The fully qualified hand-written traits of the class.
+   */
+  protected function checkTraitCollisions(Bundle $bundle, array $concepts, array $plain, array $traits): void {
+    $methods = [];
+
+    foreach ($this->methodSources($bundle->entityType, $concepts, $plain) as $sources) {
+      foreach ($sources as $source) {
+        foreach ($source['verbs'] as $verb) {
+          $name = $verb . $source['method'];
+          $methods[strtolower($name)] = ['name' => $name, 'labels' => [$source['label']]];
+        }
+      }
+    }
+
+    $seen = [];
+
+    foreach (array_filter($traits, trait_exists(...)) as $trait) {
+      foreach (new \ReflectionClass($trait)->getMethods() as $method) {
+        $id = $method->getFileName() . ':' . $method->getStartLine();
+
+        if ($method->isAbstract() || isset($seen[$id])) {
+          continue;
+        }
+
+        $seen[$id] = TRUE;
+        $key = strtolower($method->getName());
+        $methods[$key] ??= ['name' => $method->getName(), 'labels' => []];
+        $methods[$key]['labels'][] = 'trait ' . $trait;
+      }
+    }
+
+    foreach ($methods as $method) {
+      if (count($method['labels']) > 1) {
+        $this->errors[] = sprintf('%s gets %s() from %s. Rename the method in a hand-written trait, or give the accessor another name in the plan.', $bundle->key(), $method['name'], implode(' and ', $method['labels']));
+      }
+    }
+  }
+
+  /**
    * Lists the methods accessors generate, keyed by lowercase method name.
    *
    * @param string $entity_type_id
@@ -558,8 +657,9 @@ final class PlanResolver {
    * @param list<\Drupal\bundle_class_generator\Plan\Accessor> $plain
    *   The plain accessors.
    *
-   * @return array<string, list<array{method: string, field: string, label: string}>>
-   *   The sources of each method.
+   * @return array<string, list<array{method: string, verbs: list<string>, field: string, label: string}>>
+   *   The sources of each method name base, with the verbs it is generated
+   *   with.
    */
   protected function methodSources(string $entity_type_id, array $concepts, array $plain): array {
     $accessors = [];
@@ -577,8 +677,17 @@ final class PlanResolver {
     $sources = [];
 
     foreach ($accessors as [$accessor, $label]) {
-      foreach (array_filter([$accessor->method, $accessor->idGetter], static fn(?string $method): bool => $method !== NULL && $method !== '') as $method) {
-        $sources[strtolower($method)][] = ['method' => $method, 'field' => $accessor->field->name, 'label' => $label];
+      $source = [
+        'method' => $accessor->method,
+        'verbs' => ['get', 'set'],
+        'field' => $accessor->field->name,
+        'label' => $label,
+      ];
+
+      foreach ([$source, ['method' => (string) $accessor->idGetter, 'verbs' => ['get']] + $source] as $candidate) {
+        if ($candidate['method'] !== '') {
+          $sources[strtolower($candidate['method'])][] = $candidate;
+        }
       }
     }
 

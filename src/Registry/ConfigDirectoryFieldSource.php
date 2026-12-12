@@ -33,7 +33,21 @@ final readonly class ConfigDirectoryFieldSource implements FieldSourceInterface 
     foreach ($entity_type_ids as $entity_type_id) {
       $entity_type = $this->entityTypeResolver->entityType($entity_type_id);
       $entity_types[] = $entity_type;
-      $instances = $this->instances($names, $entity_type_id);
+      $prefix = $entity_type->bundleConfigPrefix;
+      $labels = [];
+
+      foreach ($prefix === '' ? [] : $this->matching($names, $prefix . '.*.yml') as $file) {
+        $yaml = $this->yaml($file);
+        $bundle = substr(basename($file, '.yml'), strlen($prefix) + 1);
+        $labels[$bundle] = (string) ($yaml['label'] ?? $yaml['name'] ?? $bundle);
+      }
+
+      // An entity type without bundle config has 1 bundle named after it.
+      if ($prefix === '') {
+        $labels[$entity_type_id] = $entity_type->label;
+      }
+
+      $instances = $this->instances($names, $entity_type_id, array_keys($labels));
 
       foreach ($this->matching($names, 'field.storage.' . $entity_type_id . '.*.yml') as $file) {
         $field_name = explode('.', basename($file, '.yml'))[3];
@@ -56,20 +70,6 @@ final readonly class ConfigDirectoryFieldSource implements FieldSourceInterface 
           $target_type === NULL ? NULL : $this->entityTypeResolver->targetInterface($target_type),
           array_map(strval(...), array_keys($instances[$field_name])),
         );
-      }
-
-      $prefix = $entity_type->bundleConfigPrefix;
-      $labels = [];
-
-      foreach ($prefix === '' ? [] : $this->matching($names, $prefix . '.*.yml') as $file) {
-        $yaml = $this->yaml($file);
-        $bundle = substr(basename($file, '.yml'), strlen($prefix) + 1);
-        $labels[$bundle] = (string) ($yaml['label'] ?? $yaml['name'] ?? $bundle);
-      }
-
-      // An entity type without bundle config has 1 bundle named after it.
-      if ($prefix === '') {
-        $labels[$entity_type_id] = $entity_type->label;
       }
 
       foreach ($labels as $bundle => $label) {
@@ -105,16 +105,22 @@ final readonly class ConfigDirectoryFieldSource implements FieldSourceInterface 
    *   The file names in the directory.
    * @param string $entity_type_id
    *   The entity type ID.
+   * @param list<string> $bundles
+   *   The bundles the directory defines. Instances of other bundles are left
+   *   out, so a field's carriers are bundles of the registry.
    *
    * @return array<string, array<string, string>>
    *   Instance file paths, keyed by field name and bundle, both sorted.
    */
-  protected function instances(array $names, string $entity_type_id): array {
+  protected function instances(array $names, string $entity_type_id, array $bundles): array {
     $instances = [];
 
-    foreach ($this->matching($names, 'field.field.' . $entity_type_id . '.*.yml') as $file) {
-      [, , , $bundle, $field_name] = explode('.', basename($file, '.yml')) + [3 => '', 4 => ''];
-      $instances[$field_name][$bundle] = $file;
+    foreach ($this->matching($names, 'field.field.' . $entity_type_id . '.*.*.yml') as $file) {
+      [, , , $bundle, $field_name] = explode('.', basename($file, '.yml'));
+
+      if (in_array($bundle, $bundles, TRUE)) {
+        $instances[$field_name][$bundle] = $file;
+      }
     }
 
     ksort($instances);
@@ -135,13 +141,14 @@ final readonly class ConfigDirectoryFieldSource implements FieldSourceInterface 
    * @param list<string> $names
    *   The file names in the directory.
    * @param string $pattern
-   *   A file name pattern where '*' matches anything.
+   *   A file name pattern where '*' matches 1 machine name, which holds no
+   *   dot.
    *
    * @return list<string>
    *   The file paths.
    */
   protected function matching(array $names, string $pattern): array {
-    $regex = '/^' . str_replace('\\*', '.+', preg_quote($pattern, '/')) . '$/';
+    $regex = '/^' . str_replace('\\*', '[^.]+', preg_quote($pattern, '/')) . '$/';
     $matches = preg_grep($regex, $names) ?: [];
     sort($matches);
 
@@ -153,9 +160,18 @@ final readonly class ConfigDirectoryFieldSource implements FieldSourceInterface 
    *
    * @return array<string, mixed>
    *   The parsed data, or an empty array when the file holds no mapping.
+   *
+   * @throws \RuntimeException
+   *   When the file cannot be read.
    */
   protected function yaml(string $file): array {
-    $data = Yaml::decode((string) file_get_contents($file));
+    $contents = file_get_contents($file);
+
+    if ($contents === FALSE) {
+      throw new \RuntimeException(sprintf('Cannot read the config file %s.', $file));
+    }
+
+    $data = Yaml::decode($contents);
 
     return is_array($data) ? $data : [];
   }

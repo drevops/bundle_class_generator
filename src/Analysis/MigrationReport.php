@@ -89,10 +89,13 @@ final class MigrationReport {
    *   The entries.
    * @param string $format
    *   The output format: 'table', 'markdown' or 'json'.
+   *
+   * @throws \JsonException
+   *   When the entries cannot be encoded as JSON.
    */
   public function render(array $entries, string $format): string {
     if ($format === 'json') {
-      return json_encode($entries, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
+      return json_encode($entries, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR) . "\n";
     }
 
     if ($entries === []) {

@@ -108,6 +108,49 @@ class ManifestRepositoryTest extends UnitTestCase {
   }
 
   /**
+   * Tests reading the manifests while leaving out invalid ones of some modules.
+   *
+   * @param list<string> $lenient
+   *   The modules whose invalid manifest is left out.
+   * @param list<string>|null $expected_modules
+   *   The modules read, or NULL when reading fails.
+   * @param list<string> $expected_errors
+   *   The expected errors.
+   */
+  #[DataProvider('dataProviderRead')]
+  public function testRead(array $lenient, ?array $expected_modules, array $expected_errors): void {
+    // Prepare.
+    $this->setUpModules(['upstream' => "format: 2\nplan: {  }\n", 'site' => "format: 3\nplan: {  }\n", 'standalone' => self::valid()]);
+    $repository = $this->repository(['upstream' => [], 'site' => ['upstream'], 'standalone' => []]);
+
+    // Act.
+    try {
+      $manifests = $repository->read($lenient);
+      $errors = [];
+    }
+    catch (PlanException $exception) {
+      $manifests = NULL;
+      $errors = $exception->errors;
+    }
+
+    // Assert.
+    $this->assertSame($expected_modules, $manifests === NULL ? NULL : array_keys($manifests));
+    $this->assertSame($expected_errors, $errors);
+  }
+
+  /**
+   * Data provider for testRead.
+   */
+  public static function dataProviderRead(): \Iterator {
+    $upstream = 'upstream/bundle_class_generator.manifest.yml has format 2. This generator reads format 1.';
+    $site = 'site/bundle_class_generator.manifest.yml has format 3. This generator reads format 1.';
+
+    yield 'no lenient module' => [[], NULL, [$upstream, $site]];
+    yield 'other errors are kept' => [['site'], NULL, [$upstream]];
+    yield 'every invalid manifest left out' => [['upstream', 'site'], ['standalone'], []];
+  }
+
+  /**
    * Tests unrelated layers form separate chains.
    */
   public function testLoadChains(): void {
@@ -322,6 +365,13 @@ class ManifestRepositoryTest extends UnitTestCase {
         $label . ' records b.php without a "hash" string and a "members" mapping.',
         $label . ' records c.php without a "hash" string and a "members" mapping.',
       ],
+    ];
+
+    $record = ['hash' => 'abc', 'members' => []];
+    $paths = ['../other/src/A.php', 'src/../../A.php', '/etc/A.php', 'src//A.php', './src/A.php', 'src\\..\\..\\A.php', 'C:/A.php', 'vfs://root/A.php', ''];
+    yield 'paths outside the module directory' => [
+      Yaml::encode(['format' => 1, 'plan' => [], 'files' => array_fill_keys($paths, $record) + ['src/Entity/Node/Story.php' => $record]]),
+      array_map(static fn(string $path): string => sprintf('%s records "%s", which is not a relative path inside the module directory.', $label, $path), $paths),
     ];
   }
 
