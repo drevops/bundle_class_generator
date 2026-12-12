@@ -94,7 +94,7 @@ class ConceptTraitSchemeTest extends UnitTestCase {
     yield 'module root' => ['Drupal\ct_entity', 'src/Page.php'];
     yield 'sub-namespace' => ['Drupal\ct_entity\Entity', 'src/Entity/Page.php'];
     yield 'nested sub-namespace' => ['Drupal\ct_entity\Entity\Node', 'src/Entity/Node/Page.php'];
-    yield 'non-ASCII sub-namespace' => ['Drupal\ct_entity\Résumé', 'src/Résumé/Page.php'];
+    yield 'non-ASCII sub-namespace' => ['Drupal\ct_entity\Café', 'src/Café/Page.php'];
   }
 
   /**

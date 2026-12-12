@@ -59,7 +59,7 @@ class NamingTest extends UnitTestCase {
   public static function dataProviderIsClassName(): \Iterator {
     yield 'PascalCase' => ['Story', TRUE];
     yield 'leading underscore' => ['_Story', TRUE];
-    yield 'non-ASCII' => ['Résumé', TRUE];
+    yield 'non-ASCII' => ['Café', TRUE];
     yield 'reserved word as a prefix' => ['MatchResult', TRUE];
     yield 'empty' => ['', FALSE];
     yield 'leading digit' => ['2col', FALSE];
@@ -85,7 +85,7 @@ class NamingTest extends UnitTestCase {
   public static function dataProviderIsNamespace(): \Iterator {
     yield '1 segment' => ['Drupal', TRUE];
     yield 'several segments' => ['Drupal\foo\Entity', TRUE];
-    yield 'non-ASCII segment' => ['Drupal\foo\Résumé', TRUE];
+    yield 'non-ASCII segment' => ['Drupal\foo\Café', TRUE];
     yield 'empty' => ['', FALSE];
     yield 'empty segment' => ['Drupal\\\\foo', FALSE];
     yield 'leading backslash' => ['\Drupal\foo', FALSE];
@@ -109,7 +109,7 @@ class NamingTest extends UnitTestCase {
   public static function dataProviderIsNamePart(): \Iterator {
     yield 'machine name' => ['field_n_body', TRUE];
     yield 'leading digit' => ['2col', TRUE];
-    yield 'non-ASCII' => ['Résumé', TRUE];
+    yield 'non-ASCII' => ['Café', TRUE];
     yield 'empty' => ['', FALSE];
     yield 'quote' => ["field_a'b", FALSE];
     yield 'parenthesis' => ['One()', FALSE];
