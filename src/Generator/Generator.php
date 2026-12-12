@@ -67,7 +67,8 @@ final readonly class Generator {
    *   The results, in file order, followed by retired files.
    *
    * @throws \Symfony\Component\Filesystem\Exception\IOException
-   *   When a file on disk cannot be read.
+   *   When a file on disk cannot be read, or a path below a module directory
+   *   passes through a symbolic link.
    */
   public function compare(HierarchySchemeInterface $scheme, array $files, array $destinations, ?string $templates = NULL, array $records = [], MergePolicy $policy = new MergePolicy()): array {
     $renderer = $this->renderer($scheme, $templates);
@@ -77,6 +78,7 @@ final readonly class Generator {
     foreach ($files as $file) {
       $directory = $destinations[$file->module] ?? throw new \InvalidArgumentException(sprintf('No destination was given for module %s.', $file->module));
       $absolute = $directory . '/' . $file->path;
+      $this->checkLinks($directory, $file->path);
       $produced[$file->module][$file->path] = TRUE;
       $old = is_file($absolute) ? $this->filesystem->readFile($absolute) : NULL;
 
@@ -105,6 +107,7 @@ final readonly class Generator {
           continue;
         }
 
+        $this->checkLinks($destinations[$module], $path);
         $old = $this->filesystem->readFile($absolute);
         $merged = $this->fileMerger->retire($old, $record, $policy);
         $results[] = $this->result($module, $path, $absolute, $old, $merged, $merged->content === NULL ? NULL : $record);
@@ -112,6 +115,32 @@ final readonly class Generator {
     }
 
     return $results;
+  }
+
+  /**
+   * Refuses a path that passes through a symbolic link below a directory.
+   *
+   * Reading, writing or deleting through a link would reach a file outside
+   * the module directory.
+   *
+   * @param string $directory
+   *   The module directory. A link to the directory itself is allowed.
+   * @param string $path
+   *   The path relative to the directory.
+   *
+   * @throws \Symfony\Component\Filesystem\Exception\IOException
+   *   When a directory or file on the path is a symbolic link.
+   */
+  protected function checkLinks(string $directory, string $path): void {
+    $current = $directory;
+
+    foreach (explode('/', $path) as $segment) {
+      $current .= '/' . $segment;
+
+      if (is_link($current)) {
+        throw new IOException(sprintf('%s is a symbolic link, so nothing was written. Replace it with a real file or directory.', $current), 0, NULL, $current);
+      }
+    }
   }
 
   /**
