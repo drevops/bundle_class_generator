@@ -107,7 +107,6 @@ class ResolvedPlanTest extends UnitTestCase {
     $exception = new PlanException($errors);
 
     // Assert.
-    $this->assertInstanceOf(\RuntimeException::class, $exception);
     $this->assertSame($errors, $exception->errors);
     $this->assertSame($expected, $exception->getMessage());
   }

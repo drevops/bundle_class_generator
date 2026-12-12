@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bundle_class_generator\Unit\Analysis;
 
-use Drupal\do_entity\Entity\Node\Project;
 use BcgCore\CoreEntity;
 use BcgCore\CoreTrait;
 use Drupal\bcg_fixture_legacy\Entity\Node\LegacyEvent;
@@ -22,7 +21,6 @@ use Drupal\bcg_fixture_upstream\Entity\Node\TagsFieldTrait;
 use Drupal\bcg_fixture_upstream\Entity\SubtitleFieldInterface;
 use Drupal\bundle_class_generator\Analysis\AccessorInfo;
 use Drupal\bundle_class_generator\Analysis\ClassInspector;
-use Drupal\ct_entity\Entity\Node\Page;
 use Drupal\node\Entity\Node;
 use Drupal\node\NodeInterface as CoreNodeInterface;
 use Drupal\Tests\bundle_class_generator\Unit\Fixtures\InspectorTrait;
@@ -115,8 +113,8 @@ class ClassInspectorTest extends UnitTestCase {
    * Data provider for testModuleOf.
    */
   public static function dataProviderModuleOf(): \Iterator {
-    yield 'module class' => [Page::class, 'ct_entity'];
-    yield 'leading backslash' => [Project::class, 'do_entity'];
+    yield 'module class' => ['Drupal\ct_entity\Entity\Node\Page', 'ct_entity'];
+    yield 'leading backslash' => ['\Drupal\do_entity\Entity\Node\Project', 'do_entity'];
     yield 'module root namespace' => [CoreNodeInterface::class, 'node'];
     yield 'too short for a module' => ['Drupal\Foo', 'drupal'];
     yield 'vendor namespace' => [CoreEntity::class, 'bcgcore'];

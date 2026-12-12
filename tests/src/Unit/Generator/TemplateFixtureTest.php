@@ -5,16 +5,12 @@ declare(strict_types=1);
 namespace Drupal\Tests\bundle_class_generator\Unit\Generator;
 
 use Drupal\node\Entity\Node;
-use Drupal\ct_entity\Entity\FieldTrait;
-use Drupal\ct_entity\Entity\BundleGuardTrait;
 use Drupal\datetime\Plugin\Field\FieldType\DateTimeItemInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\EntityReferenceFieldItemListInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\node\NodeInterface;
-use Drupal\ct_entity\Entity\Node\Page;
 use Drupal\Core\Hook\Attribute\Hook;
-use Drupal\ct_entity\Entity\SummaryFieldInterface;
 use Drupal\Core\Entity\Attribute\Bundle;
 use Drupal\taxonomy\TermInterface;
 use Drupal\user\UserInterface;
@@ -120,7 +116,7 @@ class TemplateFixtureTest extends UnitTestCase {
     yield 'bundle class with attribute and every kind' => [
       'bundle-class.php.twig',
       self::bundleClassVariables([
-        'imports' => [DrupalDateTime::class, Bundle::class, SummaryFieldInterface::class, DateRangeItem::class, FileInterface::class, ImageItem::class, LinkItemInterface::class, 'Drupal\node\NodeInterface as UpstreamNodeInterface', TermInterface::class, UserInterface::class],
+        'imports' => [DrupalDateTime::class, Bundle::class, 'Drupal\ct_entity\Entity\SummaryFieldInterface', DateRangeItem::class, FileInterface::class, ImageItem::class, LinkItemInterface::class, 'Drupal\node\NodeInterface as UpstreamNodeInterface', TermInterface::class, UserInterface::class],
         'attribute' => TRUE,
         'interfaces' => ['HeadingFieldInterface', 'SummaryFieldInterface'],
         'traits' => ['HeadingFieldTrait', 'SummaryFieldTrait', 'PageExtraTrait'],
@@ -169,7 +165,7 @@ class TemplateFixtureTest extends UnitTestCase {
       'bundle-info-alter-hook.php.twig',
       [
         'namespace' => 'Drupal\ct_entity\Hook',
-        'imports' => [Hook::class, Page::class, 'Drupal\ct_entity\Entity\Paragraph\Card', 'Drupal\ct_entity\Entity\Paragraph\Page as ParagraphPage'],
+        'imports' => [Hook::class, 'Drupal\ct_entity\Entity\Node\Page', 'Drupal\ct_entity\Entity\Paragraph\Card', 'Drupal\ct_entity\Entity\Paragraph\Page as ParagraphPage'],
         'module' => 'ct_entity',
         'class_map' => ['node' => ['Page'], 'paragraph' => ['Card', 'ParagraphPage']],
       ],
@@ -236,7 +232,7 @@ class TemplateFixtureTest extends UnitTestCase {
       'scaffold/abstract-base.php.twig',
       [
         'namespace' => 'Drupal\ct_entity\Entity\Node',
-        'imports' => [BundleGuardTrait::class, FieldTrait::class, Node::class],
+        'imports' => ['Drupal\ct_entity\Entity\BundleGuardTrait', 'Drupal\ct_entity\Entity\FieldTrait', Node::class],
         'label' => 'content item',
         'name' => 'AbstractNode',
         'core_class' => 'Node',

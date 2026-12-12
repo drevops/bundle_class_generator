@@ -6,7 +6,6 @@ namespace Drupal\Tests\bundle_class_generator\Unit\Scheme;
 
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\link\LinkItemInterface;
-use Drupal\ct_entity\Entity\Node\Page;
 use Drupal\node\NodeInterface;
 use Drupal\bundle_class_generator\Scheme\Imports;
 use Drupal\Tests\UnitTestCase;
@@ -101,7 +100,7 @@ class ImportsTest extends UnitTestCase {
 
     yield 'reserved short name gets a given prefix' => [
       ['Page'],
-      [[Page::class, 'CtEntity']],
+      [['Drupal\ct_entity\Entity\Node\Page', 'CtEntity']],
       ['CtEntityPage'],
       ['Drupal\ct_entity\Entity\Node\Page as CtEntityPage'],
     ];

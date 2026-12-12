@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bundle_class_generator\Unit\Scheme;
 
-use Drupal\ct_entity\Entity\Node\BannerContentFieldInterface;
 use Drupal\bundle_class_generator\Generator\FileResult;
 use Drupal\bundle_class_generator\Generator\Generator;
 use Drupal\bundle_class_generator\Plan\Accessor;
@@ -140,7 +139,7 @@ class ConceptTraitSchemeTest extends UnitTestCase {
   public static function dataProviderInterfaceName(): \Iterator {
     yield 'shared concept' => [Concept::SHARED, FALSE, 'Drupal\ct_entity\Entity\BannerContentFieldInterface'];
     yield 'entity type concept' => ['paragraph', FALSE, 'Drupal\ct_entity\Entity\Paragraph\BannerContentFieldInterface'];
-    yield 'resolved concept' => ['node', TRUE, BannerContentFieldInterface::class];
+    yield 'resolved concept' => ['node', TRUE, 'Drupal\ct_entity\Entity\Node\BannerContentFieldInterface'];
   }
 
   /**
