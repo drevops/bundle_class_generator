@@ -17,6 +17,7 @@ use Drupal\bundle_class_generator\Plan\Layer;
 use Drupal\bundle_class_generator\Plan\PlanException;
 use Drupal\bundle_class_generator\PlanRunner;
 use Drupal\bundle_class_generator\Registry\RegistryFactory;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drush\Attributes as CLI;
 use Drush\Commands\AutowireTrait;
 use Drush\Commands\DrushCommands;
@@ -35,12 +36,18 @@ final class BundleClassGeneratorCommands extends DrushCommands {
    */
   public const int EXIT_OUTDATED = 2;
 
+  /**
+   * The entity types read when --entity-type is not given.
+   */
+  protected const array DEFAULT_ENTITY_TYPES = ['block_content', 'media', 'node', 'paragraph'];
+
   public function __construct(
     protected readonly PlanRunner $planRunner,
     protected readonly RegistryFactory $registryFactory,
     protected readonly CoverageReport $coverageReport,
     protected readonly DiagramBuilder $diagramBuilder,
     protected readonly MigrationReport $migrationReport,
+    protected readonly EntityTypeManagerInterface $entityTypeManager,
   ) {
     parent::__construct();
   }
@@ -81,7 +88,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
       'format' => 'table',
     ],
   ): RowsOfFields {
-    $entity_types = $this->list($options['entity-type']) ?: ['block_content', 'media', 'node', 'paragraph'];
+    $entity_types = $this->entityTypes($options['entity-type']);
     $source = $options['source'] === Layer::SOURCE_DIR ? $this->registryFactory->directorySource((string) $options['dir']) : $this->registryFactory->siteSource();
     $registry = $source->read($entity_types);
     $bundles = $this->list($options['bundle']);
@@ -409,7 +416,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
       'format' => 'table',
     ],
   ): int {
-    $entity_types = $this->list($options['entity-type']) ?: ['block_content', 'media', 'node', 'paragraph'];
+    $entity_types = $this->entityTypes($options['entity-type']);
     $source = $options['source'] === Layer::SOURCE_DIR ? $this->registryFactory->directorySource((string) $options['dir']) : $this->registryFactory->siteSource();
     $report = $this->coverageReport->build($source->read($entity_types), $this->list($options['bundle']), $this->list($options['exclude']), $this->list($options['site-modules']));
     $this->output()->write($this->coverageReport->render($report, (string) $options['format'], $this->list($options['module']), (string) $options['show']));
@@ -440,7 +447,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
       'output' => NULL,
     ],
   ): int {
-    $entity_types = $this->list($options['entity-type']) ?: ['block_content', 'media', 'node', 'paragraph'];
+    $entity_types = $this->entityTypes($options['entity-type']);
     $diagram = $this->diagramBuilder->render($entity_types, $this->list($options['bundle']), $this->list($options['module']), (bool) $options['methods'], (string) $options['format']);
 
     if ($options['output'] === NULL) {
@@ -529,6 +536,16 @@ final class BundleClassGeneratorCommands extends DrushCommands {
    */
   protected function list(mixed $value): array {
     return is_string($value) ? array_values(array_filter(array_map(trim(...), explode(',', $value)), static fn(string $item): bool => $item !== '')) : [];
+  }
+
+  /**
+   * Gets the entity types an --entity-type option selects.
+   *
+   * @return list<string>
+   *   The listed entity types, or the defaults the site defines.
+   */
+  protected function entityTypes(mixed $value): array {
+    return $this->list($value) ?: array_values(array_filter(self::DEFAULT_ENTITY_TYPES, $this->entityTypeManager->hasDefinition(...)));
   }
 
 }
