@@ -136,7 +136,7 @@ jobs:
 
           - name: test-php-min-d11-legacy
             drupal-major: 11
-            drupal-version: 11.1.0
+            drupal-version: 11.4.0
             php-version: 8.4
             php-bound: min
             stability: legacy

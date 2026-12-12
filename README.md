@@ -41,7 +41,7 @@ A bundle class is the PHP class an entity bundle loads as, so custom code reads 
 
 ## Install
 
-The module requires Drupal 11, PHP 8.4 and Drush 13 or later. Add it as a development dependency, then enable it:
+The module requires Drupal 11.4 or later, PHP 8.4 and Drush 13 or later. Add it as a development dependency, then enable it:
 
 ```bash
 composer require --dev drupal/bundle_class_generator
