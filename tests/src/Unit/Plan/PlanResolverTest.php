@@ -158,7 +158,13 @@ class PlanResolverTest extends UnitTestCase {
     yield 'bundle class name that is not valid in PHP' => [
       new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']])]),
       ['ct' => self::registry([self::nodeType()], [self::field('node.field_n_one', 'string', ['2col'])])],
-      'node.2col gets the class 2col, which is not a valid PHP class name. Give the bundle another "class" under "bundles" in layer ct.',
+      'node.2col gets the class 2col, which PHP cannot declare. Give the bundle another "class" under "bundles" in layer ct.',
+    ];
+
+    yield 'bundle class name that is a reserved word' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']])]),
+      ['ct' => self::registry([self::nodeType()], [self::field('node.field_n_one', 'string', ['list'])])],
+      'node.list gets the class List, which PHP cannot declare. Give the bundle another "class" under "bundles" in layer ct.',
     ];
 
     yield 'override method replacing an inherited method of another field' => [

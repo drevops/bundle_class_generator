@@ -18,18 +18,6 @@ use Drupal\bundle_class_generator\Registry\FieldRegistry;
 final class PlanResolver {
 
   /**
-   * Matches a machine name or a method name suffix that code can hold.
-   *
-   * Field and bundle names go into PHP string literals and method names.
-   */
-  protected const string NAME_PATTERN = '/^[A-Za-z0-9_]+$/';
-
-  /**
-   * Matches a PHP class name.
-   */
-  protected const string CLASS_PATTERN = '/^[A-Za-z_][A-Za-z0-9_]*$/';
-
-  /**
    * The problems found so far.
    *
    * @var list<string>
@@ -169,8 +157,8 @@ final class PlanResolver {
       $namespace = $registry->entityType($entity_type_id)->namespace;
       $scaffolds = array_map(strtolower(...), ['Abstract' . $namespace, $namespace . 'Interface']);
 
-      if (!preg_match(self::CLASS_PATTERN, $bundle->className)) {
-        $this->errors[] = sprintf('%s gets the class %s, which is not a valid PHP class name. Give the bundle another "class" under "bundles" in layer %s.', $bundle->bundle->key(), $bundle->className, $layer->module);
+      if (!Naming::isClassName($bundle->className)) {
+        $this->errors[] = sprintf('%s gets the class %s, which PHP cannot declare. Give the bundle another "class" under "bundles" in layer %s.', $bundle->bundle->key(), $bundle->className, $layer->module);
       }
 
       if ($is_base_layer && in_array(strtolower($bundle->className), $scaffolds, TRUE)) {
@@ -404,7 +392,7 @@ final class PlanResolver {
    *   The fields the class covers, or NULL for every field of the bundle.
    */
   protected function resolveBundle(Layer $layer, FieldRegistry $registry, Bundle $bundle, array $concepts, ?ResolvedBundle $parent, ?array $fields = NULL): ResolvedBundle {
-    if (!preg_match(self::NAME_PATTERN, $bundle->name)) {
+    if (!Naming::isNamePart($bundle->name)) {
       $this->errors[] = sprintf('%s has a bundle name that is not a machine name, so generated code cannot hold it. Rename the bundle.', $bundle->key());
     }
 
@@ -465,7 +453,7 @@ final class PlanResolver {
       $method = Naming::methodName($layer, $bundle->entityType, $field_name);
       $this->checkFieldName($field);
 
-      if (!preg_match(self::NAME_PATTERN, $method)) {
+      if (!Naming::isNamePart($method)) {
         $this->errors[] = sprintf('%s gets the method name %s, which is not valid in PHP. Give the field another name under "method_names" in layer %s.', $field->key(), $method, $layer->module);
       }
 
@@ -570,7 +558,7 @@ final class PlanResolver {
    * Records an error when a field name is not a machine name.
    */
   protected function checkFieldName(Field $field): void {
-    if (!preg_match(self::NAME_PATTERN, $field->name)) {
+    if (!Naming::isNamePart($field->name)) {
       $this->errors[] = sprintf('%s has a field name that is not a machine name, so generated code cannot hold it. Rename the field, or exclude it.', $field->key());
     }
   }
@@ -597,7 +585,7 @@ final class PlanResolver {
   protected function idGetter(Layer $layer, FieldRegistry $registry, Field $field, ?string $kind): ?string {
     $id_getter = $layer->idGetters[$field->name] ?? NULL;
 
-    if ($id_getter !== NULL && !preg_match(self::NAME_PATTERN, $id_getter)) {
+    if ($id_getter !== NULL && !Naming::isNamePart($id_getter)) {
       $this->errors[] = sprintf('%s has the ID getter %s, which is not valid in PHP. Give it another name in the plan.', $field->key(), $id_getter);
     }
 

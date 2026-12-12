@@ -94,6 +94,7 @@ class ConceptTraitSchemeTest extends UnitTestCase {
     yield 'module root' => ['Drupal\ct_entity', 'src/Page.php'];
     yield 'sub-namespace' => ['Drupal\ct_entity\Entity', 'src/Entity/Page.php'];
     yield 'nested sub-namespace' => ['Drupal\ct_entity\Entity\Node', 'src/Entity/Node/Page.php'];
+    yield 'non-ASCII sub-namespace' => ['Drupal\ct_entity\Résumé', 'src/Résumé/Page.php'];
   }
 
   /**
@@ -139,6 +140,8 @@ class ConceptTraitSchemeTest extends UnitTestCase {
     yield 'slash in a segment' => ['Drupal\ct_entity\a/b', 'Page'];
     yield 'name with a slash' => ['Drupal\ct_entity\Entity', '../Page'];
     yield 'name starting with a digit' => ['Drupal\ct_entity\Entity', '2col'];
+    yield 'name with a trailing newline' => ['Drupal\ct_entity\Entity', "Page\n"];
+    yield 'reserved name' => ['Drupal\ct_entity\Entity', 'List'];
   }
 
   /**

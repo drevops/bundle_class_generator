@@ -154,10 +154,8 @@ final class ConceptTraitScheme implements HierarchySchemeInterface {
 
     $segments = $namespace === $root ? [] : explode('\\', substr($namespace, strlen($root) + 1));
 
-    foreach ([...$segments, $name] as $segment) {
-      if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $segment)) {
-        throw new \InvalidArgumentException(sprintf('%s\\%s is not a PHP class name.', $namespace, $name));
-      }
+    if (($segments !== [] && !Naming::isNamespace(implode('\\', $segments))) || !Naming::isClassName($name)) {
+      throw new \InvalidArgumentException(sprintf('%s\\%s is not a PHP class name.', $namespace, $name));
     }
 
     return 'src/' . implode('/', [...$segments, $name . '.php']);

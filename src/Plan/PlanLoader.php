@@ -29,16 +29,6 @@ final class PlanLoader {
   ];
 
   /**
-   * Matches a PHP class name.
-   */
-  protected const string CLASS_PATTERN = '/^[A-Za-z_][A-Za-z0-9_]*$/';
-
-  /**
-   * Matches a PHP namespace of 1 or more class name segments.
-   */
-  protected const string NAMESPACE_PATTERN = '/^[A-Za-z_][A-Za-z0-9_]*(\\\\[A-Za-z_][A-Za-z0-9_]*)*$/';
-
-  /**
    * Builds a plan from its array form.
    *
    * @param array<mixed> $data
@@ -185,15 +175,15 @@ final class PlanLoader {
           $traits[(string) $key] = $this->strings($settings['traits']);
         }
 
-        if (isset($settings['class']) && (!is_string($settings['class']) || !preg_match(self::CLASS_PATTERN, $settings['class']))) {
-          $errors[] = sprintf('%s gives %s a "class" that is not a PHP class name. Use a PascalCase name, such as "class: Story".', $label, $key);
+        if (isset($settings['class']) && (!is_string($settings['class']) || !Naming::isClassName($settings['class']))) {
+          $errors[] = sprintf('%s gives %s a "class" that PHP cannot declare. Use a PascalCase name that is not a reserved word, such as "class: Story".', $label, $key);
         }
         elseif (isset($settings['class'])) {
           $class_names[(string) $key] = $settings['class'];
         }
       }
 
-      if (isset($layer['namespace']) && (!is_string($layer['namespace']) || !preg_match(self::NAMESPACE_PATTERN, $layer['namespace']))) {
+      if (isset($layer['namespace']) && (!is_string($layer['namespace']) || !Naming::isNamespace($layer['namespace']))) {
         $errors[] = sprintf('%s has a "namespace" that is not a PHP namespace. Use a namespace under the module, such as "namespace: Drupal\\%s\\Entity".', $label, $layer['module']);
       }
 
