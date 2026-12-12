@@ -1,5 +1,5 @@
 {# The fill-in hook that registers a layer's classes for unclaimed bundles. #}
-{% include 'partials/header.twig' with {imports: imports|merge(['Drupal\\Core\\Entity\\Attribute\\Bundle'])|bcg_sort_imports} %}
+{% include 'partials/header.twig' %}
 /**
  * Assigns this module's bundle classes to bundles.
  *
@@ -69,7 +69,7 @@ final class EntityBundleInfoAlterHook {
 
     $reflection = new \ReflectionClass($current);
 
-    return $reflection->getAttributes(Bundle::class) === [];
+    return $reflection->getAttributes({{ bundle_attribute }}::class) === [];
   }
 
 }

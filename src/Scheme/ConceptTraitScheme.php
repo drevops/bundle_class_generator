@@ -391,6 +391,7 @@ final class ConceptTraitScheme implements HierarchySchemeInterface {
     $namespace = 'Drupal\\' . $layer->module . '\\Hook';
     $imports = new Imports($namespace, ['EntityBundleInfoAlterHook']);
     $imports->name(Hook::class);
+    $bundle_attribute = $imports->name(Bundle::class);
     $class_map = [];
 
     foreach ($resolved->bundles as $bundle) {
@@ -409,6 +410,7 @@ final class ConceptTraitScheme implements HierarchySchemeInterface {
       'namespace' => $namespace,
       'imports' => $imports->lines(),
       'module' => $layer->module,
+      'bundle_attribute' => $bundle_attribute,
       'class_map' => $class_map,
     ]);
   }

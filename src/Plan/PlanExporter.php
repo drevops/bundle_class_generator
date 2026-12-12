@@ -398,13 +398,18 @@ final readonly class PlanExporter {
       }
 
       foreach ($this->accessors($name) as $field_name => $accessor) {
-        $known = $plain[$entity_type_id][$field_name]['method'] ?? $accessor['method'];
+        $known = $plain[$entity_type_id][$field_name] ?? $accessor;
+        $id_getter = $known['id_getter'] ?? $accessor['id_getter'];
 
-        if ($known !== $accessor['method']) {
-          throw new PlanException([sprintf('Field %s.%s has the methods %s, %s in different bundle classes, which 1 plan cannot name. Give the methods 1 name before you export.', $entity_type_id, $field_name, $known, $accessor['method'])]);
+        if ($known['method'] !== $accessor['method']) {
+          throw new PlanException([sprintf('Field %s.%s has the methods %s, %s in different bundle classes, which 1 plan cannot name. Give the methods 1 name before you export.', $entity_type_id, $field_name, $known['method'], $accessor['method'])]);
         }
 
-        $plain[$entity_type_id][$field_name] ??= $accessor;
+        if ($id_getter !== ($accessor['id_getter'] ?? $id_getter)) {
+          throw new PlanException([sprintf('Field %s.%s has the ID getters %s, %s in different bundle classes, which 1 plan cannot name. Give the ID getters 1 name before you export.', $entity_type_id, $field_name, $id_getter, $accessor['id_getter'])]);
+        }
+
+        $plain[$entity_type_id][$field_name] = ['method' => $known['method'], 'id_getter' => $id_getter];
       }
 
       $registrations[$name] = new \ReflectionClass($name)->getAttributes(Bundle::class) !== [];

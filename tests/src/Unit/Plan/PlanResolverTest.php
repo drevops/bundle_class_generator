@@ -23,6 +23,7 @@ use Drupal\Tests\bundle_class_generator\Unit\Fixtures\HandWrittenTrait;
 use Drupal\Tests\bundle_class_generator\Unit\Fixtures\ImageCaptionTrait;
 use Drupal\Tests\bundle_class_generator\Unit\Traits\PlanFixtureTrait;
 use Drupal\Tests\UnitTestCase;
+use org\bovigo\vfs\vfsStream;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -35,6 +36,32 @@ use PHPUnit\Framework\Attributes\Group;
 class PlanResolverTest extends UnitTestCase {
 
   use PlanFixtureTrait;
+
+  /**
+   * Traits loaded from a file, 2 of them declared on 1 line.
+   */
+  protected const string TRAIT_IDENTITY_SOURCE = <<<'PHP'
+    <?php
+
+    namespace BcgTraitIdentity;
+
+    trait SameLineCaptionTrait { public function getCaption(): string { return 'a'; } } trait SameLineLabelTrait { public function getCaption(): string { return 'b'; } }
+
+    trait InnerCaptionTrait {
+      public function getCaption(): string {
+        return 'c';
+      }
+    }
+
+    trait OuterCaptionTrait {
+      use InnerCaptionTrait;
+    }
+
+    trait OuterLabelTrait {
+      use InnerCaptionTrait;
+    }
+
+    PHP;
 
   /**
    * Tests every disagreement between a plan and its fields is reported.
@@ -147,6 +174,18 @@ class PlanResolverTest extends UnitTestCase {
       new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']], ['bundlePrefixes' => ['site_']])]),
       ['ct' => self::registry([self::nodeType()], [], ['node.page', 'node.site_page'])],
       'node.page and node.site_page get the same class Page. Give all but 1 of them another "class" under "bundles" in layer ct.',
+    ];
+
+    yield 'bundle class named like the generated base class' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']])]),
+      ['ct' => self::registry([self::nodeType()], [], ['node.abstract_node'])],
+      'node.abstract_node gets the class AbstractNode, which layer ct generates for entity type node. Give the bundle another "class" under "bundles" in layer ct.',
+    ];
+
+    yield 'bundle class named like the generated entity interface' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']], ['bundlePrefixes' => ['bcg_']])]),
+      ['ct' => self::registry([self::nodeType()], [], ['node.bcg_node_interface'])],
+      'node.bcg_node_interface gets the class NodeInterface, which layer ct generates for entity type node. Give the bundle another "class" under "bundles" in layer ct.',
     ];
 
     yield 'hand-written traits declaring the same method' => [
@@ -336,9 +375,62 @@ class PlanResolverTest extends UnitTestCase {
       ['ct' => self::upstreamRegistry()],
     ];
 
+    yield 'bundle class named like a base class another layer generates' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']]), self::layer('site', ['node' => ['field_n_']])]),
+      ['ct' => self::registry([self::nodeType()], [], ['node.page']), 'site' => self::registry([self::nodeType()], [], ['node.abstract_node'])],
+    ];
+
     yield 'bundle prefix with a class name that tells the bundles apart' => [
       new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']], ['bundlePrefixes' => ['site_'], 'classNames' => ['node.site_page' => 'SitePage']])]),
       ['ct' => self::registry([self::nodeType()], [], ['node.page', 'node.site_page'])],
+    ];
+  }
+
+  /**
+   * Tests trait methods are told apart by the trait that declares them.
+   *
+   * The traits share 1 file, and 2 of them share 1 line.
+   *
+   * @param list<string> $traits
+   *   The hand-written traits of node.event.
+   * @param list<string> $expected
+   *   The expected trait collision errors.
+   */
+  #[DataProvider('dataProviderResolveTraitIdentity')]
+  public function testResolveTraitIdentity(array $traits, array $expected): void {
+    // Prepare.
+    if (!trait_exists('BcgTraitIdentity\SameLineCaptionTrait')) {
+      $root = vfsStream::setup('root', NULL, ['traits.php' => self::TRAIT_IDENTITY_SOURCE]);
+      require $root->url() . '/traits.php';
+    }
+
+    $plan = new Plan('concept_trait', [self::upstreamLayer(['traits' => ['node.event' => $traits]])]);
+
+    // Act.
+    try {
+      new PlanResolver()->resolve($plan, ['ct' => self::upstreamRegistry()]);
+      $errors = [];
+    }
+    catch (PlanException $exception) {
+      $errors = $exception->errors;
+    }
+
+    // Assert.
+    $this->assertSame($expected, $errors);
+  }
+
+  /**
+   * Data provider for testResolveTraitIdentity.
+   */
+  public static function dataProviderResolveTraitIdentity(): \Iterator {
+    yield 'traits declared on 1 line' => [
+      ['\BcgTraitIdentity\SameLineCaptionTrait', '\BcgTraitIdentity\SameLineLabelTrait'],
+      ['node.event gets getCaption() from trait BcgTraitIdentity\SameLineCaptionTrait and trait BcgTraitIdentity\SameLineLabelTrait. Rename the method in a hand-written trait, or give the accessor another name in the plan.'],
+    ];
+
+    yield 'traits sharing 1 inner trait' => [
+      ['\BcgTraitIdentity\OuterCaptionTrait', '\BcgTraitIdentity\OuterLabelTrait'],
+      [],
     ];
   }
 

@@ -12,7 +12,10 @@ use Drupal\bundle_class_generator\Plan\PlanException;
 use Drupal\bundle_class_generator\Plan\PlanExporter;
 use Drupal\bundle_class_generator\Plan\PlanLoader;
 use Drupal\Tests\bundle_class_generator\Unit\Fixtures\Export\Node\Article;
+use Drupal\Tests\bundle_class_generator\Unit\Fixtures\Export\Node\Event;
+use Drupal\Tests\bundle_class_generator\Unit\Fixtures\Export\Node\Meeting;
 use Drupal\Tests\bundle_class_generator\Unit\Fixtures\Export\Node\Note;
+use Drupal\Tests\bundle_class_generator\Unit\Fixtures\Export\Node\Report;
 use Drupal\Tests\bundle_class_generator\Unit\Fixtures\ExportAccessorsTrait;
 use Drupal\Tests\bundle_class_generator\Unit\Fixtures\FixtureRoot;
 use Drupal\Tests\UnitTestCase;
@@ -135,18 +138,51 @@ class PlanExporterTest extends UnitTestCase {
 
   /**
    * Tests a field 2 classes of 1 entity type name differently is refused.
+   *
+   * @param list<class-string> $classes
+   *   The bundle classes, in declaration order.
+   * @param string $message
+   *   The expected error.
    */
-  public function testExportBundleMethodConflict(): void {
+  #[DataProvider('dataProviderExportBundleConflict')]
+  public function testExportBundleConflict(array $classes, string $message): void {
     // Prepare.
     FixtureRoot::register();
-    $declarations = [Article::class => 'class', Note::class => 'class'];
 
     // Assert.
     $this->expectException(PlanException::class);
-    $this->expectExceptionMessage('Field node.field_subtitle has the methods Subtitle, Summary in different bundle classes, which 1 plan cannot name. Give the methods 1 name before you export.');
+    $this->expectExceptionMessage($message);
 
     // Act.
-    new \ReflectionMethod(PlanExporter::class, 'bundles')->invoke(new PlanExporter(), $declarations, 'Drupal\Tests\bundle_class_generator\Unit\Fixtures\Export', ['Node' => 'node']);
+    new \ReflectionMethod(PlanExporter::class, 'bundles')->invoke(new PlanExporter(), array_fill_keys($classes, 'class'), 'Drupal\Tests\bundle_class_generator\Unit\Fixtures\Export', ['Node' => 'node']);
+  }
+
+  /**
+   * Data provider for testExportBundleConflict.
+   */
+  public static function dataProviderExportBundleConflict(): \Iterator {
+    yield 'different methods' => [
+      [Article::class, Note::class],
+      'Field node.field_subtitle has the methods Subtitle, Summary in different bundle classes, which 1 plan cannot name. Give the methods 1 name before you export.',
+    ];
+    yield 'different ID getters' => [
+      [Event::class, Meeting::class],
+      'Field node.field_topics has the ID getters TopicIds, TopicKeys in different bundle classes, which 1 plan cannot name. Give the ID getters 1 name before you export.',
+    ];
+  }
+
+  /**
+   * Tests a class without an ID getter keeps the one another class declares.
+   */
+  public function testExportBundleIdGetterMerged(): void {
+    // Prepare.
+    FixtureRoot::register();
+
+    // Act.
+    [, , , $plain] = new \ReflectionMethod(PlanExporter::class, 'bundles')->invoke(new PlanExporter(), [Report::class => 'class', Event::class => 'class'], 'Drupal\Tests\bundle_class_generator\Unit\Fixtures\Export', ['Node' => 'node']);
+
+    // Assert.
+    $this->assertSame(['field_topics' => ['method' => 'Topics', 'id_getter' => 'TopicIds']], $plain['node']);
   }
 
   /**

@@ -47,7 +47,8 @@ final readonly class ConfigDirectoryFieldSource implements FieldSourceInterface 
         $labels[$entity_type_id] = $entity_type->label;
       }
 
-      $instances = $this->instances($names, $entity_type_id, array_keys($labels));
+      // PHP turns a numeric bundle key into an integer.
+      $instances = $this->instances($names, $entity_type_id, array_map(strval(...), array_keys($labels)));
 
       foreach ($this->matching($names, 'field.storage.' . $entity_type_id . '.*.yml') as $file) {
         $field_name = explode('.', basename($file, '.yml'))[3];

@@ -273,8 +273,9 @@ class TemplateFixtureTest extends UnitTestCase {
       'bundle-info-alter-hook.php.twig',
       [
         'namespace' => 'Drupal\ct_entity\Hook',
-        'imports' => [Hook::class, 'Drupal\ct_entity\Entity\Node\Page', 'Drupal\ct_entity\Entity\Paragraph\Card', 'Drupal\ct_entity\Entity\Paragraph\Page as ParagraphPage'],
+        'imports' => [Bundle::class, Hook::class, 'Drupal\ct_entity\Entity\Node\Page', 'Drupal\ct_entity\Entity\Paragraph\Card', 'Drupal\ct_entity\Entity\Paragraph\Page as ParagraphPage'],
         'module' => 'ct_entity',
+        'bundle_attribute' => 'Bundle',
         'class_map' => ['node' => ['Page'], 'paragraph' => ['Card', 'ParagraphPage']],
       ],
       'bundle-info-alter-hook',
@@ -442,7 +443,7 @@ class TemplateFixtureTest extends UnitTestCase {
   public function testBundleInfoAlterHook(array $bundles, array $expected): void {
     // Prepare.
     $this->load(self::RUNTIME_ENTITY_CLASSES, 'Drupal\bcg_runtime\Entity\Page');
-    $this->load($this->render('bundle-info-alter-hook.php.twig', ['namespace' => 'Drupal\bcg_runtime\Hook', 'imports' => [Hook::class, 'Drupal\bcg_runtime\Entity\Page'], 'module' => 'bcg_runtime', 'class_map' => ['node' => ['Page']]]), 'Drupal\bcg_runtime\Hook\EntityBundleInfoAlterHook');
+    $this->load($this->render('bundle-info-alter-hook.php.twig', ['namespace' => 'Drupal\bcg_runtime\Hook', 'imports' => [Bundle::class, Hook::class, 'Drupal\bcg_runtime\Entity\Page'], 'module' => 'bcg_runtime', 'bundle_attribute' => 'Bundle', 'class_map' => ['node' => ['Page']]]), 'Drupal\bcg_runtime\Hook\EntityBundleInfoAlterHook');
     $alter = $this->load(self::RUNTIME_HOOK_RUNNER);
     $this->assertIsCallable($alter);
 

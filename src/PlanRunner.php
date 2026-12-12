@@ -72,19 +72,60 @@ final readonly class PlanRunner {
   }
 
   /**
-   * Builds the plan of each chain of layers.
+   * Validates the plan of each chain of layers and the records of its modules.
+   *
+   * A chain whose plan cannot be built or resolved does not stop the others.
    *
    * @param list<string> $modules
    *   Keep only the chains holding these modules, or an empty list for all.
    *
-   * @return list<\Drupal\bundle_class_generator\Plan\Plan>
-   *   The plans.
+   * @return list<string>
+   *   The problems, or an empty list when the plans are valid.
+   */
+  public function validate(array $modules = []): array {
+    try {
+      $chains = $this->chains($modules);
+      $untrusted = $this->untrusted();
+    }
+    catch (PlanException $exception) {
+      return $exception->errors;
+    }
+
+    $errors = [];
+    $selected = [];
+
+    foreach ($chains as $chain) {
+      try {
+        $this->resolve($this->manifestRepository->plan($chain));
+      }
+      catch (PlanException $exception) {
+        $errors = [...$errors, ...$exception->errors];
+      }
+
+      $selected = [...$selected, ...array_keys($chain)];
+    }
+
+    foreach (array_intersect($untrusted, $selected) as $module) {
+      $errors[] = sprintf('The files section of %s/%s does not match its checksum. Generation falls back to comparing renders, and the next run rewrites the record.', $module, Manifest::FILENAME);
+    }
+
+    return $errors;
+  }
+
+  /**
+   * Lists the chains of layers holding some modules.
+   *
+   * @param list<string> $modules
+   *   Keep only the chains holding these modules, or an empty list for all.
+   *
+   * @return list<array<string, \Drupal\bundle_class_generator\Manifest\Manifest>>
+   *   The manifests of each chain, upstream first.
    *
    * @throws \Drupal\bundle_class_generator\Plan\PlanException
    *   When there is no manifest, a module has none, or the manifests are
    *   invalid.
    */
-  public function plans(array $modules = []): array {
+  protected function chains(array $modules): array {
     foreach (array_diff($modules, array_keys($this->manifests())) as $module) {
       throw new PlanException([sprintf('Module %s has no %s.', $module, Manifest::FILENAME)]);
     }
@@ -95,7 +136,7 @@ final readonly class PlanRunner {
       throw new PlanException([sprintf('No module has a %s. Run "drush bcg:export MODULE" to create one.', Manifest::FILENAME)]);
     }
 
-    return array_map($this->manifestRepository->plan(...), $chains);
+    return $chains;
   }
 
   /**

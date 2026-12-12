@@ -85,6 +85,26 @@ class ConfigDirectoryFieldSourceTest extends UnitTestCase {
   }
 
   /**
+   * Tests a bundle whose machine name is numeric.
+   */
+  public function testReadNumericBundle(): void {
+    // Prepare.
+    $directory = $this->fixture([
+      'node.type.8.yml' => ['name' => '[TEST] Eight'],
+      'field.storage.node.field_title.yml' => ['type' => 'string'],
+      'field.field.node.8.field_title.yml' => ['label' => '[TEST] Title'],
+    ]);
+    $source = new ConfigDirectoryFieldSource($directory, $this->resolver());
+
+    // Act.
+    $registry = $source->read(['node']);
+
+    // Assert.
+    $this->assertEquals([new Bundle('node', '8', '[TEST] Eight', ['field_title'])], $registry->bundles());
+    $this->assertEquals([new Field('node', 'field_title', '[TEST] Title', 'string', 1, NULL, NULL, ['8'])], $registry->fields());
+  }
+
+  /**
    * Tests a directory that cannot be read.
    */
   #[DataProvider('dataProviderReadMissingDirectory')]

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bundle_class_generator\Unit\Analysis;
 
+use BcgCore\CoreEntity;
+use BcgCore\CoreEntityInterface;
 use Drupal\bcg_fixture_legacy\Entity\Node\LegacyEvent;
 use Drupal\bcg_fixture_legacy\Entity\Node\LegacyStory;
 use Drupal\bcg_fixture_site\Entity\Node\Story as SiteStory;
@@ -12,6 +14,8 @@ use Drupal\bcg_fixture_upstream\Entity\Node\Story;
 use Drupal\bundle_class_generator\Analysis\ClassInspector;
 use Drupal\bundle_class_generator\Analysis\MigrationReport;
 use Drupal\bundle_class_generator\Plan\PlanException;
+use Drupal\bundle_class_generator\Registry\EntityTypeInfo;
+use Drupal\bundle_class_generator\Registry\EntityTypeResolverInterface;
 use Drupal\Tests\bundle_class_generator\Unit\Fixtures\FixtureRoot;
 use Drupal\Tests\bundle_class_generator\Unit\Fixtures\InspectorTrait;
 use Drupal\Tests\UnitTestCase;
@@ -109,7 +113,7 @@ class MigrationReportTest extends UnitTestCase {
     // Prepare.
     FixtureRoot::register();
     $inspector = new ClassInspector($this->createBundleInfo(['node' => ['fx_story' => ['class' => LegacyStory::class]]]), '/[TEST] elsewhere');
-    $report = new MigrationReport($inspector, $this->createManifestRepository(), FixtureRoot::path());
+    $report = new MigrationReport($inspector, $this->createManifestRepository(), FixtureRoot::path(), $this->createResolver());
 
     // Act.
     $entries = $report->build('bcg_fixture_upstream', [], []);
@@ -254,6 +258,21 @@ class MigrationReportTest extends UnitTestCase {
   }
 
   /**
+   * Tests a generated class never replaces a class of another entity type.
+   */
+  public function testBuildOtherEntityType(): void {
+    // Prepare.
+    $bundle_info = ['node' => [], 'fx_record' => ['fx_story' => ['label' => '[TEST] Record', 'class' => LegacyStory::class]]];
+    $report = new MigrationReport($this->createInspector($bundle_info), $this->createManifestRepository(), FixtureRoot::path(), $this->createResolver(['fx_record' => LegacyStory::class]));
+
+    // Act.
+    $entries = $report->build('bcg_fixture_upstream', [], []);
+
+    // Assert.
+    $this->assertSame([], $entries);
+  }
+
+  /**
    * Creates the report over the fixture root.
    *
    * @param array<string, string> $classes
@@ -262,7 +281,20 @@ class MigrationReportTest extends UnitTestCase {
   protected function createReport(array $classes): MigrationReport {
     $bundle_info = ['node' => array_map(static fn(string $class): array => ['label' => '[TEST] Bundle', 'class' => $class], $classes)];
 
-    return new MigrationReport($this->createInspector($bundle_info), $this->createManifestRepository(), FixtureRoot::path());
+    return new MigrationReport($this->createInspector($bundle_info), $this->createManifestRepository(), FixtureRoot::path(), $this->createResolver());
+  }
+
+  /**
+   * Creates a resolver whose node entity class is the fixture core entity.
+   *
+   * @param array<string, class-string> $classes
+   *   The entity class of each other entity type, keyed by entity type ID.
+   */
+  protected function createResolver(array $classes = []): EntityTypeResolverInterface {
+    $resolver = $this->createMock(EntityTypeResolverInterface::class);
+    $resolver->method('entityType')->willReturnCallback(static fn(string $entity_type_id): EntityTypeInfo => new EntityTypeInfo($entity_type_id, 'Node', $classes[$entity_type_id] ?? CoreEntity::class, '[TEST] item', '[TEST] type', '', CoreEntityInterface::class));
+
+    return $resolver;
   }
 
 }

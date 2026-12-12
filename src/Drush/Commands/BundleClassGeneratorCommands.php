@@ -200,29 +200,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
   #[CLI\Usage(name: 'drush bcg:validate', description: 'Validate the manifests and the plan of each chain of layers.')]
   #[CLI\Usage(name: 'drush bcg:validate site_entity', description: 'Validate the chain holding site_entity.')]
   public function validate(string $modules = '', array $options = ['format' => 'table']): int {
-    $errors = [];
-
-    try {
-      $selected = [];
-
-      foreach ($this->planRunner->plans($this->list($modules)) as $plan) {
-        try {
-          $this->planRunner->resolve($plan);
-        }
-        catch (PlanException $exception) {
-          $errors = [...$errors, ...$exception->errors];
-        }
-
-        $selected = [...$selected, ...array_map(static fn(Layer $layer): string => $layer->module, $plan->layers)];
-      }
-
-      foreach (array_intersect($this->planRunner->untrusted(), $selected) as $module) {
-        $errors[] = sprintf('The files section of %s/%s does not match its checksum. Generation falls back to comparing renders, and the next run rewrites the record.', $module, Manifest::FILENAME);
-      }
-    }
-    catch (PlanException $exception) {
-      $errors = $exception->errors;
-    }
+    $errors = $this->planRunner->validate($this->list($modules));
 
     if ($options['format'] === 'json') {
       $this->output()->writeln((string) json_encode(['valid' => $errors === [], 'errors' => $errors], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));

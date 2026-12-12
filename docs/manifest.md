@@ -75,7 +75,7 @@ To create the manifest of a module that already holds bundle classes, rebuild it
 drush bcg:export base_entity --source-dir=themes/contrib/mytheme/config/install --entity-types=node,paragraph --manual=Image
 ```
 
-A new manifest records a fresh render, so code that differs from the render shows as `modified` until you regenerate. Add `--force` to rebuild an existing manifest, including one that fails to load. Settings you don't pass as options are kept from a manifest that loads; for one that doesn't, pass every setting again. `bcg:export` records an ID getter only for a method that returns target IDs. It stops when the module's namespace is outside `Drupal\<module>`, or when 2 bundle classes of 1 entity type name a field's methods differently.
+A new manifest records a fresh render, so code that differs from the render shows as `modified` until you regenerate. Add `--force` to rebuild an existing manifest, including one that fails to load. Settings you don't pass as options are kept from a manifest that loads; for one that doesn't, pass every setting again. `bcg:export` records an ID getter only for a method that returns target IDs. It stops when the module's namespace is outside `Drupal\<module>`, or when 2 bundle classes of 1 entity type name a field's methods or ID getters differently.
 
 ## Merge states
 
@@ -88,7 +88,7 @@ The generator compares 3 versions of each file and member: the code on disk, the
 | `new` | The render adds it | Writes the render |
 | `modified` | Edited since the last run, and the render is the same | Keeps the edit |
 | `conflict` | Edited since the last run, and the render changed too | Keeps the edit and reports it |
-| `custom` | Added by hand: neither recorded nor rendered | Keeps it, unless `--modified=overwrite` deletes its `obsolete-modified` file |
+| `custom` | Added by hand: neither recorded nor rendered | Keeps it, unless `--modified=overwrite` deletes its `obsolete-modified` file or replaces a file with code outside its class |
 | `missing` | Recorded and rendered, and deleted from disk | Writes the render again |
 | `obsolete` | Recorded and unedited, and the plan no longer produces it | Deletes it |
 | `obsolete-modified` | Recorded and edited, and the plan no longer produces it | Keeps it |
@@ -126,7 +126,7 @@ The following table lists the `bcg:generate` options that change the default act
 - A bundle lists a hand-written trait that doesn't exist. Create the trait first.
 - A method of a hand-written trait clashes with a method of another listed trait or with a generated accessor. Rename the method in the trait, or give the accessor another name in the plan.
 - A layer stores a field differently from the lower layer whose generated accessor its classes inherit. Align the storage, or exclude the field in the layer the error names.
-- 2 bundles of 1 entity type get the same class name, such as after `bundle_prefixes` strips their prefixes. Set another `class` under `bundles` for all but 1 of them.
+- 2 bundles of 1 entity type get the same class name, such as after `bundle_prefixes` strips their prefixes. A bundle's class name can also match a generated base class or entity interface, such as `AbstractNode`. Set another `class` under `bundles`.
 - A concept maps a method to an entity type that the layer doesn't list under `entity_types`. Add the entity type, or remove the mapping.
 - A plan value has the wrong shape: a concept `description` or `scope` that isn't a string, `traits` that isn't a list, or `method_names` or `id_getters` that isn't a map of names. Write it in the form the [Plan keys](#plan-keys) table shows.
 - The `files` section records a path outside the module directory. Remove the entry, then regenerate.

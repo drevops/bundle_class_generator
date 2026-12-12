@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bundle_class_generator\Unit\Scheme;
 
+use Drupal\Core\Entity\Attribute\Bundle;
 use Drupal\bundle_class_generator\Generator\FileResult;
 use Drupal\bundle_class_generator\Generator\Generator;
 use Drupal\bundle_class_generator\Plan\Accessor;
@@ -325,6 +326,50 @@ class ConceptTraitSchemeTest extends UnitTestCase {
     yield 'fill-in layer with a bundle' => [Layer::REGISTRATION_FILL_IN, ['paragraph.divider'], [...$scaffolds, 'src/Entity/Paragraph/Divider.php', 'src/Hook/EntityBundleInfoAlterHook.php']];
     yield 'fill-in layer without bundles' => [Layer::REGISTRATION_FILL_IN, [], $scaffolds];
     yield 'attribute layer' => [Layer::REGISTRATION_ATTRIBUTE, ['paragraph.divider'], [...$scaffolds, 'src/Entity/Paragraph/Divider.php']];
+  }
+
+  /**
+   * Tests the fill-in hook binds each short name to 1 import.
+   *
+   * @param string $bundle
+   *   The bundle, whose class name can match an import of the hook.
+   * @param string $expected_class
+   *   The name the hook uses for the bundle class.
+   */
+  #[DataProvider('dataProviderHookImports')]
+  public function testHookImports(string $bundle, string $expected_class): void {
+    // Prepare.
+    $layer = self::layer('bare', ['paragraph' => []], ['registration' => Layer::REGISTRATION_FILL_IN]);
+    $layers = new PlanResolver()->resolve(new Plan('concept_trait', [$layer]), ['bare' => self::registry([self::paragraphType()], [], ['paragraph.' . $bundle])]);
+    $scheme = new ConceptTraitScheme();
+    $files = array_values(array_filter($scheme->files($layers), static fn(GeneratedFile $file): bool => $file->path === 'src/Hook/EntityBundleInfoAlterHook.php'));
+
+    // Act.
+    $hook = new Generator()->compare($scheme, $files, ['bare' => vfsStream::url('root/bare')])[0]->new;
+
+    // Assert.
+    preg_match_all('/^use ([^ ;]+)(?: as ([^;]+))?;$/m', $hook, $matches, PREG_SET_ORDER);
+    $bound = [];
+
+    foreach ($matches as $match) {
+      $name = $match[2] ?? substr($match[1], strrpos($match[1], '\\') + 1);
+      $this->assertArrayNotHasKey(strtolower($name), $bound, sprintf('%s is imported twice.', $name));
+      $bound[strtolower($name)] = $match[1];
+    }
+
+    preg_match('/getAttributes\((\w+)::class\)/', $hook, $attribute);
+    $this->assertSame(Bundle::class, $bound[strtolower($attribute[1] ?? '')] ?? NULL);
+    $this->assertStringContainsString('      ' . $expected_class . "::class,\n", $hook);
+    $this->assertSame('Drupal\bare\Entity\Paragraph\\' . ucfirst($bundle), $bound[strtolower($expected_class)] ?? NULL);
+  }
+
+  /**
+   * Data provider for testHookImports.
+   */
+  public static function dataProviderHookImports(): \Iterator {
+    yield 'class name matching no import' => ['divider', 'Divider'];
+    yield 'class named like the attribute' => ['bundle', 'ParagraphBundle'];
+    yield 'class named like the hook attribute' => ['hook', 'ParagraphHook'];
   }
 
   /**

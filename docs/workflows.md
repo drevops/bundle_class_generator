@@ -8,7 +8,7 @@ Each of the following workflows names 1 `bcg:generate` option to pass on every r
 
 - **Generate and consume.** Nobody edits generated files, and custom logic lives in hand-written traits or feature modules. Run every `bcg:generate` with `--modified=fail`, so an edit stops the run before it writes anything.
 - **Scaffold and own.** Developers add methods to generated classes and change generated ones. Run every `bcg:generate` with `--missing=keep-deleted`, so deleted members stay deleted. Edits stay under the default `--modified=keep`. After a plan or template change, check `bcg:status` for `conflict` members.
-- **Upgrade.** A new generator version or a Drupal upgrade changes the templates. Preview with `drush bcg:generate --dry-run --diff`, check `bcg:status` for edits worth keeping, then run `drush bcg:generate --modified=overwrite`. Custom members survive the overwrite, except in a file the plan no longer produces, which the run deletes whole. Move custom code out of such a file first.
+- **Upgrade.** A new generator version or a Drupal upgrade changes the templates. Preview with `drush bcg:generate --dry-run --diff`, check `bcg:status` for edits worth keeping, then run `drush bcg:generate --modified=overwrite`. Custom members survive the overwrite, with 2 exceptions. The run deletes a file the plan no longer produces, and it replaces a file with code outside its class whole. Move custom code out of such a file first.
 
 Write the choice down in your project's documentation, so every developer runs the same option.
 

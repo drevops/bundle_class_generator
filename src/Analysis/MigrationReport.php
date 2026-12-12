@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bundle_class_generator\Analysis;
 
 use Drupal\bundle_class_generator\Manifest\ManifestRepository;
+use Drupal\bundle_class_generator\Registry\EntityTypeResolverInterface;
 
 /**
  * Compares hand-written bundle classes with generated ones before a cut-over.
@@ -30,6 +31,7 @@ final class MigrationReport {
     protected readonly ClassInspector $classInspector,
     protected readonly ManifestRepository $manifestRepository,
     protected readonly string $root,
+    protected readonly EntityTypeResolverInterface $entityTypeResolver,
   ) {}
 
   /**
@@ -46,7 +48,8 @@ final class MigrationReport {
    *   1 entry per bundle an existing class still claims.
    *
    * @throws \InvalidArgumentException
-   *   When the module's manifest records no generated bundle class.
+   *   When the module's manifest records no generated bundle class, or an
+   *   entity type does not exist.
    * @throws \Drupal\bundle_class_generator\Plan\PlanException
    *   When the module has no manifest or a manifest is invalid.
    */
@@ -68,8 +71,13 @@ final class MigrationReport {
     $effective = $this->classInspector->bundleClasses($entity_type_ids, $bundles);
 
     foreach ($effective as $entity_type_id => $classes) {
+      // Entity types can share a core ancestor and a bundle name, but every
+      // bundle class extends the class of its own entity type.
+      $entity_class = $this->entityTypeResolver->entityType($entity_type_id)->coreClass;
+
       foreach ($classes as $bundle => $existing) {
-        $replacement = $this->replacementFor($by_bundle[$bundle] ?? [], $existing);
+        $candidates = array_values(array_filter($by_bundle[$bundle] ?? [], static fn(string $class): bool => is_a($class, $entity_class, TRUE)));
+        $replacement = $this->replacementFor($candidates, $existing);
 
         if ($replacement === NULL) {
           continue;

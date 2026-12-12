@@ -126,27 +126,42 @@ final class PlanResolver {
       }
     }
 
-    $this->checkClassNames($layer, $bundles);
+    $this->checkClassNames($layer, $registry, $bundles, $lower);
 
     return new ResolvedLayer($layer, $registry, $concepts, $bundles);
   }
 
   /**
-   * Records an error when 2 bundles of 1 entity type get the same class.
+   * Records an error when a bundle class shares a name with another class.
    *
-   * Both classes would be written to 1 file. PHP compares class names
+   * The other class is a bundle class of the same entity type, or the base
+   * class or interface the lowest layer listing the entity type generates.
+   * Both would be written to 1 file. PHP compares class names
    * case-insensitively.
    *
    * @param \Drupal\bundle_class_generator\Plan\Layer $layer
    *   The layer.
+   * @param \Drupal\bundle_class_generator\Registry\FieldRegistry $registry
+   *   The fields of its source.
    * @param list<\Drupal\bundle_class_generator\Plan\ResolvedBundle> $bundles
    *   The classes the layer generates.
+   * @param list<\Drupal\bundle_class_generator\Plan\ResolvedLayer> $lower
+   *   The resolved layers below it.
    */
-  protected function checkClassNames(Layer $layer, array $bundles): void {
+  protected function checkClassNames(Layer $layer, FieldRegistry $registry, array $bundles, array $lower): void {
     $by_class = [];
 
     foreach ($bundles as $bundle) {
-      $by_class[$bundle->bundle->entityType . '.' . strtolower($bundle->className)][] = $bundle;
+      $entity_type_id = $bundle->bundle->entityType;
+      $is_base_layer = !array_any($lower, static fn(ResolvedLayer $below): bool => isset($below->layer->entityTypes[$entity_type_id]));
+      $namespace = $registry->entityType($entity_type_id)->namespace;
+      $scaffolds = array_map(strtolower(...), ['Abstract' . $namespace, $namespace . 'Interface']);
+
+      if ($is_base_layer && in_array(strtolower($bundle->className), $scaffolds, TRUE)) {
+        $this->errors[] = sprintf('%s gets the class %s, which layer %s generates for entity type %s. Give the bundle another "class" under "bundles" in layer %s.', $bundle->bundle->key(), $bundle->className, $layer->module, $entity_type_id, $layer->module);
+      }
+
+      $by_class[$entity_type_id . '.' . strtolower($bundle->className)][] = $bundle;
     }
 
     foreach ($by_class as $same) {
@@ -626,8 +641,10 @@ final class PlanResolver {
     $seen = [];
 
     foreach (array_filter($traits, trait_exists(...)) as $trait) {
-      foreach (new \ReflectionClass($trait)->getMethods() as $method) {
-        $id = $method->getFileName() . ':' . $method->getStartLine();
+      $reflection = new \ReflectionClass($trait);
+
+      foreach ($reflection->getMethods() as $method) {
+        $id = $this->declaringTrait($reflection, $method) . '::' . strtolower($method->getName());
 
         if ($method->isAbstract() || isset($seen[$id])) {
           continue;
@@ -645,6 +662,33 @@ final class PlanResolver {
         $this->errors[] = sprintf('%s gets %s() from %s. Rename the method in a hand-written trait, or give the accessor another name in the plan.', $bundle->key(), $method['name'], implode(' and ', $method['labels']));
       }
     }
+  }
+
+  /**
+   * Finds the trait that declares a method a trait has.
+   *
+   * Reflection reports the using trait as the declaring class of a method
+   * imported from another trait, so the traits it uses are searched for the
+   * same declaration.
+   *
+   * @param \ReflectionClass<object> $trait
+   *   The trait.
+   * @param \ReflectionMethod $method
+   *   A method of the trait.
+   *
+   * @return string
+   *   The name of the declaring trait.
+   */
+  protected function declaringTrait(\ReflectionClass $trait, \ReflectionMethod $method): string {
+    foreach ($trait->getTraits() as $inner) {
+      $inner_method = $inner->hasMethod($method->getName()) ? $inner->getMethod($method->getName()) : NULL;
+
+      if ($inner_method instanceof \ReflectionMethod && $inner_method->getFileName() === $method->getFileName() && $inner_method->getStartLine() === $method->getStartLine()) {
+        return $this->declaringTrait($inner, $inner_method);
+      }
+    }
+
+    return $trait->getName();
   }
 
   /**
