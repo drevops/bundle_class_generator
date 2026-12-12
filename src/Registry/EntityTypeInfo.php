@@ -10,6 +10,16 @@ namespace Drupal\bundle_class_generator\Registry;
 final readonly class EntityTypeInfo {
 
   /**
+   * The lowercase singular label, cleaned.
+   */
+  public string $label;
+
+  /**
+   * The lowercase label of its bundles, cleaned.
+   */
+  public string $bundleLabel;
+
+  /**
    * Constructs the description.
    *
    * @param string $id
@@ -31,10 +41,13 @@ final readonly class EntityTypeInfo {
     public string $id,
     public string $namespace,
     public string $coreClass,
-    public string $label,
-    public string $bundleLabel,
+    string $label,
+    string $bundleLabel,
     public string $bundleConfigPrefix,
     public string $coreInterface,
-  ) {}
+  ) {
+    $this->label = Label::clean($label);
+    $this->bundleLabel = Label::clean($bundleLabel);
+  }
 
 }

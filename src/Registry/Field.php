@@ -10,6 +10,11 @@ namespace Drupal\bundle_class_generator\Registry;
 final readonly class Field {
 
   /**
+   * The label of the field on the first bundle carrying it, cleaned.
+   */
+  public string $label;
+
+  /**
    * Constructs the description.
    *
    * @param string $entityType
@@ -32,13 +37,15 @@ final readonly class Field {
   public function __construct(
     public string $entityType,
     public string $name,
-    public string $label,
+    string $label,
     public string $type,
     public int $cardinality,
     public ?string $targetType,
     public ?string $targetInterface,
     public array $bundles,
-  ) {}
+  ) {
+    $this->label = Label::clean($label);
+  }
 
   /**
    * Gets the key identifying the field across entity types.
