@@ -10,6 +10,11 @@ namespace Drupal\bundle_class_generator\Registry;
 final readonly class Bundle {
 
   /**
+   * The bundle label, cleaned.
+   */
+  public string $label;
+
+  /**
    * Constructs the description.
    *
    * @param string $entityType
@@ -24,9 +29,11 @@ final readonly class Bundle {
   public function __construct(
     public string $entityType,
     public string $name,
-    public string $label,
+    string $label,
     public array $fields,
-  ) {}
+  ) {
+    $this->label = Label::clean($label);
+  }
 
   /**
    * Gets the key identifying the bundle across entity types.

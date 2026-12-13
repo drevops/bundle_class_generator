@@ -94,6 +94,7 @@ class ConceptTraitSchemeTest extends UnitTestCase {
     yield 'module root' => ['Drupal\ct_entity', 'src/Page.php'];
     yield 'sub-namespace' => ['Drupal\ct_entity\Entity', 'src/Entity/Page.php'];
     yield 'nested sub-namespace' => ['Drupal\ct_entity\Entity\Node', 'src/Entity/Node/Page.php'];
+    yield 'non-ASCII sub-namespace' => ['Drupal\ct_entity\Café', 'src/Café/Page.php'];
   }
 
   /**
@@ -115,6 +116,32 @@ class ConceptTraitSchemeTest extends UnitTestCase {
   public static function dataProviderPathOutsideModule(): \Iterator {
     yield 'other module' => ['Drupal\do_entity\Entity'];
     yield 'module name prefix' => ['Drupal\ct_entity_extra\Entity'];
+  }
+
+  /**
+   * Tests a namespace segment or name that is not a PHP name is refused.
+   */
+  #[DataProvider('dataProviderPathInvalidName')]
+  public function testPathInvalidName(string $namespace, string $name): void {
+    // Assert.
+    $this->expectException(\InvalidArgumentException::class);
+    $this->expectExceptionMessage(sprintf('%s\\%s is not a PHP class name.', $namespace, $name));
+
+    // Act.
+    ConceptTraitScheme::path('ct_entity', $namespace, $name);
+  }
+
+  /**
+   * Data provider for testPathInvalidName.
+   */
+  public static function dataProviderPathInvalidName(): \Iterator {
+    yield 'parent segment' => ['Drupal\ct_entity\..\..\x', 'Page'];
+    yield 'empty segment' => ['Drupal\ct_entity\\', 'Page'];
+    yield 'slash in a segment' => ['Drupal\ct_entity\a/b', 'Page'];
+    yield 'name with a slash' => ['Drupal\ct_entity\Entity', '../Page'];
+    yield 'name starting with a digit' => ['Drupal\ct_entity\Entity', '2col'];
+    yield 'name with a trailing newline' => ['Drupal\ct_entity\Entity', "Page\n"];
+    yield 'reserved name' => ['Drupal\ct_entity\Entity', 'List'];
   }
 
   /**

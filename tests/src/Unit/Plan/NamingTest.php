@@ -46,6 +46,78 @@ class NamingTest extends UnitTestCase {
   }
 
   /**
+   * Tests checking class names.
+   */
+  #[DataProvider('dataProviderIsClassName')]
+  public function testIsClassName(string $name, bool $expected): void {
+    $this->assertSame($expected, Naming::isClassName($name));
+  }
+
+  /**
+   * Data provider for testIsClassName.
+   */
+  public static function dataProviderIsClassName(): \Iterator {
+    yield 'PascalCase' => ['Story', TRUE];
+    yield 'leading underscore' => ['_Story', TRUE];
+    yield 'non-ASCII' => ['Café', TRUE];
+    yield 'reserved word as a prefix' => ['MatchResult', TRUE];
+    yield 'empty' => ['', FALSE];
+    yield 'leading digit' => ['2col', FALSE];
+    yield 'trailing newline' => ["Story\n", FALSE];
+    yield 'slash' => ['../Story', FALSE];
+    yield 'backslash' => ['Drupal\Story', FALSE];
+    yield 'quote' => ["Sto'ry", FALSE];
+    yield 'reserved word' => ['Match', FALSE];
+    yield 'reserved type name' => ['STRING', FALSE];
+  }
+
+  /**
+   * Tests checking namespaces.
+   */
+  #[DataProvider('dataProviderIsNamespace')]
+  public function testIsNamespace(string $namespace, bool $expected): void {
+    $this->assertSame($expected, Naming::isNamespace($namespace));
+  }
+
+  /**
+   * Data provider for testIsNamespace.
+   */
+  public static function dataProviderIsNamespace(): \Iterator {
+    yield '1 segment' => ['Drupal', TRUE];
+    yield 'several segments' => ['Drupal\foo\Entity', TRUE];
+    yield 'non-ASCII segment' => ['Drupal\foo\Café', TRUE];
+    yield 'empty' => ['', FALSE];
+    yield 'empty segment' => ['Drupal\\\\foo', FALSE];
+    yield 'leading backslash' => ['\Drupal\foo', FALSE];
+    yield 'trailing backslash' => ['Drupal\foo\\', FALSE];
+    yield 'parent segment' => ['Drupal\foo\..\x', FALSE];
+    yield 'slash' => ['Drupal/foo', FALSE];
+    yield 'trailing newline' => ["Drupal\\foo\n", FALSE];
+  }
+
+  /**
+   * Tests checking parts of names.
+   */
+  #[DataProvider('dataProviderIsNamePart')]
+  public function testIsNamePart(string $name, bool $expected): void {
+    $this->assertSame($expected, Naming::isNamePart($name));
+  }
+
+  /**
+   * Data provider for testIsNamePart.
+   */
+  public static function dataProviderIsNamePart(): \Iterator {
+    yield 'machine name' => ['field_n_body', TRUE];
+    yield 'leading digit' => ['2col', TRUE];
+    yield 'non-ASCII' => ['Café', TRUE];
+    yield 'empty' => ['', FALSE];
+    yield 'quote' => ["field_a'b", FALSE];
+    yield 'parenthesis' => ['One()', FALSE];
+    yield 'space' => ['Tag Ids', FALSE];
+    yield 'trailing newline' => ["field_a\n", FALSE];
+  }
+
+  /**
    * Tests converting snake_case to PascalCase.
    */
   #[DataProvider('dataProviderCamel')]

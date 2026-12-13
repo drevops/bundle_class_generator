@@ -123,6 +123,50 @@ class PlanResolverTest extends UnitTestCase {
       'node.page gets getTitle2() from field field_n_one and field field_n_two. Give the methods different names in the plan.',
     ];
 
+    $odd_field = self::registry([self::nodeType()], [self::field("node.field_n_a'b", 'string', ['page'])]);
+
+    yield 'plain field name that is not a machine name' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']])]),
+      ['ct' => $odd_field],
+      "node.field_n_a'b has a field name that is not a machine name, so generated code cannot hold it. Rename the field, or exclude it.",
+    ];
+
+    yield 'concept field name that is not a machine name' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']], ['concepts' => ['Odd' => self::concept('Odd', Concept::SHARED, ['Odd' => ['node' => "field_n_a'b"]])]])]),
+      ['ct' => $odd_field],
+      "node.field_n_a'b has a field name that is not a machine name, so generated code cannot hold it. Rename the field, or exclude it.",
+    ];
+
+    yield 'plain method name that is not valid in PHP' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']], ['methodNames' => ['field_n_one' => 'One()']])]),
+      ['ct' => self::registry([self::nodeType()], [self::field('node.field_n_one', 'string', ['page'])])],
+      'node.field_n_one gets the method name One(), which is not valid in PHP. Give the field another name under "method_names" in layer ct.',
+    ];
+
+    yield 'ID getter that is not valid in PHP' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']], ['idGetters' => ['field_n_tags' => 'Tag Ids']])]),
+      ['ct' => self::registry([self::nodeType()], [self::field('node.field_n_tags', 'entity_reference', ['page'], -1, TermInterface::class)])],
+      'node.field_n_tags has the ID getter Tag Ids, which is not valid in PHP. Give it another name in the plan.',
+    ];
+
+    yield 'bundle name that is not a machine name' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']])]),
+      ['ct' => self::registry([self::nodeType()], [self::field('node.field_n_one', 'string', ["pa'ge"])])],
+      "node.pa'ge has a bundle name that is not a machine name, so generated code cannot hold it. Rename the bundle.",
+    ];
+
+    yield 'bundle class name that is not valid in PHP' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']])]),
+      ['ct' => self::registry([self::nodeType()], [self::field('node.field_n_one', 'string', ['2col'])])],
+      'node.2col gets the class 2col, which PHP cannot declare. Give the bundle another "class" under "bundles" in layer ct.',
+    ];
+
+    yield 'bundle class name that is a reserved word' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']])]),
+      ['ct' => self::registry([self::nodeType()], [self::field('node.field_n_one', 'string', ['list'])])],
+      'node.list gets the class List, which PHP cannot declare. Give the bundle another "class" under "bundles" in layer ct.',
+    ];
+
     yield 'override method replacing an inherited method of another field' => [
       new Plan('concept_trait', [self::upstreamLayer(), self::layer('site', ['node' => ['field_n_', 'field_s_']], ['methodNames' => ['field_s_client' => 'Body']])]),
       ['ct' => $upstream, 'site' => $site],

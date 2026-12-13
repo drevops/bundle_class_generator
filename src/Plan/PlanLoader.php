@@ -175,9 +175,16 @@ final class PlanLoader {
           $traits[(string) $key] = $this->strings($settings['traits']);
         }
 
-        if (isset($settings['class'])) {
-          $class_names[(string) $key] = (string) $settings['class'];
+        if (isset($settings['class']) && (!is_string($settings['class']) || !Naming::isClassName($settings['class']))) {
+          $errors[] = sprintf('%s gives %s a "class" that PHP cannot declare. Use a PascalCase name that is not a reserved word, such as "class: Story".', $label, $key);
         }
+        elseif (isset($settings['class'])) {
+          $class_names[(string) $key] = $settings['class'];
+        }
+      }
+
+      if (isset($layer['namespace']) && (!is_string($layer['namespace']) || !Naming::isNamespace($layer['namespace']))) {
+        $errors[] = sprintf('%s has a "namespace" that is not a PHP namespace. Use a namespace under the module, such as "namespace: Drupal\\%s\\Entity".', $label, $layer['module']);
       }
 
       $layers[] = new Layer(

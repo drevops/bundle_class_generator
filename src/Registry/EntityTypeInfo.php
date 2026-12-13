@@ -10,6 +10,16 @@ namespace Drupal\bundle_class_generator\Registry;
 final readonly class EntityTypeInfo {
 
   /**
+   * The lowercase singular label, cleaned.
+   */
+  public string $label;
+
+  /**
+   * The lowercase label of its bundles, cleaned.
+   */
+  public string $bundleLabel;
+
+  /**
    * Constructs the description.
    *
    * @param string $id
@@ -20,7 +30,7 @@ final readonly class EntityTypeInfo {
    *   The class core loads when no bundle class applies.
    * @param string $label
    *   The lowercase singular label, such as 'content item'.
-   * @param string $bundleLabel
+   * @param string $bundle_label
    *   The lowercase label of its bundles, such as 'content type'.
    * @param string $bundleConfigPrefix
    *   The config prefix of its bundle definitions, such as 'node.type'.
@@ -31,10 +41,13 @@ final readonly class EntityTypeInfo {
     public string $id,
     public string $namespace,
     public string $coreClass,
-    public string $label,
-    public string $bundleLabel,
+    string $label,
+    string $bundle_label,
     public string $bundleConfigPrefix,
     public string $coreInterface,
-  ) {}
+  ) {
+    $this->label = Label::clean($label);
+    $this->bundleLabel = Label::clean($bundle_label);
+  }
 
 }

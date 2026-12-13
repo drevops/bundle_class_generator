@@ -142,7 +142,8 @@ final class ConceptTraitScheme implements HierarchySchemeInterface {
    * Converts a namespace under a module's root namespace to a path.
    *
    * @throws \InvalidArgumentException
-   *   When the namespace is outside the module's PSR-4 root.
+   *   When the namespace is outside the module's PSR-4 root, or a namespace
+   *   segment or the name is not a PHP name.
    */
   public static function path(string $module, string $namespace, string $name): string {
     $root = 'Drupal\\' . $module;
@@ -151,7 +152,13 @@ final class ConceptTraitScheme implements HierarchySchemeInterface {
       throw new \InvalidArgumentException(sprintf('Namespace %s is outside the %s module.', $namespace, $module));
     }
 
-    return 'src/' . ltrim(str_replace('\\', '/', substr($namespace, strlen($root) + 1)) . '/', '/') . $name . '.php';
+    $segments = $namespace === $root ? [] : explode('\\', substr($namespace, strlen($root) + 1));
+
+    if (($segments !== [] && !Naming::isNamespace(implode('\\', $segments))) || !Naming::isClassName($name)) {
+      throw new \InvalidArgumentException(sprintf('%s\\%s is not a PHP class name.', $namespace, $name));
+    }
+
+    return 'src/' . implode('/', [...$segments, $name . '.php']);
   }
 
   /**
