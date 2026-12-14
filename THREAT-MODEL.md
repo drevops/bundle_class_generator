@@ -58,7 +58,7 @@ Maintainers release the module by pushing a version tag on GitHub. `deploy.yml` 
 - input: the YAML of each `bundle_class_generator.manifest.yml` in an enabled module (`ManifestRepository::read`), and the settings that P4 passes to `bcg:export`.
 - invariants:
   - I3 Every path in a manifest's `files` section is relative, with no drive letter and no empty, `.` or `..` segment. A manifest with any other path fails to load. Enforced: `src/Manifest/ManifestRepository.php` `decode`.
-  - I4 A `files` section whose `checksum` doesn't match is untrusted. The run ignores its records, so it retires and deletes nothing, and Drush prints a warning. The checksum is an unkeyed SHA-256 prefix, so it detects an accidental edit and can't detect a forged one. Enforced: `ManifestRepository::decode`, `src/Manifest/Manifest.php` `records`, `BundleClassGeneratorCommands::warnUntrusted`.
+  - I4 A `files` section whose `checksum` doesn't match is untrusted. The run ignores its records, so it retires and deletes nothing, and Drush prints a warning. The checksum is a SHA-256 prefix with no secret key, so it detects an accidental edit and can't detect a forged one. Enforced: `ManifestRepository::decode`, `src/Manifest/Manifest.php` `records`, `BundleClassGeneratorCommands::warnUntrusted`.
   - I5 A layer's `module` matches `^[a-z][a-z0-9_]*$`, each `class` override is a PHP class name that isn't a reserved word, and `namespace` is a PHP namespace. Enforced: `src/Plan/PlanLoader.php` `fromArray`, `src/Plan/Naming.php` `isClassName`, `isNamespace`.
   - I6 Every bundle name, field name, method name, ID getter and resulting class name is a valid PHP name part or class name. Otherwise the plan fails to resolve and nothing renders. Enforced: `src/Plan/PlanResolver.php` `resolveBundle`, `checkFieldName`, `idGetter`; `src/Plan/Naming.php` `isNamePart`, `isClassName`.
 - sinks: generated identifiers and paths (through S3), and the set of recorded files that a run may delete.
@@ -81,7 +81,7 @@ Maintainers release the module by pushing a version tag on GitHub. `deploy.yml` 
 - input: command arguments and options, and the PHP source of enabled modules, which `bcg:migration`, `bcg:diagram` and `bcg:export` read through reflection and `nikic/php-parser`.
 - invariants:
   - I12 The module's only entry points are the Drush commands in `BundleClassGeneratorCommands`. It defines no route, permission, form, controller or config schema. Enforced: `src/Drush/Commands/BundleClassGeneratorCommands.php`, `bundle_class_generator.services.yml`.
-  - I13 Analysis parses module source with `nikic/php-parser` and reflects on classes that are already autoloadable. No code in `src/` includes a file by path, evaluates code or runs a shell command. Enforced: `src/Analysis/FieldReadParser.php`, `src/Analysis/ClassInspector.php`, `src/Analysis/MigrationReport.php`.
+  - I13 Analysis parses module source with `nikic/php-parser` and reflects on classes the autoloader already finds. No code in `src/` includes a file by path, evaluates code or runs a shell command. Enforced: `src/Analysis/FieldReadParser.php`, `src/Analysis/ClassInspector.php`, `src/Analysis/MigrationReport.php`.
   - I14 A `PlanException`, an `IOException` or an invalid option ends `bcg:generate` and `bcg:export` with an `[error]` line and exit code 1 before `apply` runs. Enforced: `BundleClassGeneratorCommands::generate`, `export`, `failure`.
 - sinks: terminal and JSON output, and `BundleClassGeneratorCommands::writeFile` for `bcg:diagram --output`.
 
