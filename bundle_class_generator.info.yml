@@ -2,7 +2,7 @@ name: Bundle Class Generator
 type: module
 description: 'Generates bundle classes, concept interfaces and traits from a plan, and reports field coverage, class hierarchies and migration gaps through Drush.'
 core_version_requirement: ^11.4
-php: 8.4
+php: 8.3
 package: Development
 dependencies:
   - drupal:field

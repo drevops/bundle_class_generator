@@ -52,7 +52,7 @@ Run the linters and the tests with the commands that `CONTRIBUTING.md` lists.
 - **Drush-only tool**: The module has no UI, routes or configuration. The `bcg:*` Drush commands in `src/Drush/Commands/` are its only entry point
 - **Autowired services**: Every service in `bundle_class_generator.services.yml` is autowired. Most are also aliased by their class; `EntityTypeResolver` is aliased by its interface and `SiteFieldSource` is injected by service ID
 - **Plan-driven generation**: Each layer module holds a `bundle_class_generator.manifest.yml` with its plan and the hashes of the files the generator wrote, as `docs/manifest.md` describes
-- **PHP 8.4**: The module's code uses PHP 8.4 syntax. The code it generates stays compatible with PHP 8.3
+- **PHP 8.3**: The module and the code it generates support PHP 8.3, which the tooling's PHPCompatibility check enforces. Wrap a `new` expression in parentheses before accessing a member, and avoid functions added in PHP 8.4
 
 ## Environment Variables
 
@@ -95,7 +95,7 @@ To change a file, run `vendor/bin/eddy-eject <file>` to copy the tooling's versi
 
 - **GitHub Actions**: `.github/workflows/test.yml` and deployment
 - **Matrix testing**:
-  - Drupal 11 on PHP 8.4-8.5
+  - Drupal 11 on PHP 8.3-8.5
 - **Automated deployment**: Mirror to Drupal.org after CI passes, for branches and for version tags on the default branch
 - **Code scanning**: `.github/workflows/audit.yml` uploads OpenSSF Scorecard, CodeQL and Semgrep results to code scanning
 - **Release notes**: `.github/workflows/draft-release-notes.yml` keeps a draft release with the merged pull requests, through Release Drafter (config at `.github/release-drafter.yml`)
