@@ -6,6 +6,8 @@ namespace Drupal\Tests\bundle_class_generator\Unit\Fixtures;
 
 /**
  * Accessors the exporter reads, with a helper getter beside the generated ones.
+ *
+ * @phpstan-ignore trait.unused (Tests read the trait through reflection.)
  */
 trait ExportAccessorsTrait {
 

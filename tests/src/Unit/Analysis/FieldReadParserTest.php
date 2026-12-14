@@ -27,7 +27,7 @@ class FieldReadParserTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderParse')]
   public function testParse(string $code, array $expected): void {
-    $this->assertSame($expected, new FieldReadParser()->parse($code));
+    $this->assertSame($expected, (new FieldReadParser())->parse($code));
   }
 
   /**
@@ -75,7 +75,7 @@ class FieldReadParserTest extends UnitTestCase {
     $code = self::method("if (\$this->hasField('field_c') && \$this->field_d) {\n      \$this->set('field_a', \$this->get('field_b'));\n    }\n    return \$this;", 'setA');
 
     // Act.
-    $writes = new FieldReadParser()->writes($code);
+    $writes = (new FieldReadParser())->writes($code);
 
     // Assert.
     $this->assertSame(['field_a'], $writes);
@@ -89,7 +89,7 @@ class FieldReadParserTest extends UnitTestCase {
     $code = self::method("return \$this->get('field_author')->entity->get('field_name')->value . \$this?->field_title . \$node->field_body;");
 
     // Act.
-    $reads = new FieldReadParser()->directReads($code);
+    $reads = (new FieldReadParser())->directReads($code);
 
     // Assert.
     $this->assertSame(['field_author', 'field_title'], $reads);

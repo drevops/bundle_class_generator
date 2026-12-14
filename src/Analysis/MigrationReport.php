@@ -190,7 +190,7 @@ final class MigrationReport {
       }
     }
 
-    $declared = array_filter(new \ReflectionClass($existing)->getMethods(\ReflectionMethod::IS_PUBLIC), fn(\ReflectionMethod $method): bool => $this->classInspector->isInspected($method->getDeclaringClass()->getName()) && !$this->isGenerated($method->getDeclaringClass()->getName()) && !$method->isConstructor());
+    $declared = array_filter((new \ReflectionClass($existing))->getMethods(\ReflectionMethod::IS_PUBLIC), fn(\ReflectionMethod $method): bool => $this->classInspector->isInspected($method->getDeclaringClass()->getName()) && !$this->isGenerated($method->getDeclaringClass()->getName()) && !$method->isConstructor());
     $methods = [];
     $collisions = [];
     $unreplaced = [];
@@ -307,7 +307,7 @@ final class MigrationReport {
    *   Locations as 'path:line: code', relative to the Drupal root.
    */
   protected function callSites(string $class, array $methods): array {
-    $own = (string) new \ReflectionClass($class)->getFileName();
+    $own = (string) (new \ReflectionClass($class))->getFileName();
     $own = realpath($own) ?: $own;
     $patterns = ['/' . preg_quote($class, '/') . '\b/'];
 
@@ -377,7 +377,7 @@ final class MigrationReport {
    *   The class or trait.
    */
   protected function isGenerated(string $name): bool {
-    $file = new \ReflectionClass($name)->getFileName();
+    $file = (new \ReflectionClass($name))->getFileName();
 
     return is_string($file) && $this->manifestRepository->isRecorded($file);
   }

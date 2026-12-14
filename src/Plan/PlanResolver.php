@@ -153,7 +153,7 @@ final class PlanResolver {
 
     foreach ($bundles as $bundle) {
       $entity_type_id = $bundle->bundle->entityType;
-      $is_base_layer = !array_any($lower, static fn(ResolvedLayer $below): bool => isset($below->layer->entityTypes[$entity_type_id]));
+      $is_base_layer = array_filter($lower, static fn(ResolvedLayer $below): bool => isset($below->layer->entityTypes[$entity_type_id])) === [];
       $namespace = $registry->entityType($entity_type_id)->namespace;
       $scaffolds = array_map(strtolower(...), ['Abstract' . $namespace, $namespace . 'Interface']);
 
@@ -238,7 +238,7 @@ final class PlanResolver {
             $first = $field;
             $first_kind = $kind;
           }
-          elseif ($kind !== NULL && $first instanceof Field && ($kind !== $first_kind || $field->targetInterface !== $first->targetInterface)) {
+          elseif ($kind !== NULL && ($kind !== $first_kind || $field->targetInterface !== $first->targetInterface)) {
             $this->errors[] = sprintf('Concept %s reads %s with different field types. Split it into a concept per entity type.', $name, $method);
           }
 

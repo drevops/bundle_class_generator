@@ -55,7 +55,7 @@ class ConceptTraitSchemeTest extends UnitTestCase {
     $accessor = new Accessor(self::field('paragraph.field_p_photo', 'image', ['card']), 'Photo', 'image');
 
     // Act.
-    $variables = new \ReflectionMethod(ConceptTraitScheme::class, 'accessorVariables')->invoke(new ConceptTraitScheme(), $accessor, $imports, TRUE);
+    $variables = (new \ReflectionMethod(ConceptTraitScheme::class, 'accessorVariables'))->invoke(new ConceptTraitScheme(), $accessor, $imports, TRUE);
 
     // Assert.
     $this->assertSame(['ImageItem' => 'UpstreamImageItem', 'FileInterface' => 'FileInterface'], $variables['names']);
@@ -175,12 +175,12 @@ class ConceptTraitSchemeTest extends UnitTestCase {
    */
   public function testTwoLayerScheme(): void {
     // Prepare.
-    $layers = new PlanResolver()->resolve(self::twoLayerPlan(), self::twoLayerRegistries());
+    $layers = (new PlanResolver())->resolve(self::twoLayerPlan(), self::twoLayerRegistries());
     $scheme = new ConceptTraitScheme();
 
     // Act.
     $files = $scheme->files($layers);
-    $results = new Generator()->compare($scheme, $files, ['ct_entity' => vfsStream::url('root/ct_entity'), 'do_entity' => vfsStream::url('root/do_entity')]);
+    $results = (new Generator())->compare($scheme, $files, ['ct_entity' => vfsStream::url('root/ct_entity'), 'do_entity' => vfsStream::url('root/do_entity')]);
 
     // Assert.
     $this->assertSame([
@@ -329,12 +329,12 @@ class ConceptTraitSchemeTest extends UnitTestCase {
   public function testSingleLayerFiles(string $registration, array $empty_bundles, array $expected): void {
     // Prepare.
     $layer = self::layer('bare', ['paragraph' => []], ['registration' => $registration]);
-    $layers = new PlanResolver()->resolve(new Plan('concept_trait', [$layer]), ['bare' => self::registry([self::paragraphType()], [], $empty_bundles)]);
+    $layers = (new PlanResolver())->resolve(new Plan('concept_trait', [$layer]), ['bare' => self::registry([self::paragraphType()], [], $empty_bundles)]);
     $scheme = new ConceptTraitScheme();
 
     // Act.
     $files = $scheme->files($layers);
-    $results = new Generator()->compare($scheme, $files, ['bare' => vfsStream::url('root/bare')]);
+    $results = (new Generator())->compare($scheme, $files, ['bare' => vfsStream::url('root/bare')]);
 
     // Assert.
     $this->assertSame($expected, array_map(static fn(GeneratedFile $file): string => $file->path, $files));
@@ -367,12 +367,12 @@ class ConceptTraitSchemeTest extends UnitTestCase {
   public function testHookImports(string $bundle, string $expected_class): void {
     // Prepare.
     $layer = self::layer('bare', ['paragraph' => []], ['registration' => Layer::REGISTRATION_FILL_IN]);
-    $layers = new PlanResolver()->resolve(new Plan('concept_trait', [$layer]), ['bare' => self::registry([self::paragraphType()], [], ['paragraph.' . $bundle])]);
+    $layers = (new PlanResolver())->resolve(new Plan('concept_trait', [$layer]), ['bare' => self::registry([self::paragraphType()], [], ['paragraph.' . $bundle])]);
     $scheme = new ConceptTraitScheme();
     $files = array_values(array_filter($scheme->files($layers), static fn(GeneratedFile $file): bool => $file->path === 'src/Hook/EntityBundleInfoAlterHook.php'));
 
     // Act.
-    $hook = new Generator()->compare($scheme, $files, ['bare' => vfsStream::url('root/bare')])[0]->new;
+    $hook = (new Generator())->compare($scheme, $files, ['bare' => vfsStream::url('root/bare')])[0]->new;
 
     // Assert.
     preg_match_all('/^use ([^ ;]+)(?: as ([^;]+))?;$/m', $hook, $matches, PREG_SET_ORDER);

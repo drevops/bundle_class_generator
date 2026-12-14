@@ -6,6 +6,8 @@ namespace Drupal\bcg_fixture_ids\Entity\Node;
 
 /**
  * Provides the related fields of content items.
+ *
+ * @phpstan-ignore trait.unused (Tests read the trait through reflection.)
  */
 trait RelatedFieldTrait {
 

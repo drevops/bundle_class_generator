@@ -37,7 +37,7 @@ class GeneratorLinkTest extends UnitTestCase {
     parent::setUp();
 
     $this->scratch = $this->root . '/sites/simpletest/bcg-links-' . getmypid();
-    new Filesystem()->remove($this->scratch);
+    (new Filesystem())->remove($this->scratch);
     mkdir($this->scratch . '/templates/stub', 0777, TRUE);
     mkdir($this->scratch . '/module/src', 0777, TRUE);
     mkdir($this->scratch . '/outside', 0777, TRUE);
@@ -52,7 +52,7 @@ class GeneratorLinkTest extends UnitTestCase {
    * {@inheritdoc}
    */
   protected function tearDown(): void {
-    new Filesystem()->remove($this->scratch);
+    (new Filesystem())->remove($this->scratch);
 
     parent::tearDown();
   }

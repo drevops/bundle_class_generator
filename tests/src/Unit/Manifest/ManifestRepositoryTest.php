@@ -269,7 +269,7 @@ class ManifestRepositoryTest extends UnitTestCase {
    */
   public function testBuild(): void {
     // Prepare.
-    $plan = new PlanLoader()->fromArray(['scheme' => 'concept_trait', 'layers' => [['module' => 'upstream', 'source' => 'site', 'entity_types' => ['node' => []]]]]);
+    $plan = (new PlanLoader())->fromArray(['scheme' => 'concept_trait', 'layers' => [['module' => 'upstream', 'source' => 'site', 'entity_types' => ['node' => []]]]]);
     $first = $this->repository([], 86400)->build('upstream', '/upstream', $plan, ['src/B.php' => self::FILES['src/A.php']] + self::FILES, NULL);
     $repository = $this->repository([], 172800);
 

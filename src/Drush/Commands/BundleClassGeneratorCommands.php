@@ -39,7 +39,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
   /**
    * The entity types read when --entity-type is not given.
    */
-  protected const array DEFAULT_ENTITY_TYPES = ['block_content', 'media', 'node', 'paragraph'];
+  private const array DEFAULT_ENTITY_TYPES = ['block_content', 'media', 'node', 'paragraph'];
 
   public function __construct(
     protected readonly PlanRunner $planRunner,
@@ -485,7 +485,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
    */
   protected function writeFile(string $file, string $content): int {
     try {
-      new Filesystem()->dumpFile($file, $content);
+      (new Filesystem())->dumpFile($file, $content);
     }
     catch (IOException $exception) {
       return $this->failure([$exception->getMessage()]);
