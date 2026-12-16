@@ -7,7 +7,7 @@ This guide is for developers working on this extension. Follow it to build a loc
 1. Install the following tools:
    - PHP with SQLite support
    - Composer
-   - Node.js with npm, for the packages in `package.json`
+   - Node.js 22.22.2 or later with npm, for the JavaScript tools that the build installs
 2. Clone this repository.
 3. Build the site:
 
@@ -26,7 +26,7 @@ The build runs in 3 stages: it assembles the codebase, starts the PHP server and
 
 Never modify `scripts/eddy-tooling`, by hand or with AI. It comes from Eddy. A scaffold update replaces it with the copy from the new release. To change what a tooling command does, declare a patch for the package, as [Patching dependencies](#patching-dependencies) shows.
 
-`scripts/eddy-tooling` installs the newest release that the `drevops/eddy-tooling` constraint in `composer.dev.json` allows. It runs Composer again only in these cases:
+`scripts/eddy-tooling` installs the newest release that the constraint in `scripts/.eddy-tooling-version` allows. When the file is missing, it installs the newest release and records its constraint there, such as `~1.4.0`. Commit the file, or every fresh checkout and CI run installs the newest release on its own. Each scaffold update refreshes the constraint to the newest release. To hold the extension on other releases, change the line and commit the file. The script runs Composer again only in these cases:
 
 - The constraint changes.
 - The patches declared for the package change, or a local patch file changes.
@@ -42,7 +42,7 @@ To reinstall the Drupal site without assembling the codebase again, run `vendor/
 
 ### Drupal versions
 
-The `DRUPAL_VERSION` variable sets the Drupal version that the build assembles. It defaults to `extra.eddy.drupal-version` in `composer.dev.json`, the newest Drupal major this extension targets that has a stable release.
+The `DRUPAL_VERSION` variable sets the Drupal version that the build assembles. It defaults to the newest Drupal major in the `core_version_requirement` of the `.info.yml` file that has a stable release.
 
 To build another Drupal version, set `DRUPAL_VERSION` when you run the build:
 
@@ -72,7 +72,7 @@ Every other dependency installs its most stable release that supports that core 
 
 ### Patching dependencies
 
-The build installs [`cweagans/composer-patches`](https://github.com/cweagans/composer-patches) 2.x and applies the patches declared in the `patches` section of `composer.dev.json` or `composer.json`. Keep local patch files in the `patches` directory and reference them from `composer.dev.json` by their path:
+The build installs [`cweagans/composer-patches`](https://github.com/cweagans/composer-patches) 2.x and applies the patches declared in the `patches` section of `composer.json`, or of a `composer.dev.json` in the project root. Keep local patch files in the `patches` directory and reference them by their path:
 
 ```json
 "extra": {
@@ -108,7 +108,7 @@ To pick a new port, delete the `WEBSERVER_PORT` line from `.env` and run the sta
 
 The assemble, start and stop commands stop only the webserver that serves the `build/web` directory of this project. Another process on the port keeps running, such as the server of another project that recorded the same port. In that case, the start command fails and names the process. Stop that process, or set `WEBSERVER_PORT` in `.env` to a free port.
 
-The site's database is the SQLite file `/tmp/site_bundle_class_generator.sqlite`, or `build/site_bundle_class_generator.sqlite` on Windows. To browse its tables, open the file in [DB Browser for SQLite](https://sqlitebrowser.org/).
+The site's database is the SQLite file `build/site_bundle_class_generator.sqlite`. To browse its tables, open the file in [DB Browser for SQLite](https://sqlitebrowser.org/).
 
 ### Step-debugging with XDebug
 
@@ -125,7 +125,7 @@ With XDebug on, every request starts a debug session, so a browser extension tha
 
 ## Coding standards
 
-The following tools check the codebase, each with its configuration file in the root of the project:
+The following tools check the codebase. The `drevops/eddy-tooling` package supplies the configuration file of each tool and copies it into the build. A file in the project root replaces the tooling's copy as a whole:
 - PHPCS checks PHP code against the `Drupal`, `DrupalPractice`, `DrevOps` and `PHPCompatibility` standards.
 - PHPStan analyzes PHP code statically.
 - Drupal Rector finds deprecated PHP code and fixes it.
@@ -133,6 +133,13 @@ The following tools check the codebase, each with its configuration file in the 
 - ESLint checks JavaScript code.
 - Stylelint checks CSS code.
 - CSpell checks the spelling.
+
+To change a configuration file, copy the tooling's version into the project root, edit the copy, then run the build again:
+
+```bash
+vendor/bin/eddy-eject phpcs.xml    # Copy the tooling's phpcs.xml into the project root
+vendor/bin/eddy-info               # List the committed files and the generated files
+```
 
 To run every check:
 
@@ -142,10 +149,10 @@ vendor/bin/phpcs
 vendor/bin/phpstan
 vendor/bin/rector --clear-cache --dry-run
 vendor/bin/twig-cs-fixer
-npm run lint
+npm run lint-js
+npm run lint-css
 cd ..
-npm ci --ignore-scripts
-npm run lint-spell
+vendor/bin/eddy-lint-spell
 ```
 
 ### Fixing coding standards issues
@@ -157,9 +164,22 @@ cd build
 vendor/bin/rector --clear-cache
 vendor/bin/phpcbf
 vendor/bin/twig-cs-fixer --no-cache --fix
-npm run lint-fix
+npm run lint-fix-js
+npm run lint-fix-css
 cd ..
 ```
+
+### PHPStan baseline
+
+`phpstan-baseline.neon` in the project root lists the errors that PHPStan ignores. `phpstan.neon` includes it, and Drupal.org GitLab CI reads the same file, so both ignore the same errors.
+
+To write every error that PHPStan reports into the baseline, assemble the codebase, then run:
+
+```bash
+vendor/bin/eddy-phpstan-baseline
+```
+
+Run the command again after you fix an error, so the baseline drops it. Commit `phpstan-baseline.neon`.
 
 ## Testing
 
@@ -181,7 +201,7 @@ npm test
 cd ..
 ```
 
-The PHPUnit tests live in the `tests/src` directory. The `phpunit.xml` file configures PHPUnit to run the tests. It uses Drupal core's bootstrap file, `web/core/tests/bootstrap.php`, to boot Drupal before the tests run.
+The PHPUnit tests live in the `tests/src` directory. The tooling places its `phpunit.xml` in the build to configure PHPUnit to run the tests. It uses Drupal core's bootstrap file, `web/core/tests/bootstrap.php`, to boot Drupal before the tests run. A PHPUnit configuration file that you commit to the project root replaces the tooling's copy of the same name.
 
 To run 1 test suite:
 
@@ -221,7 +241,7 @@ cd ..
 vendor/bin/eddy-browser-stop
 ```
 
-To run the browser in a Selenium container, start Docker and set `WEBDRIVER_BACKEND=selenium`. The container can't reach the `localhost` of your host, so start the webserver on all interfaces with `WEBSERVER_HOST=0.0.0.0`:
+To run the browser in a Selenium container, start Docker and set `WEBDRIVER_BACKEND=selenium`. The container can't reach the `localhost` of your host, so start the webserver on all interfaces with `WEBSERVER_HOST=0.0.0.0`. Other machines on your network can then open the site too, so the last command stops the webserver:
 
 ```bash
 WEBSERVER_HOST=0.0.0.0 vendor/bin/eddy-start
@@ -239,6 +259,7 @@ WEBDRIVER_BACKEND=selenium php -d pcov.directory=.. vendor/bin/phpunit \
   --testsuite functional-javascript
 cd ..
 vendor/bin/eddy-browser-stop
+vendor/bin/eddy-stop
 ```
 
 With Chrome, the browser reaches the webserver at `localhost`. From the Selenium container, the browser uses `host.docker.internal` on macOS and `172.17.0.1` on other systems. To use another address, set `WEBDRIVER_HOST`.
@@ -278,9 +299,18 @@ Maintainers turn on these settings in the repository's **Settings**, so the work
 | Dependabot alerts | On |
 | Private vulnerability reporting | On |
 | Default workflow token | Read-only |
-| Default branch ruleset | Pull requests and required checks, with no deletion and no force push |
+| Default branch ruleset | Required checks, with no deletion and no force push |
 | `tags` ruleset | Only the maintain and admin roles create, move or delete a tag |
+| `release` environment | Required reviewers approve each version tag before it deploys |
 
 Each workflow grants its jobs the access they need, so the read-only token breaks none of them. Reporters use private vulnerability reporting, as [SECURITY.md](SECURITY.md) describes.
+
+To apply these settings, the `release` environment and the labels, export a GitHub token as `EDDY_GITHUB_TOKEN` and run this command from the repository root:
+
+```bash
+curl -fsSL https://eddy.drevops.com/install > eddy-install.php && php eddy-install.php github && rm eddy-install.php
+```
+
+[Configure the GitHub repository](https://eddy.drevops.com/installation#configure-the-github-repository) lists the permissions the token needs.
 
 The `Audit` workflow, `audit.yml`, uploads OpenSSF Scorecard, CodeQL and Semgrep results to the **Security** tab. On a private repository, the uploads need GitHub Advanced Security.
