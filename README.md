@@ -23,6 +23,8 @@
 ![PHP 8.5](https://img.shields.io/badge/PHP-8.5-777BB4.svg)
 ![Drupal 11](https://img.shields.io/badge/Drupal-11-006AA9.svg)
 
+[![Vortex Ecosystem](https://img.shields.io/badge/%F0%9F%8C%80-Vortex%20Ecosystem-2C5A68?style=for-the-badge&labelColor=65ACBC)](https://github.com/drevops/vortex)
+
 </div>
 
 ---
@@ -39,9 +41,17 @@ A bundle class is the PHP class an entity bundle loads as, so custom code reads 
 - Reports field coverage, draws the class hierarchy as ASCII or Mermaid and compares hand-written classes with generated ones.
 - Writes code that never references the generator, so you can enable the module in local environments only.
 
-## Install
+## Requirements
 
-The module requires Drupal 11.4 or later, PHP 8.4 and Drush 13 or later. Add it as a development dependency, then enable it:
+The module needs these versions:
+
+- Drupal 11.4 or later
+- PHP 8.4 or later
+- Drush 13 or later
+
+## Installation
+
+Add the module as a development dependency, then enable it:
 
 ```bash
 composer require --dev drupal/bundle_class_generator
