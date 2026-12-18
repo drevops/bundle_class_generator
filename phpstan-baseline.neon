@@ -1,0 +1,37 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Trait Drupal\\Tests\\bundle_class_generator\\Unit\\Fixtures\\BodyContractTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: tests/src/Unit/Fixtures/BodyContractTrait.php
+
+		-
+			message: '#^Trait Drupal\\Tests\\bundle_class_generator\\Unit\\Fixtures\\CaptionTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: tests/src/Unit/Fixtures/CaptionTrait.php
+
+		-
+			message: '#^Trait Drupal\\Tests\\bundle_class_generator\\Unit\\Fixtures\\ExportAccessorsTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: tests/src/Unit/Fixtures/ExportAccessorsTrait.php
+
+		-
+			message: '#^Trait Drupal\\Tests\\bundle_class_generator\\Unit\\Fixtures\\HandWrittenTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: tests/src/Unit/Fixtures/HandWrittenTrait.php
+
+		-
+			message: '#^Trait Drupal\\Tests\\bundle_class_generator\\Unit\\Fixtures\\ImageCaptionTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: tests/src/Unit/Fixtures/ImageCaptionTrait.php
+
+		-
+			message: '#^Trait Drupal\\bcg_fixture_ids\\Entity\\Node\\RelatedFieldTrait is used zero times and is not analysed\.$#'
+			identifier: trait.unused
+			count: 1
+			path: tests/src/Unit/Fixtures/root/modules/custom/bcg_fixture_ids/src/Entity/Node/RelatedFieldTrait.php
