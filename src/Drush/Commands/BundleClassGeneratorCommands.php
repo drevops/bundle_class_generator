@@ -39,7 +39,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
   /**
    * The entity types read when --entity-type is not given.
    */
-  protected const array DEFAULT_ENTITY_TYPES = ['block_content', 'media', 'node', 'paragraph'];
+  private const array DEFAULT_ENTITY_TYPES = ['block_content', 'media', 'node', 'paragraph'];
 
   public function __construct(
     protected readonly PlanRunner $planRunner,

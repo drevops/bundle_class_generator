@@ -36,7 +36,7 @@ final readonly class FileMerger {
   /**
    * Key prefixes of members whose names PHP matches without regard to case.
    */
-  protected const array CASE_INSENSITIVE = ['method ', 'implements ', 'trait '];
+  private const array CASE_INSENSITIVE = ['method ', 'implements ', 'trait '];
 
   public function __construct(
     protected MemberSplitter $memberSplitter = new MemberSplitter(),
