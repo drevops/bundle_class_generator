@@ -21,6 +21,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drush\Attributes as CLI;
 use Drush\Commands\AutowireTrait;
 use Drush\Commands\DrushCommands;
+use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -500,8 +501,11 @@ final class BundleClassGeneratorCommands extends DrushCommands {
    * Warns about manifests whose record no longer matches its checksum.
    */
   protected function warnUntrusted(): void {
+    $output = $this->output();
+    $stderr = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
+
     foreach ($this->planRunner->untrusted() as $module) {
-      $this->stderr()->writeln(sprintf('[warning] The record in %s/%s does not match its checksum, so files were compared with fresh renders.', $module, Manifest::FILENAME));
+      $stderr->writeln(sprintf('[warning] The record in %s/%s does not match its checksum, so files were compared with fresh renders.', $module, Manifest::FILENAME));
     }
   }
 
