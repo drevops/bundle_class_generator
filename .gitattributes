@@ -3,6 +3,7 @@
 AGENTS.md          export-ignore
 CLAUDE.md          export-ignore
 .claude            export-ignore
+.ahoy.yml          export-ignore
 .cspell-project-words.txt export-ignore
 .cspell.json       export-ignore
 .editorconfig      export-ignore
