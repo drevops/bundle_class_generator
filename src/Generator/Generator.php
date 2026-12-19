@@ -131,7 +131,7 @@ final readonly class Generator {
    * @throws \Symfony\Component\Filesystem\Exception\IOException
    *   When a directory or file on the path is a symbolic link.
    */
-  protected function checkLinks(string $directory, string $path): void {
+  public function checkLinks(string $directory, string $path): void {
     $current = $directory;
 
     foreach (explode('/', $path) as $segment) {

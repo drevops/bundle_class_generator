@@ -183,7 +183,8 @@ final readonly class PlanRunner {
    *   When the module has a manifest and $force is not set, when another
    *   manifest is invalid, or when the code holds no valid plan.
    * @throws \Symfony\Component\Filesystem\Exception\IOException
-   *   When a generated file on disk cannot be read.
+   *   When a generated file on disk cannot be read, or a path below the module
+   *   directory, the manifest included, passes through a symbolic link.
    */
   public function export(string $module, array $settings, bool $force = FALSE): FileResult {
     if (!$this->moduleExtensionList->exists($module)) {
@@ -243,7 +244,8 @@ final readonly class PlanRunner {
    * @throws \Drupal\bundle_class_generator\Plan\PlanException
    *   When the manifests or the plan are invalid.
    * @throws \Symfony\Component\Filesystem\Exception\IOException
-   *   When a file on disk cannot be read.
+   *   When a file on disk cannot be read, or a path below a module directory,
+   *   the manifest included, passes through a symbolic link.
    */
   public function compare(array $modules = [], ?string $destination = NULL, ?string $templates = NULL, bool $tests = TRUE, MergePolicy $policy = new MergePolicy()): array {
     $manifests = $this->manifests();
@@ -365,8 +367,12 @@ final readonly class PlanRunner {
 
   /**
    * Compares a manifest with the file on disk.
+   *
+   * @throws \Symfony\Component\Filesystem\Exception\IOException
+   *   When the manifest file is a symbolic link.
    */
   protected function manifestResult(Manifest $manifest): FileResult {
+    $this->generator->checkLinks($manifest->directory, Manifest::FILENAME);
     $new = $this->manifestRepository->encode($manifest);
     $old = is_file($manifest->path()) ? (string) file_get_contents($manifest->path()) : NULL;
     $status = match (TRUE) {
