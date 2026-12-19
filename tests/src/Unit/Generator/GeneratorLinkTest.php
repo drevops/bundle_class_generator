@@ -96,6 +96,52 @@ class GeneratorLinkTest extends UnitTestCase {
   }
 
   /**
+   * Tests a link that replaces a directory after the comparison is refused.
+   *
+   * @param list<string> $paths
+   *   The paths of the generated files, relative to the module directory.
+   * @param list<string> $statuses
+   *   The statuses the comparison gives the results.
+   */
+  #[DataProvider('dataProviderApplyThroughLink')]
+  public function testApplyThroughLink(array $paths, array $statuses): void {
+    $generator = new Generator($this->scratch . '/templates');
+    mkdir($this->scratch . '/module/src/Swapped', 0777, TRUE);
+
+    // The record matches the content, so the merge treats the file as
+    // unedited generated code.
+    file_put_contents($this->scratch . '/module/src/Swapped/Target.php', 'outside');
+    $records = ['ct' => ['src/Swapped/Target.php' => $generator->record('outside')]];
+
+    $files = array_map(static fn(string $path): GeneratedFile => new GeneratedFile('ct', $path, 'file.twig', ['value' => 'generated']), $paths);
+    $results = $generator->compare(self::scheme(), $files, ['ct' => $this->scratch . '/module'], NULL, $records);
+    $this->assertSame($statuses, array_map(static fn(FileResult $result): string => $result->status, $results));
+
+    (new Filesystem())->remove($this->scratch . '/module/src/Swapped');
+    symlink($this->scratch . '/outside', $this->scratch . '/module/src/Swapped');
+
+    try {
+      $generator->apply($results);
+      $this->fail('A path through a symbolic link was not refused.');
+    }
+    catch (IOException $exception) {
+      $this->assertSame(sprintf('%s/module/src/Swapped is a symbolic link, so nothing was written. Replace it with a real file or directory.', $this->scratch), $exception->getMessage());
+    }
+
+    $this->assertSame('outside', file_get_contents($this->scratch . '/outside/Target.php'));
+    $this->assertFileDoesNotExist($this->scratch . '/outside/New.php');
+  }
+
+  /**
+   * Data provider for testApplyThroughLink.
+   */
+  public static function dataProviderApplyThroughLink(): \Iterator {
+    yield 'created file' => [['src/Swapped/New.php', 'src/Swapped/Target.php'], [FileResult::CREATED, FileResult::UPDATED]];
+    yield 'updated file' => [['src/Swapped/Target.php'], [FileResult::UPDATED]];
+    yield 'deleted file' => [[], [FileResult::DELETED]];
+  }
+
+  /**
    * Tests a module directory that is itself a link is written to.
    */
   public function testCompareInLinkedModule(): void {

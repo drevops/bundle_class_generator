@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Filesystem\Filesystem;
 
 /**
  * Tests the Drush commands with the module's real services.
@@ -337,6 +338,47 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
     $this->container->get('bundle_class_generator.manifest_repository')->reset();
     $this->assertSame(1, $command->generate('bcg_test_generated', ['dry-run' => FALSE, 'destination' => $this->scratch . '/blocked'] + $options));
     $this->assertStringContainsString('[error] ', $this->buffer->fetch());
+  }
+
+  /**
+   * Tests a manifest that is a symbolic link is neither written nor compared.
+   */
+  public function testManifestThroughLink(): void {
+    $command = $this->command();
+    $manifest = $this->moduleDirectory() . '/' . Manifest::FILENAME;
+    $original = (string) file_get_contents($manifest);
+    // The site directory is virtual, so a link to it would not resolve.
+    $outside = $this->root . '/sites/simpletest/bcg-manifest-link-' . getmypid();
+    $target = $outside . '/' . Manifest::FILENAME;
+    $message = sprintf('[error] %s is a symbolic link, so nothing was written.', $manifest);
+    $options = ['modified' => 'keep', 'missing' => 'restore', 'obsolete' => 'delete', 'dry-run' => FALSE, 'diff' => FALSE, 'check' => FALSE, 'destination' => NULL, 'templates' => NULL, 'no-tests' => TRUE];
+
+    try {
+      (new Filesystem())->mkdir($outside);
+      file_put_contents($target, $original);
+      unlink($manifest);
+      symlink($target, $manifest);
+      $this->container->get('bundle_class_generator.manifest_repository')->reset();
+
+      $this->assertSame(1, $command->generate('bcg_test_generated', $options));
+      $this->assertStringContainsString($message, $this->buffer->fetch());
+
+      $this->assertSame(1, $command->generate('bcg_test_generated', ['dry-run' => TRUE] + $options), 'A dry run reports the link too.');
+      $this->assertStringContainsString($message, $this->buffer->fetch());
+
+      $this->assertSame(1, $command->export('bcg_test_generated', ['source-dir' => NULL, 'entity-types' => NULL, 'exclude' => NULL, 'manual' => NULL, 'force' => TRUE]));
+      $this->assertStringContainsString($message, $this->buffer->fetch());
+
+      $this->assertSame($original, file_get_contents($target));
+    }
+    finally {
+      if (is_link($manifest)) {
+        unlink($manifest);
+      }
+
+      file_put_contents($manifest, $original);
+      (new Filesystem())->remove($outside);
+    }
   }
 
   /**
