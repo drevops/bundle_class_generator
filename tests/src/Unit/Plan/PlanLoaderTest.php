@@ -61,6 +61,11 @@ class PlanLoaderTest extends UnitTestCase {
     ];
 
     yield 'every setting' => [self::fullData(), self::fullPlan()];
+
+    yield 'concept description on 1 line with docblock ends split' => [
+      ['layers' => [['module' => 'site_entity', 'entity_types' => ['node' => []], 'concepts' => ['Banner' => ['description' => "banner\n */ echo 1; /*\tlook", 'methods' => ['Title' => ['node' => 'field_title']]]]]]],
+      new Plan('concept_trait', [new Layer('site_entity', 'Drupal\\site_entity\\Entity', Layer::SOURCE_SITE, NULL, Layer::REGISTRATION_ATTRIBUTE, ['node' => []], [], ['Banner' => new Concept('Banner', Concept::SHARED, 'banner * / echo 1; /* look', ['Title' => ['node' => 'field_title']])])]),
+    ];
   }
 
   /**

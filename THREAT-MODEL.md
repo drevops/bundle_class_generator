@@ -52,6 +52,7 @@ GitHub Actions test every push and pull request to `1.x`. A deploy workflow mirr
   - I3 A bundle `class` is a PHP class name that isn't a reserved word. Concept names and concept method names match `^[A-Z][A-Za-z0-9]*$`. Enforced: `src/Plan/PlanLoader.php` `fromArray()`, `src/Plan/Naming.php` `isClassName()`.
   - I4 A manifest whose `checksum` doesn't match its `files` section is untrusted, so a run ignores its record and compares files with fresh renders. The checksum is a plain SHA-256 of `files`, so it detects hand edits and broken merges, not a forged record. Enforced: `src/Manifest/ManifestRepository.php` `decode()` and `checksum()`, `src/Manifest/Manifest.php` `records()`.
   - I5 `bcg:export` keeps a module's existing manifest unless the operator passes `--force`. Enforced: `src/PlanRunner.php` `export()`.
+  - I23 A concept `description` is cleaned like a label (I6) when the plan is loaded, so it prints on 1 docblock line with no `*/`. Enforced: `src/Plan/PlanLoader.php` `fromArray()`.
 - sinks: plan values flow into the templates and file paths of S3. S3 retires and deletes the recorded paths.
 
 ### S2 Field sources

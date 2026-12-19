@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\bundle_class_generator\Plan;
 
+use Drupal\bundle_class_generator\Registry\Label;
+
 /**
  * Converts plans between arrays and objects.
  */
@@ -142,7 +144,9 @@ final class PlanLoader {
           $errors[] = sprintf('%s: concept "%s" has a "scope" that is not a string. Use "shared" or an entity type ID, such as "scope: node".', $label, $name);
         }
 
-        $concepts[$name] = new Concept($name, $this->text($scope), $this->text($description), $methods);
+        // Generated docblocks print the description, so it is cleaned like a
+        // label.
+        $concepts[$name] = new Concept($name, $this->text($scope), Label::clean($this->text($description)), $methods);
       }
 
       foreach (['method_names' => 'field_role: Roles', 'id_getters' => 'field_topics: TopicIds'] as $key => $example) {
