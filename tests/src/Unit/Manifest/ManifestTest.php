@@ -40,7 +40,7 @@ class ManifestTest extends UnitTestCase {
    */
   public function testDefaultScheme(): void {
     // Act.
-    $scheme = new Manifest('ct', '/app', ['scheme' => 1])->scheme();
+    $scheme = (new Manifest('ct', '/app', ['scheme' => 1]))->scheme();
 
     // Assert.
     $this->assertSame('concept_trait', $scheme);
@@ -54,8 +54,8 @@ class ManifestTest extends UnitTestCase {
     $files = ['src/A.php' => ['hash' => 'abc', 'members' => []]];
 
     // Act.
-    $trusted = new Manifest('ct', '/app', [], $files)->records();
-    $untrusted = new Manifest('ct', '/app', [], $files, NULL, FALSE)->records();
+    $trusted = (new Manifest('ct', '/app', [], $files))->records();
+    $untrusted = (new Manifest('ct', '/app', [], $files, NULL, FALSE))->records();
 
     // Assert.
     $this->assertSame($files, $trusted);

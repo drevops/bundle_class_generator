@@ -397,7 +397,7 @@ class PlanResolverTest extends UnitTestCase {
   #[DataProvider('dataProviderResolveAccepted')]
   public function testResolveAccepted(Plan $plan, array $registries): void {
     // Act.
-    $layers = new PlanResolver()->resolve($plan, $registries);
+    $layers = (new PlanResolver())->resolve($plan, $registries);
 
     // Assert.
     $this->assertCount(count($plan->layers), $layers);
@@ -452,7 +452,7 @@ class PlanResolverTest extends UnitTestCase {
 
     // Act.
     try {
-      new PlanResolver()->resolve($plan, ['ct' => self::upstreamRegistry()]);
+      (new PlanResolver())->resolve($plan, ['ct' => self::upstreamRegistry()]);
       $errors = [];
     }
     catch (PlanException $exception) {
@@ -491,7 +491,7 @@ class PlanResolverTest extends UnitTestCase {
 
     // Act.
     try {
-      new PlanResolver()->resolve(new Plan('concept_trait', [$layer]), ['ct' => self::upstreamRegistry()]);
+      (new PlanResolver())->resolve(new Plan('concept_trait', [$layer]), ['ct' => self::upstreamRegistry()]);
       $this->fail('The plan resolved without errors.');
     }
     catch (PlanException $exception) {
@@ -514,7 +514,7 @@ class PlanResolverTest extends UnitTestCase {
     $this->expectExceptionMessage('No field registry was given for layer site.');
 
     // Act.
-    new PlanResolver()->resolve(new Plan('concept_trait', [self::upstreamLayer(), self::siteLayer()]), ['ct' => self::upstreamRegistry()]);
+    (new PlanResolver())->resolve(new Plan('concept_trait', [self::upstreamLayer(), self::siteLayer()]), ['ct' => self::upstreamRegistry()]);
   }
 
   /**
@@ -528,7 +528,7 @@ class PlanResolverTest extends UnitTestCase {
     ]);
 
     // Act.
-    $layers = new PlanResolver()->resolve(new Plan('concept_trait', [self::upstreamLayer(['concepts' => $concepts])]), ['ct' => self::upstreamRegistry()]);
+    $layers = (new PlanResolver())->resolve(new Plan('concept_trait', [self::upstreamLayer(['concepts' => $concepts])]), ['ct' => self::upstreamRegistry()]);
 
     // Assert.
     $bundles = self::describeBundles($layers[0]->bundles);
@@ -553,7 +553,7 @@ class PlanResolverTest extends UnitTestCase {
 
     // Act.
     try {
-      new PlanResolver()->resolve(new Plan('concept_trait', [self::upstreamLayer(['concepts' => ['Price' => $concept]])]), ['ct' => $registry]);
+      (new PlanResolver())->resolve(new Plan('concept_trait', [self::upstreamLayer(['concepts' => ['Price' => $concept]])]), ['ct' => $registry]);
       $this->fail('The plan was accepted.');
     }
     catch (PlanException $exception) {
@@ -578,7 +578,7 @@ class PlanResolverTest extends UnitTestCase {
     $plan = new Plan('concept_trait', [self::upstreamLayer(), self::layer('site', ['node' => ['field_n_']], ['concepts' => []])]);
 
     // Act.
-    $layers = new PlanResolver()->resolve($plan, ['ct' => self::upstreamRegistry(), 'site' => $site]);
+    $layers = (new PlanResolver())->resolve($plan, ['ct' => self::upstreamRegistry(), 'site' => $site]);
 
     // Assert.
     $this->assertSame(['node.event' => ['class' => 'Event', 'parent' => 'ct:Event', 'concepts' => [], 'plain' => ['field_n_body:Body:text:'], 'traits' => []]], self::describeBundles($layers[1]->bundles), 'The page class already reads the body, so only the event gets an override.');
@@ -599,7 +599,7 @@ class PlanResolverTest extends UnitTestCase {
     $plan = new Plan('concept_trait', [self::upstreamLayer(['exclude' => ['field_n_body']]), self::layer('site', ['node' => ['field_n_']], ['concepts' => []])]);
 
     // Act.
-    $layers = new PlanResolver()->resolve($plan, ['ct' => self::upstreamRegistry(), 'site' => $site]);
+    $layers = (new PlanResolver())->resolve($plan, ['ct' => self::upstreamRegistry(), 'site' => $site]);
 
     // Assert.
     $this->assertSame(['node.page' => ['class' => 'Page', 'parent' => 'ct:Page', 'concepts' => [], 'plain' => ['field_n_body:Body:int:'], 'traits' => []]], self::describeBundles($layers[1]->bundles));
@@ -613,7 +613,7 @@ class PlanResolverTest extends UnitTestCase {
     $registry = new FieldRegistry([self::nodeType()], [new Bundle('node', 'page', 'Page', ['field_n_body', 'field_n_ghost'])], [self::field('node.field_n_body', 'text_long', ['page'])]);
 
     // Act.
-    $layers = new PlanResolver()->resolve(new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']])]), ['ct' => $registry]);
+    $layers = (new PlanResolver())->resolve(new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']])]), ['ct' => $registry]);
 
     // Assert.
     $this->assertSame(['node.page' => ['class' => 'Page', 'parent' => NULL, 'concepts' => [], 'plain' => ['field_n_body:Body:text:'], 'traits' => []]], self::describeBundles($layers[0]->bundles));
@@ -646,7 +646,7 @@ class PlanResolverTest extends UnitTestCase {
     ]);
 
     // Act.
-    $layers = new PlanResolver()->resolve(new Plan('concept_trait', [$layer]), ['ct' => $registry]);
+    $layers = (new PlanResolver())->resolve(new Plan('concept_trait', [$layer]), ['ct' => $registry]);
 
     // Assert.
     $this->assertCount(1, $layers);
@@ -686,7 +686,7 @@ class PlanResolverTest extends UnitTestCase {
     $plan = new Plan('concept_trait', [self::upstreamLayer(['manual' => ['Summary']]), self::siteLayer($options)]);
 
     // Act.
-    $layers = new PlanResolver()->resolve($plan, ['ct' => self::upstreamRegistry(), 'site' => self::siteRegistry()]);
+    $layers = (new PlanResolver())->resolve($plan, ['ct' => self::upstreamRegistry(), 'site' => self::siteRegistry()]);
 
     // Assert.
     $this->assertCount(2, $layers);

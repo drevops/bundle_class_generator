@@ -65,7 +65,7 @@ class DiagramBuilderTest extends UnitTestCase {
     ]);
 
     // Act.
-    $output = new DiagramBuilder($this->createInspector(self::BUNDLE_INFO))->render(['node'], [], [], FALSE, 'ascii');
+    $output = (new DiagramBuilder($this->createInspector(self::BUNDLE_INFO)))->render(['node'], [], [], FALSE, 'ascii');
 
     // Assert.
     $this->assertSame($expected, $output);
@@ -111,7 +111,7 @@ class DiagramBuilderTest extends UnitTestCase {
     ]);
 
     // Act.
-    $output = new DiagramBuilder($this->createInspector(self::BUNDLE_INFO))->render(['node'], ['fx_story'], [], TRUE, 'ascii');
+    $output = (new DiagramBuilder($this->createInspector(self::BUNDLE_INFO)))->render(['node'], ['fx_story'], [], TRUE, 'ascii');
 
     // Assert.
     $this->assertSame($expected, $output);
@@ -127,7 +127,7 @@ class DiagramBuilderTest extends UnitTestCase {
    */
   #[DataProvider('dataProviderModuleFilter')]
   public function testModuleFilter(array $modules, string $expected): void {
-    $output = new DiagramBuilder($this->createInspector(self::BUNDLE_INFO))->render(['node'], [], $modules, FALSE, 'ascii');
+    $output = (new DiagramBuilder($this->createInspector(self::BUNDLE_INFO)))->render(['node'], [], $modules, FALSE, 'ascii');
 
     $this->assertSame($expected, $output);
   }
@@ -184,7 +184,7 @@ class DiagramBuilderTest extends UnitTestCase {
     ]);
 
     // Act.
-    $output = new DiagramBuilder($this->createInspector(self::BUNDLE_INFO))->render(['node'], ['fx_home'], [], TRUE, 'mermaid');
+    $output = (new DiagramBuilder($this->createInspector(self::BUNDLE_INFO)))->render(['node'], ['fx_home'], [], TRUE, 'mermaid');
 
     // Assert.
     $this->assertSame($expected, $output);
@@ -202,7 +202,7 @@ class DiagramBuilderTest extends UnitTestCase {
     $upstream = 'Drupal_bcg_fixture_upstream_Entity_Node_Story';
 
     // Act.
-    $output = new DiagramBuilder($this->createInspector($bundle_info))->render(['node'], [], [], FALSE, 'mermaid');
+    $output = (new DiagramBuilder($this->createInspector($bundle_info)))->render(['node'], [], [], FALSE, 'mermaid');
 
     // Assert.
     $this->assertStringStartsWith("classDiagram\n  class Drupal_bcg_fixture_legacy_Entity_Node_LegacyEvent[\"LegacyEvent\"] {\n    <<node.fx_event>>\n  }\n", $output);

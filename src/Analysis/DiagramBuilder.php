@@ -74,7 +74,7 @@ final readonly class DiagramBuilder {
     $methods = [];
     $traits = $this->classInspector->traits($class);
 
-    foreach (new \ReflectionClass($class)->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+    foreach ((new \ReflectionClass($class))->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
       $declarer = $this->classInspector->declarer($method, $traits);
 
       if ($declarer !== NULL && $this->classInspector->isInspected($declarer)) {

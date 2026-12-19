@@ -42,7 +42,7 @@ class PlanExporterTest extends UnitTestCase {
     // Act.
     $upstream = $exporter->layer('bcg_fixture_upstream', FixtureRoot::modulePath('bcg_fixture_upstream'), $upstream_settings);
     $site = $exporter->layer('bcg_fixture_site', FixtureRoot::modulePath('bcg_fixture_site'), []);
-    $plan = new PlanLoader()->fromArray(['layers' => [$upstream, $site]]);
+    $plan = (new PlanLoader())->fromArray(['layers' => [$upstream, $site]]);
 
     // Assert.
     $this->assertSame([
@@ -72,7 +72,7 @@ class PlanExporterTest extends UnitTestCase {
           'bundles' => ['node.fx_story' => ['traits' => ['StoryLabelTrait']]],
         ],
       ],
-    ], new PlanLoader()->toArray($plan));
+    ], (new PlanLoader())->toArray($plan));
   }
 
   /**
@@ -95,7 +95,7 @@ class PlanExporterTest extends UnitTestCase {
     $this->expectExceptionMessage($message);
 
     // Act.
-    new PlanExporter()->layer($module, FixtureRoot::path() . $path, []);
+    (new PlanExporter())->layer($module, FixtureRoot::path() . $path, []);
   }
 
   /**
@@ -124,7 +124,7 @@ class PlanExporterTest extends UnitTestCase {
     $this->expectExceptionMessage(sprintf('Namespace %s is outside the bcg_fixture_ids module. Use a namespace under Drupal\bcg_fixture_ids, such as Drupal\bcg_fixture_ids\Entity.', $namespace));
 
     // Act.
-    new PlanExporter()->layer('bcg_fixture_ids', FixtureRoot::modulePath('bcg_fixture_ids'), ['namespace' => $namespace]);
+    (new PlanExporter())->layer('bcg_fixture_ids', FixtureRoot::modulePath('bcg_fixture_ids'), ['namespace' => $namespace]);
   }
 
   /**
@@ -154,7 +154,7 @@ class PlanExporterTest extends UnitTestCase {
     $this->expectExceptionMessage($message);
 
     // Act.
-    new \ReflectionMethod(PlanExporter::class, 'bundles')->invoke(new PlanExporter(), array_fill_keys($classes, 'class'), 'Drupal\Tests\bundle_class_generator\Unit\Fixtures\Export', ['Node' => 'node']);
+    (new \ReflectionMethod(PlanExporter::class, 'bundles'))->invoke(new PlanExporter(), array_fill_keys($classes, 'class'), 'Drupal\Tests\bundle_class_generator\Unit\Fixtures\Export', ['Node' => 'node']);
   }
 
   /**
@@ -179,7 +179,7 @@ class PlanExporterTest extends UnitTestCase {
     FixtureRoot::register();
 
     // Act.
-    [, , , $plain] = new \ReflectionMethod(PlanExporter::class, 'bundles')->invoke(new PlanExporter(), [Report::class => 'class', Event::class => 'class'], 'Drupal\Tests\bundle_class_generator\Unit\Fixtures\Export', ['Node' => 'node']);
+    [, , , $plain] = (new \ReflectionMethod(PlanExporter::class, 'bundles'))->invoke(new PlanExporter(), [Report::class => 'class', Event::class => 'class'], 'Drupal\Tests\bundle_class_generator\Unit\Fixtures\Export', ['Node' => 'node']);
 
     // Assert.
     $this->assertSame(['field_topics' => ['method' => 'Topics', 'id_getter' => 'TopicIds']], $plain['node']);
@@ -193,7 +193,7 @@ class PlanExporterTest extends UnitTestCase {
     FixtureRoot::register();
 
     // Act.
-    $layer = new PlanExporter()->layer('bcg_fixture_ids', FixtureRoot::modulePath('bcg_fixture_ids'), ['source_dir' => 'modules/custom/bcg_fixture_ids/config']);
+    $layer = (new PlanExporter())->layer('bcg_fixture_ids', FixtureRoot::modulePath('bcg_fixture_ids'), ['source_dir' => 'modules/custom/bcg_fixture_ids/config']);
 
     // Assert.
     $this->assertSame(['node'], array_keys($layer['entity_types']));
@@ -219,7 +219,7 @@ class PlanExporterTest extends UnitTestCase {
   public function testMethodNames(array $methods, array $expected_prefixes, array $expected_names): void {
     $plain = array_map(static fn(array $by_field): array => array_map(static fn(string $method): array => ['method' => $method, 'id_getter' => NULL], $by_field), $methods);
 
-    [$prefixes, $names] = new \ReflectionMethod(PlanExporter::class, 'methodNames')->invoke(new PlanExporter(), $plain, array_keys($methods));
+    [$prefixes, $names] = (new \ReflectionMethod(PlanExporter::class, 'methodNames'))->invoke(new PlanExporter(), $plain, array_keys($methods));
 
     $this->assertSame($expected_prefixes, $prefixes);
     $this->assertSame($expected_names, $names);
@@ -247,7 +247,7 @@ class PlanExporterTest extends UnitTestCase {
   public function testExportConceptIdGetter(): void {
     FixtureRoot::register();
 
-    $layer = new PlanLoader()->fromArray(['layers' => [new PlanExporter()->layer('bcg_fixture_ids', FixtureRoot::modulePath('bcg_fixture_ids'), ['entity_types' => ['node']])]])->layer('bcg_fixture_ids');
+    $layer = (new PlanLoader())->fromArray(['layers' => [(new PlanExporter())->layer('bcg_fixture_ids', FixtureRoot::modulePath('bcg_fixture_ids'), ['entity_types' => ['node']])]])->layer('bcg_fixture_ids');
 
     $this->assertSame(['field_fx_related' => 'RelatedKeys'], $layer->idGetters);
     $this->assertSame(['Related'], array_keys($layer->concepts), 'An interface without a concept trait is not a concept.');
@@ -259,7 +259,7 @@ class PlanExporterTest extends UnitTestCase {
    */
   public function testAccessorsIdGetter(): void {
     // Act.
-    $accessors = new \ReflectionMethod(PlanExporter::class, 'accessors')->invoke(new PlanExporter(), ExportAccessorsTrait::class);
+    $accessors = (new \ReflectionMethod(PlanExporter::class, 'accessors'))->invoke(new PlanExporter(), ExportAccessorsTrait::class);
 
     // Assert.
     $this->assertSame([
@@ -275,7 +275,7 @@ class PlanExporterTest extends UnitTestCase {
   public function testIsConceptTrait(string $trait, bool $expected): void {
     FixtureRoot::register();
 
-    $this->assertSame($expected, new \ReflectionMethod(PlanExporter::class, 'isConceptTrait')->invoke(new PlanExporter(), $trait));
+    $this->assertSame($expected, (new \ReflectionMethod(PlanExporter::class, 'isConceptTrait'))->invoke(new PlanExporter(), $trait));
   }
 
   /**
@@ -297,7 +297,7 @@ class PlanExporterTest extends UnitTestCase {
     $this->expectException(PlanException::class);
     $this->expectExceptionMessage('Field field_x_title has the methods Heading, Title on different entity types, which 1 plan cannot name. Rename the field on 1 entity type.');
 
-    new \ReflectionMethod(PlanExporter::class, 'methodNames')->invoke(new PlanExporter(), $plain, ['node', 'paragraph']);
+    (new \ReflectionMethod(PlanExporter::class, 'methodNames'))->invoke(new PlanExporter(), $plain, ['node', 'paragraph']);
   }
 
 }

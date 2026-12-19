@@ -61,7 +61,7 @@ class MemberSplitterTest extends UnitTestCase {
       PHP;
 
     // Act.
-    $members = new MemberSplitter()->split($code);
+    $members = (new MemberSplitter())->split($code);
 
     // Assert.
     $this->assertInstanceOf(Members::class, $members);
@@ -101,7 +101,7 @@ class MemberSplitterTest extends UnitTestCase {
     $code = "<?php\n\nnamespace Drupal\\x;\n\n" . $body;
 
     // Act.
-    $members = new MemberSplitter()->split($code);
+    $members = (new MemberSplitter())->split($code);
 
     // Assert.
     $this->assertInstanceOf(Members::class, $members);
@@ -132,7 +132,7 @@ class MemberSplitterTest extends UnitTestCase {
     $code = '<?php namespace A; use B\C; class D { public function e(): void {} }';
 
     // Act.
-    $members = new MemberSplitter()->split($code);
+    $members = (new MemberSplitter())->split($code);
 
     // Assert.
     $this->assertInstanceOf(Members::class, $members);
@@ -147,7 +147,7 @@ class MemberSplitterTest extends UnitTestCase {
   #[DataProvider('dataProviderUnsplittable')]
   public function testUnsplittable(string $code): void {
     // Act.
-    $members = new MemberSplitter()->split($code);
+    $members = (new MemberSplitter())->split($code);
 
     // Assert.
     $this->assertNull($members);
@@ -176,7 +176,7 @@ class MemberSplitterTest extends UnitTestCase {
   #[DataProvider('dataProviderImportsAt')]
   public function testImportsAt(string $code, string $before): void {
     // Act.
-    $members = new MemberSplitter()->split($code);
+    $members = (new MemberSplitter())->split($code);
 
     // Assert.
     $this->assertInstanceOf(Members::class, $members);

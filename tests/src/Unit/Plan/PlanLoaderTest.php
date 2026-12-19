@@ -26,7 +26,7 @@ class PlanLoaderTest extends UnitTestCase {
    * Tests a plan that sets every setting.
    */
   public function testFromArrayFull(): void {
-    $this->assertEquals(self::fullPlan(), new PlanLoader()->fromArray(self::fullData()));
+    $this->assertEquals(self::fullPlan(), (new PlanLoader())->fromArray(self::fullData()));
   }
 
   /**
@@ -40,7 +40,7 @@ class PlanLoaderTest extends UnitTestCase {
   #[DataProvider('dataProviderFromArray')]
   public function testFromArray(array $data, Plan $expected): void {
     // Act.
-    $plan = new PlanLoader()->fromArray($data);
+    $plan = (new PlanLoader())->fromArray($data);
 
     // Assert.
     $this->assertEquals($expected, $plan);
@@ -61,6 +61,11 @@ class PlanLoaderTest extends UnitTestCase {
     ];
 
     yield 'every setting' => [self::fullData(), self::fullPlan()];
+
+    yield 'concept description on 1 line with docblock ends split' => [
+      ['layers' => [['module' => 'site_entity', 'entity_types' => ['node' => []], 'concepts' => ['Banner' => ['description' => "banner\n */ echo 1; /*\tlook", 'methods' => ['Title' => ['node' => 'field_title']]]]]]],
+      new Plan('concept_trait', [new Layer('site_entity', 'Drupal\\site_entity\\Entity', Layer::SOURCE_SITE, NULL, Layer::REGISTRATION_ATTRIBUTE, ['node' => []], [], ['Banner' => new Concept('Banner', Concept::SHARED, 'banner * / echo 1; /* look', ['Title' => ['node' => 'field_title']])])]),
+    ];
   }
 
   /**
@@ -75,7 +80,7 @@ class PlanLoaderTest extends UnitTestCase {
   public function testFromArrayInvalid(array $data, array $expected): void {
     // Act.
     try {
-      new PlanLoader()->fromArray($data);
+      (new PlanLoader())->fromArray($data);
       $this->fail('An invalid plan was accepted.');
     }
     catch (PlanException $exception) {
@@ -223,7 +228,7 @@ class PlanLoaderTest extends UnitTestCase {
   #[DataProvider('dataProviderToArray')]
   public function testToArray(Plan $plan, array $expected): void {
     // Act.
-    $data = new PlanLoader()->toArray($plan);
+    $data = (new PlanLoader())->toArray($plan);
 
     // Assert.
     $this->assertSame($expected, $data);

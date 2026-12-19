@@ -79,7 +79,7 @@ final class ClassInspector {
    *   The class, interface or trait.
    */
   public function isInspected(string $name): bool {
-    $file = new \ReflectionClass($name)->getFileName();
+    $file = (new \ReflectionClass($name))->getFileName();
 
     return is_string($file) && !str_starts_with($file, $this->root . '/core/') && !str_contains($file, '/vendor/');
   }
@@ -146,7 +146,7 @@ final class ClassInspector {
     $accessors = [];
     $traits = $this->traits($class);
 
-    foreach (new \ReflectionClass($class)->getMethods() as $method) {
+    foreach ((new \ReflectionClass($class))->getMethods() as $method) {
       $declarer = $this->declarer($method, $traits);
 
       if ($declarer === NULL || !$this->isInspected($declarer)) {
@@ -193,7 +193,7 @@ final class ClassInspector {
     $name = isset($aliases[$method->getName()]) ? explode('::', $aliases[$method->getName()])[1] : $method->getName();
 
     foreach ($traits as $trait) {
-      if (new \ReflectionClass($trait)->getFileName() === $file && method_exists($trait, $name)) {
+      if ((new \ReflectionClass($trait))->getFileName() === $file && method_exists($trait, $name)) {
         return $trait;
       }
     }

@@ -292,7 +292,7 @@ final class ManifestRepository {
    * Checks whether a file is recorded as generated in any manifest.
    */
   public function isRecorded(string $file): bool {
-    return array_any($this->load(), static fn(Manifest $manifest): bool => str_starts_with($file, $manifest->directory . '/') && isset($manifest->files[substr($file, strlen($manifest->directory) + 1)]));
+    return array_filter($this->load(), static fn(Manifest $manifest): bool => str_starts_with($file, $manifest->directory . '/') && isset($manifest->files[substr($file, strlen($manifest->directory) + 1)])) !== [];
   }
 
   /**

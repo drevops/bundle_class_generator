@@ -197,7 +197,7 @@ final readonly class FileMerger {
     $canonical = [];
 
     foreach ($keys as $key) {
-      if (array_any(self::CASE_INSENSITIVE, static fn(string $prefix): bool => str_starts_with($key, $prefix))) {
+      if (array_filter(self::CASE_INSENSITIVE, static fn(string $prefix): bool => str_starts_with($key, $prefix)) !== []) {
         $canonical[strtolower($key)] = $key;
       }
     }
