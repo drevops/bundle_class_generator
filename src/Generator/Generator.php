@@ -181,19 +181,22 @@ final readonly class Generator {
    * Applies results to disk.
    *
    * Nothing is written when a file to change no longer holds the content it
-   * was compared with.
+   * was compared with, or when its path now passes through a symbolic link.
    *
    * @param list<\Drupal\bundle_class_generator\Generator\FileResult> $results
    *   The results of compare().
    *
    * @throws \Symfony\Component\Filesystem\Exception\IOException
-   *   When a file changed after the comparison, or cannot be read, written or
-   *   deleted.
+   *   When a file changed after the comparison, its path passes through a
+   *   symbolic link, or it cannot be read, written or deleted.
    */
   public function apply(array $results): void {
     $changes = array_filter($results, static fn(FileResult $result): bool => $result->isChange());
 
     foreach ($changes as $result) {
+      // A link can replace a directory between compare() and this call.
+      $this->checkLinks(substr($result->absolutePath, 0, -strlen($result->path) - 1), $result->path);
+
       $disk = is_file($result->absolutePath) ? $this->filesystem->readFile($result->absolutePath) : NULL;
 
       if ($disk !== ($result->status === FileResult::CREATED ? NULL : $result->old)) {
