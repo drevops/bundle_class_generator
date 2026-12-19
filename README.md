@@ -5,8 +5,6 @@
 
 <h1 align="center">Bundle Class Generator</h1>
 
-<div align="center">Generates bundle classes, interfaces and traits for Drupal entities.</div>
-
 <div align="center">
 
 [![Drupal.org](https://img.shields.io/badge/Drupal.org-bundle__class__generator-0678BE?logo=drupal)](https://www.drupal.org/project/bundle_class_generator)
@@ -22,39 +20,36 @@
 ![PHP 8.4](https://img.shields.io/badge/PHP-8.4-777BB4.svg)
 ![PHP 8.5](https://img.shields.io/badge/PHP-8.5-777BB4.svg)
 ![Drupal 11](https://img.shields.io/badge/Drupal-11-006AA9.svg)
+![Drupal 12](https://img.shields.io/badge/Drupal-12-004B7A.svg)
+
+[![Vortex Ecosystem](https://img.shields.io/badge/%F0%9F%8C%80-Vortex%20Ecosystem-2C5A68?style=for-the-badge&labelColor=65ACBC)](https://github.com/drevops/vortex)
 
 </div>
 
 ---
 
-A bundle class is the PHP class an entity bundle loads as, so custom code reads a field through a typed method such as `$node->getSubtitle()` in place of `$node->get('field_subtitle')`. Bundle Class Generator writes those classes for you from a plan, keeps them in step with your fields and merges your edits to the generated code. It's for Drupal developers who maintain bundle classes on a site or across a theme and the sites built on it.
+**Bundle Class Generator** writes the bundle classes of your Drupal entities, so custom code reads a field through a typed method such as `$node->getSubtitle()` in place of `$node->get('field_subtitle')`. A bundle class is the PHP class an entity bundle loads as. The module generates these classes, interfaces and traits from a plan, keeps them in step with your fields and merges your edits to the generated code. It's for Drupal developers who maintain bundle classes on a site, or across a theme and the sites built on it.
 
 ## Features
 
-- Generates a bundle class per bundle, with a typed getter and setter for each field and a unit test for every accessor.
-- Groups fields that several bundles share into a concept: a `<Concept>FieldInterface` and a `<Concept>FieldTrait` per entity type.
-- Reads fields from the active site or from a config directory, such as a theme's `config/install`.
-- Stacks layers: a site module extends the classes an upstream module generates, and each field belongs to the most upstream layer that ships it.
-- Merges member by member, so a run keeps hand edits and custom methods and replaces only unedited generated code.
-- Reports field coverage, draws the class hierarchy as ASCII or Mermaid and compares hand-written classes with generated ones.
-- Writes code that never references the generator, so you can enable the module in local environments only.
+- **Typed field accessors** - Generates a class per bundle, with a typed getter and setter for each field and a unit test for every accessor.
+- **Shared field concepts** - Groups fields that several bundles share into a concept: a `<Concept>FieldInterface` and a `<Concept>FieldTrait` per entity type.
+- **Site or config source** - Reads fields from the active site, or from a config directory such as the one a theme ships.
+- **Layered modules** - Lets a site module extend the classes an upstream module generates, and each field belongs to the most upstream layer that ships it.
+- **Member-level merges** - Keeps your hand edits and custom methods on every run, and replaces only unedited generated code.
+- **Coverage and diagrams** - Reports field coverage, draws the class hierarchy as ASCII or Mermaid and compares hand-written classes with generated ones.
+- **No runtime dependency** - Writes code that never references the generator, so you can enable the module in local environments only.
 
-## Install
-
-The module requires Drupal 11.4 or later, PHP 8.4 and Drush 13 or later. Add it as a development dependency, then enable it:
+## Installation
 
 ```bash
 composer require --dev drupal/bundle_class_generator
 drush pm:install bundle_class_generator
 ```
 
-## Quick start
+## Post-installation
 
-The plan for a module lives in a `bundle_class_generator.manifest.yml` file in the module's root directory. The module holding the manifest is a layer, and the generator writes its files into that module.
-
-To generate bundle classes for the node bundles of a module called `site_entity`:
-
-1. Create `bundle_class_generator.manifest.yml` in the root of `site_entity` with the following content:
+1. Create `bundle_class_generator.manifest.yml` in the root of the module that receives the generated classes. To generate classes for the node bundles of a module called `site_entity`, give it this content:
 
     ```yaml
     format: 1
@@ -67,7 +62,7 @@ To generate bundle classes for the node bundles of a module called `site_entity`
             - field_
     ```
 
-    `source: site` reads the fields from the active configuration. The generator strips `field_` from field names to build method names, so `field_subtitle` becomes `getSubtitle()`.
+    The manifest holds the module's plan, and the module holding it is a layer. `source: site` reads the fields from the active configuration. The generator strips `field_` from field names to build method names, so `field_subtitle` becomes `getSubtitle()`.
 
 2. Check the plan against the fields. Each error names the field, the concept and the fix:
 
@@ -81,7 +76,7 @@ To generate bundle classes for the node bundles of a module called `site_entity`
     drush bcg:generate --dry-run --diff
     ```
 
-4. Write the files, then rebuild the caches so Drupal discovers the new classes:
+4. Write the files into the layer module, then rebuild the caches so Drupal discovers the new classes:
 
     ```bash
     drush bcg:generate
@@ -96,9 +91,9 @@ To generate bundle classes for the node bundles of a module called `site_entity`
 
     The command prints `All ... files are current.` and exits with code 0. It exits with code 2 when a file or manifest would change.
 
-`bcg:validate` reports an error for each field that 2 or more bundles carry until the field belongs to a concept or sits in `exclude`. [The manifest](docs/manifest.md) lists the keys that set concepts, method names and exclusions.
+Bundle Class Generator has no settings page and no permissions: its Drush commands are its only interface. `bcg:validate` reports an error for each field that 2 or more bundles carry until the field belongs to a concept or sits in `exclude`. [The manifest](docs/manifest.md) lists the keys that set concepts, method names and exclusions. Its `source_dir` key names a config directory, such as a theme's `config/install`. The `skills/convert-consumer-drupal-bundle-classes` directory holds an AI agent skill that runs these workflows and makes the grouping decisions.
 
-## How the generated code fits together
+### How the generated code fits together
 
 The generator decides how to read a field by how many bundles carry it:
 
@@ -124,6 +119,32 @@ Modules that depend on each other form a chain of layers, upstream first. A laye
 
 Core applies `#[Bundle]` attributes before alter hooks run, so a class with `#[Bundle]` always wins over a class that a `fill_in` hook assigns to the same bundle.
 
+## Additional requirements
+
+- [Drush](https://www.drush.org) 13 or later - Runs the module's commands.
+- [Drupal Code Generator](https://github.com/Chi-teck/drupal-code-generator) - Renders the Twig templates of the generated files.
+- [PHP-Parser](https://github.com/nikic/PHP-Parser) - Reads existing classes for the merges and the reports.
+- [sebastian/diff](https://github.com/sebastianbergmann/diff) - Prints the previews of `bcg:generate --diff`.
+
+## Recommended modules
+
+None.
+
+## Similar projects
+
+- [Entity Bundle Scaffold](https://www.drupal.org/project/entity_bundle_scaffold) - Generates bundle classes with field getters from Drush, and Bundle Class Generator adds shared-field concepts, layered modules, member-level merges and coverage checks.
+- [Drush `generate entity:bundle-class`](https://www.drupal.org/docs/create-custom-content-types-with-bundle-classes) - Scaffolds a bundle class once, and Bundle Class Generator keeps the classes in step with your fields and merges your edits.
+- [Bundle Class Annotations (BCA)](https://www.drupal.org/project/bca) - Configures hand-written bundle classes through attributes, and Bundle Class Generator writes the classes for you.
+
+## Supporting this project
+
+- [Sponsor DrevOps on GitHub](https://github.com/sponsors/drevops) - Funds DrevOps, which develops and maintains Bundle Class Generator.
+
+## Community documentation
+
+- [The manifest](docs/manifest.md) - Lists every manifest and plan key, the merge states and the validation errors.
+- [Maintain generated code](docs/workflows.md) - Covers regenerating after a field change, keeping hand edits, checking coverage and converting hand-written classes.
+
 ## Commands
 
 Run `drush help <command>` for every option. The following table lists the commands:
@@ -140,17 +161,17 @@ Run `drush help <command>` for every option. The following table lists the comma
 | `bcg:migration` | Compares hand-written bundle classes with generated ones |
 | `bcg:schemes` | Lists the class structures a plan can name. `concept_trait` is the only one |
 
-## Documentation
-
-- [The manifest](docs/manifest.md): every manifest and plan key, the merge states and the validation errors.
-- [Maintain generated code](docs/workflows.md): regenerating after a field change, keeping hand edits, checking coverage and converting hand-written classes.
-- The `skills/convert-consumer-drupal-bundle-classes` directory holds an AI agent skill. An agent that loads it runs these workflows and makes the grouping decisions.
-
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for local development, building the site, checking coding standards and running the tests. Maintainers release new versions as [RELEASING.md](RELEASING.md) describes.
 
 ## Security
+
+Bundle Class Generator reads labels, machine names and plan values from the site's configuration, a config directory and each manifest, then writes PHP files from them:
+
+- Labels go into generated comments on 1 line. The generator turns each run of whitespace and control characters into 1 space and splits every `*/`, so a label can't close a comment.
+- Class names, namespaces, method names and field names must be valid PHP names, and class names can't be reserved words. `bcg:validate` and `bcg:generate` report an error for any other name and write nothing.
+- The generator refuses to read, write or delete through a symbolic link below the layer module's directory.
 
 Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
 

@@ -12,12 +12,12 @@ final class Naming {
   /**
    * A regex fragment matching a PHP name, as the PHP manual defines it.
    */
-  protected const string NAME = '[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*';
+  private const string NAME = '[A-Za-z_\x80-\xff][A-Za-z0-9_\x80-\xff]*';
 
   /**
    * The lowercase words PHP does not accept as a class name.
    */
-  protected const array RESERVED = [
+  private const array RESERVED = [
     'abstract', 'and', 'array', 'as', 'bool', 'break', 'callable', 'case', 'catch', 'class', 'clone', 'const', 'continue', 'declare', 'default', 'die',
     'do', 'echo', 'else', 'elseif', 'empty', 'enddeclare', 'endfor', 'endforeach', 'endif', 'endswitch', 'endwhile', 'enum', 'eval', 'exit', 'extends',
     'false', 'final', 'finally', 'float', 'fn', 'for', 'foreach', 'function', 'global', 'goto', 'if', 'implements', 'include', 'include_once', 'instanceof',

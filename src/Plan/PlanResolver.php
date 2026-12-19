@@ -238,7 +238,7 @@ final class PlanResolver {
             $first = $field;
             $first_kind = $kind;
           }
-          elseif ($kind !== NULL && $first instanceof Field && ($kind !== $first_kind || $field->targetInterface !== $first->targetInterface)) {
+          elseif ($kind !== NULL && ($kind !== $first_kind || $field->targetInterface !== $first->targetInterface)) {
             $this->errors[] = sprintf('Concept %s reads %s with different field types. Split it into a concept per entity type.', $name, $method);
           }
 
