@@ -44,7 +44,7 @@ final class MemberSplitter {
    */
   public function split(string $code): ?Members {
     try {
-      $statements = new ParserFactory()->createForHostVersion()->parse($code) ?? [];
+      $statements = (new ParserFactory())->createForHostVersion()->parse($code) ?? [];
     }
     catch (Error) {
       return NULL;

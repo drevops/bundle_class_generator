@@ -216,7 +216,7 @@ final readonly class Generator {
   public function diff(FileResult $result): string {
     $header = sprintf("--- a/%s/%s\n+++ b/%s/%s\n", $result->module, $result->path, $result->module, $result->path);
 
-    return new Differ(new UnifiedDiffOutputBuilder($header))->diff($result->old, $result->new);
+    return (new Differ(new UnifiedDiffOutputBuilder($header)))->diff($result->old, $result->new);
   }
 
   /**

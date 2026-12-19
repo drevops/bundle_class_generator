@@ -175,7 +175,7 @@ class FieldRegistryTest extends UnitTestCase {
     $field_objects = array_map(static fn(array $field): Field => new Field($field[0], $field[1], '[TEST] Field', 'string', 1, NULL, NULL, $field[2]), $fields);
 
     // Act.
-    $groups = new FieldRegistry($entity_types, [], $field_objects)->groups();
+    $groups = (new FieldRegistry($entity_types, [], $field_objects))->groups();
 
     // Assert.
     $this->assertSame($expected, $groups);

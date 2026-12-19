@@ -158,7 +158,7 @@ final readonly class PlanRunner {
       throw new PlanException([$exception->getMessage()]);
     }
 
-    return new PlanResolver()->resolve($plan, $registries);
+    return (new PlanResolver())->resolve($plan, $registries);
   }
 
   /**

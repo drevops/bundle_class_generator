@@ -88,7 +88,7 @@ final class FieldReadParser {
    */
   protected function find(string $code, string $methods, bool $fetches, bool $direct = FALSE): array {
     try {
-      $statements = new ParserFactory()->createForHostVersion()->parse("<?php\nclass BcgParsed {\n" . $code . "\n}\n") ?? [];
+      $statements = (new ParserFactory())->createForHostVersion()->parse("<?php\nclass BcgParsed {\n" . $code . "\n}\n") ?? [];
     }
     catch (Error) {
       return [];
@@ -96,7 +96,7 @@ final class FieldReadParser {
 
     $names = [];
 
-    foreach (new NodeFinder()->find($statements, static fn(Node $node): bool => $node instanceof MethodCall || $node instanceof NullsafeMethodCall || $node instanceof PropertyFetch || $node instanceof NullsafePropertyFetch) as $node) {
+    foreach ((new NodeFinder())->find($statements, static fn(Node $node): bool => $node instanceof MethodCall || $node instanceof NullsafeMethodCall || $node instanceof PropertyFetch || $node instanceof NullsafePropertyFetch) as $node) {
       $receiver = $node instanceof MethodCall || $node instanceof NullsafeMethodCall || $node instanceof PropertyFetch || $node instanceof NullsafePropertyFetch ? $node->var : NULL;
 
       if ($direct && (!$receiver instanceof Variable || $receiver->name !== 'this')) {

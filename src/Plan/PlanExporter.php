@@ -239,9 +239,9 @@ final readonly class PlanExporter {
   protected function accessors(string $class): array {
     $setters = [];
     $getters = [];
-    $file = new \ReflectionClass($class)->getFileName();
+    $file = (new \ReflectionClass($class))->getFileName();
 
-    foreach (new \ReflectionClass($class)->getMethods() as $method) {
+    foreach ((new \ReflectionClass($class))->getMethods() as $method) {
       if ($method->getDeclaringClass()->getName() !== $class || $method->getFileName() !== $file) {
         continue;
       }
@@ -312,7 +312,7 @@ final readonly class PlanExporter {
    *   The class.
    */
   protected function isBundleClass(string $class): bool {
-    return defined($class . '::BUNDLE') && constant($class . '::BUNDLE') !== NULL && !new \ReflectionClass($class)->isAbstract();
+    return defined($class . '::BUNDLE') && constant($class . '::BUNDLE') !== NULL && !(new \ReflectionClass($class))->isAbstract();
   }
 
   /**
@@ -412,7 +412,7 @@ final readonly class PlanExporter {
         $plain[$entity_type_id][$field_name] = ['method' => $known['method'], 'id_getter' => $id_getter];
       }
 
-      $registrations[$name] = new \ReflectionClass($name)->getAttributes(Bundle::class) !== [];
+      $registrations[$name] = (new \ReflectionClass($name))->getAttributes(Bundle::class) !== [];
     }
 
     ksort($class_names);
@@ -557,7 +557,7 @@ final readonly class PlanExporter {
   protected function sortMethods(string $interface, array $methods): array {
     $sorted = [];
 
-    foreach (new \ReflectionClass($interface)->getMethods() as $method) {
+    foreach ((new \ReflectionClass($interface))->getMethods() as $method) {
       $base = substr($method->getName(), 3);
 
       if (str_starts_with($method->getName(), 'set') && isset($methods[$base])) {
@@ -577,7 +577,7 @@ final readonly class PlanExporter {
   protected function description(string $interface): ?string {
     $concept = substr($interface, (int) strrpos($interface, '\\') + 1, -strlen('FieldInterface'));
 
-    if (!preg_match('/^ \* Defines the (.+) fields of /m', (string) new \ReflectionClass($interface)->getDocComment(), $match) || $match[1] === Concept::defaultDescription($concept)) {
+    if (!preg_match('/^ \* Defines the (.+) fields of /m', (string) (new \ReflectionClass($interface))->getDocComment(), $match) || $match[1] === Concept::defaultDescription($concept)) {
       return NULL;
     }
 

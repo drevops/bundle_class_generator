@@ -26,7 +26,7 @@ class PlanLoaderTest extends UnitTestCase {
    * Tests a plan that sets every setting.
    */
   public function testFromArrayFull(): void {
-    $this->assertEquals(self::fullPlan(), new PlanLoader()->fromArray(self::fullData()));
+    $this->assertEquals(self::fullPlan(), (new PlanLoader())->fromArray(self::fullData()));
   }
 
   /**
@@ -40,7 +40,7 @@ class PlanLoaderTest extends UnitTestCase {
   #[DataProvider('dataProviderFromArray')]
   public function testFromArray(array $data, Plan $expected): void {
     // Act.
-    $plan = new PlanLoader()->fromArray($data);
+    $plan = (new PlanLoader())->fromArray($data);
 
     // Assert.
     $this->assertEquals($expected, $plan);
@@ -75,7 +75,7 @@ class PlanLoaderTest extends UnitTestCase {
   public function testFromArrayInvalid(array $data, array $expected): void {
     // Act.
     try {
-      new PlanLoader()->fromArray($data);
+      (new PlanLoader())->fromArray($data);
       $this->fail('An invalid plan was accepted.');
     }
     catch (PlanException $exception) {
@@ -223,7 +223,7 @@ class PlanLoaderTest extends UnitTestCase {
   #[DataProvider('dataProviderToArray')]
   public function testToArray(Plan $plan, array $expected): void {
     // Act.
-    $data = new PlanLoader()->toArray($plan);
+    $data = (new PlanLoader())->toArray($plan);
 
     // Assert.
     $this->assertSame($expected, $data);

@@ -94,7 +94,7 @@ final class Naming {
   public static function matches(string $name, array $patterns): bool {
     $wildcards = ['\\*' => '.*', '\\?' => '.'];
 
-    return array_any($patterns, fn(string $pattern): bool => preg_match('/^' . strtr(preg_quote($pattern, '/'), $wildcards) . '$/', $name) === 1);
+    return array_filter($patterns, fn(string $pattern): bool => preg_match('/^' . strtr(preg_quote($pattern, '/'), $wildcards) . '$/', $name) === 1) !== [];
   }
 
   /**

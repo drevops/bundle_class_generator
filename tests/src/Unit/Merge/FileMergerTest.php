@@ -50,7 +50,7 @@ class FileMergerTest extends UnitTestCase {
     $record = $recorded === NULL ? NULL : self::record($recorded);
 
     // Act.
-    $merged = new FileMerger()->merge($render, $disk, $record, $policy);
+    $merged = (new FileMerger())->merge($render, $disk, $record, $policy);
 
     // Assert.
     $this->assertSame($state, $merged->state);
@@ -368,7 +368,7 @@ class FileMergerTest extends UnitTestCase {
   #[DataProvider('dataProviderRetire')]
   public function testRetire(string $disk, MergePolicy $policy, string $state, ?string $content, array $failures): void {
     // Act.
-    $merged = new FileMerger(new MemberSplitter())->retire($disk, self::record(self::build()), $policy);
+    $merged = (new FileMerger(new MemberSplitter()))->retire($disk, self::record(self::build()), $policy);
 
     // Assert.
     $this->assertSame($state, $merged->state);
@@ -434,7 +434,7 @@ class FileMergerTest extends UnitTestCase {
    *   The record.
    */
   protected static function record(string $code): array {
-    return ['hash' => Members::hash($code), 'members' => new MemberSplitter()->split($code)?->hashes() ?? []];
+    return ['hash' => Members::hash($code), 'members' => (new MemberSplitter())->split($code)?->hashes() ?? []];
   }
 
 }

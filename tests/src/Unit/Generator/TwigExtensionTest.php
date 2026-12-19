@@ -27,7 +27,7 @@ class TwigExtensionTest extends UnitTestCase {
    */
   public function testGetFilters(): void {
     // Act.
-    $filters = new TwigExtension()->getFilters();
+    $filters = (new TwigExtension())->getFilters();
 
     // Assert.
     $this->assertSame(['bcg_wrap', 'bcg_sentence', 'bcg_sort_imports'], array_map(static fn(TwigFilter $filter): string => $filter->getName(), $filters));

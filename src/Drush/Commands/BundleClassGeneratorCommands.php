@@ -486,7 +486,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
    */
   protected function writeFile(string $file, string $content): int {
     try {
-      new Filesystem()->dumpFile($file, $content);
+      (new Filesystem())->dumpFile($file, $content);
     }
     catch (IOException $exception) {
       return $this->failure([$exception->getMessage()]);

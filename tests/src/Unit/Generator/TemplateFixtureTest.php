@@ -555,7 +555,7 @@ class TemplateFixtureTest extends UnitTestCase {
    *   The template variables.
    */
   protected function render(string $template, array $variables): string {
-    $results = new Generator()->compare(new ConceptTraitScheme(), [new GeneratedFile('ct_entity', 'src/Rendered.php', $template, $variables)], ['ct_entity' => vfsStream::url('root/ct_entity')]);
+    $results = (new Generator())->compare(new ConceptTraitScheme(), [new GeneratedFile('ct_entity', 'src/Rendered.php', $template, $variables)], ['ct_entity' => vfsStream::url('root/ct_entity')]);
 
     return $results[0]->new;
   }
