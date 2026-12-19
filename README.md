@@ -17,6 +17,7 @@
 ![Renovate](https://img.shields.io/badge/renovate-enabled-green?logo=renovatebot)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/drevops/bundle_class_generator/badge)](https://scorecard.dev/viewer/?uri=github.com/drevops/bundle_class_generator)
 
+![PHP 8.3](https://img.shields.io/badge/PHP-8.3-777BB4.svg)
 ![PHP 8.4](https://img.shields.io/badge/PHP-8.4-777BB4.svg)
 ![PHP 8.5](https://img.shields.io/badge/PHP-8.5-777BB4.svg)
 ![Drupal 11](https://img.shields.io/badge/Drupal-11-006AA9.svg)
