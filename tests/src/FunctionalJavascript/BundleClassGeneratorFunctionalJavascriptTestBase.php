@@ -9,8 +9,6 @@ use Drupal\FunctionalJavascriptTests\WebDriverTestBase;
 
 /**
  * Base class for BundleClassGenerator JavaScript functional tests.
- *
- * @group bundle_class_generator
  */
 #[Group('bundle_class_generator')]
 abstract class BundleClassGeneratorFunctionalJavascriptTestBase extends WebDriverTestBase {
