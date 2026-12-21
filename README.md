@@ -125,6 +125,17 @@ if ($node instanceof Event) {
 
 A new bundle with `field_subtitle` implements `SubtitleFieldInterface` after the next `drush bcg:generate`, so this code covers it as is.
 
+### Why use this module
+
+Every project that uses the generator organizes its bundle classes the same way:
+
+- A `<Concept>FieldInterface` and a `<Concept>FieldTrait` for each group of shared fields
+- An abstract base class per entity type, such as `AbstractNode`
+- Method names built from field names
+- 1 directory per entity type under `src/Entity/`
+
+A developer who moves between projects finds the same structure in each. Running `drush bcg:generate --check` in CI keeps that structure in step with the fields as they change.
+
 ## Features
 
 - **Typed field accessors** - Generates a class per bundle, with a typed getter and setter for each field and a unit test for every accessor.
