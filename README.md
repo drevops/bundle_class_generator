@@ -29,7 +29,51 @@
 
 ---
 
-**Bundle Class Generator** writes the bundle classes of your Drupal entities, so custom code reads a field through a typed method such as `$node->getSubtitle()` in place of `$node->get('field_subtitle')`. A bundle class is the PHP class an entity bundle loads as. The module generates these classes, interfaces and traits from a plan, keeps them in step with your fields and merges your edits to the generated code. It's for Drupal developers who maintain bundle classes on a site, or across a theme and the sites built on it.
+**Bundle Class Generator** reads the content model of your Drupal site from its configuration and generates bundle classes, with shared traits and interfaces for the fields that several bundles carry. A bundle class is the PHP class an entity bundle loads as. Custom code then reads a field through a typed method such as `$node->getSubtitle()` in place of `$node->get('field_subtitle')`. The generator keeps the classes in step with your fields and merges your edits to the generated code. It's for Drupal developers who maintain bundle classes on a site, or across a theme and the sites built on it.
+
+Take a site whose `article` and `event` content types both carry `field_subtitle`. Only `article` carries `field_tags`, and only `event` carries `field_venue`. With `field_subtitle` grouped into a `Subtitle` concept, `drush bcg:diagram` draws the generated classes:
+
+```text
+Drupal\site_entity\Entity\Node\Article (node.article)
+|-- extends Drupal\site_entity\Entity\Node\AbstractNode
+|-- implements
+|   |-- Drupal\site_entity\Entity\Node\NodeInterface
+|   `-- Drupal\site_entity\Entity\Node\SubtitleFieldInterface
+`-- uses traits from site_entity
+    |-- Drupal\site_entity\Entity\Node\SubtitleFieldTrait
+    |-- Drupal\site_entity\Entity\BundleGuardTrait
+    `-- Drupal\site_entity\Entity\FieldTrait
+
+Drupal\site_entity\Entity\Node\Event (node.event)
+|-- extends Drupal\site_entity\Entity\Node\AbstractNode
+|-- implements
+|   |-- Drupal\site_entity\Entity\Node\NodeInterface
+|   `-- Drupal\site_entity\Entity\Node\SubtitleFieldInterface
+`-- uses traits from site_entity
+    |-- Drupal\site_entity\Entity\Node\SubtitleFieldTrait
+    |-- Drupal\site_entity\Entity\BundleGuardTrait
+    `-- Drupal\site_entity\Entity\FieldTrait
+```
+
+`AbstractNode` extends core's `Node` class. `SubtitleFieldTrait` adds `getSubtitle()` and `setSubtitle()` to both classes. `Article` adds `getTags()` and `setTags()`, and `Event` adds `getVenue()` and `setVenue()`.
+
+Code that reads a shared field checks the concept's interface, which every bundle of the concept implements. Code that reads a single-bundle field checks the class. Setters return the entity, so calls chain:
+
+```php
+use Drupal\node\Entity\Node;
+use Drupal\site_entity\Entity\Node\Event;
+use Drupal\site_entity\Entity\Node\SubtitleFieldInterface;
+
+$node = Node::load($nid);
+
+if ($node instanceof SubtitleFieldInterface) {
+  $subtitle = $node->getSubtitle();
+}
+
+if ($node instanceof Event) {
+  $node->setVenue('Town hall')->save();
+}
+```
 
 ## Features
 
@@ -101,7 +145,7 @@ The generator decides how to read a field by how many bundles carry it:
 - A field that 2 or more bundles carry belongs to a concept. `<Concept>FieldInterface` declares the getters and setters, and `<Concept>FieldTrait` implements them for 1 entity type. A bundle that carries every field of a concept implements its interface and uses its trait.
 - A field that only 1 bundle carries gets a plain getter and setter on that bundle's class.
 
-Take a site whose `article` and `event` content types both carry `field_subtitle`. Only `article` carries `field_tags`, and only `event` carries `field_venue`. To group `field_subtitle` into a `Subtitle` concept, add a `concepts` key under `plan` in the manifest from step 1:
+The example at the top groups `field_subtitle` into a `Subtitle` concept with this `concepts` key under `plan` in the manifest from step 1:
 
 ```yaml
 plan:
@@ -111,50 +155,6 @@ plan:
       methods:
         Subtitle:
           node: field_subtitle
-```
-
-After `drush bcg:generate`, `drush bcg:diagram` draws each bundle class with the class it extends, its interfaces and its traits:
-
-```text
-Drupal\site_entity\Entity\Node\Article (node.article)
-|-- extends Drupal\site_entity\Entity\Node\AbstractNode
-|-- implements
-|   |-- Drupal\site_entity\Entity\Node\NodeInterface
-|   `-- Drupal\site_entity\Entity\Node\SubtitleFieldInterface
-`-- uses traits from site_entity
-    |-- Drupal\site_entity\Entity\Node\SubtitleFieldTrait
-    |-- Drupal\site_entity\Entity\BundleGuardTrait
-    `-- Drupal\site_entity\Entity\FieldTrait
-
-Drupal\site_entity\Entity\Node\Event (node.event)
-|-- extends Drupal\site_entity\Entity\Node\AbstractNode
-|-- implements
-|   |-- Drupal\site_entity\Entity\Node\NodeInterface
-|   `-- Drupal\site_entity\Entity\Node\SubtitleFieldInterface
-`-- uses traits from site_entity
-    |-- Drupal\site_entity\Entity\Node\SubtitleFieldTrait
-    |-- Drupal\site_entity\Entity\BundleGuardTrait
-    `-- Drupal\site_entity\Entity\FieldTrait
-```
-
-`AbstractNode` extends core's `Node` class. `SubtitleFieldTrait` adds `getSubtitle()` and `setSubtitle()` to both classes. `Article` adds `getTags()` and `setTags()`, and `Event` adds `getVenue()` and `setVenue()`.
-
-Code that reads a shared field checks the concept's interface, which every bundle of the concept implements. Code that reads a single-bundle field checks the class. Setters return the entity, so calls chain:
-
-```php
-use Drupal\node\Entity\Node;
-use Drupal\site_entity\Entity\Node\Event;
-use Drupal\site_entity\Entity\Node\SubtitleFieldInterface;
-
-$node = Node::load($nid);
-
-if ($node instanceof SubtitleFieldInterface) {
-  $subtitle = $node->getSubtitle();
-}
-
-if ($node instanceof Event) {
-  $node->setVenue('Town hall')->save();
-}
 ```
 
 A getter on an empty field returns `NULL` for a single value, an empty array for multiple values and `FALSE` for a boolean. A reference getter drops targets that no longer exist. A getter for a field the bundle doesn't carry returns the same empty value, and a setter for it throws an exception.
