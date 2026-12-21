@@ -29,9 +29,57 @@
 
 ---
 
-**Bundle Class Generator** reads the content model of your Drupal site from its configuration and generates bundle classes, with shared traits and interfaces for the fields that several bundles carry. A bundle class is the PHP class an entity bundle loads as. Custom code then reads a field through a typed method such as `$node->getSubtitle()` in place of `$node->get('field_subtitle')`. The generator keeps the classes in step with your fields and merges your edits to the generated code. It's for Drupal developers who maintain bundle classes on a site, or across a theme and the sites built on it.
+**Bundle Class Generator** reads the content model of your Drupal site from its configuration and generates bundle classes, with shared traits and interfaces for the fields that several bundles carry.
 
-Take a site whose `article` and `event` content types both carry `field_subtitle`. Only `article` carries `field_tags`, and only `event` carries `field_venue`. With `field_subtitle` grouped into a `Subtitle` concept, `drush bcg:diagram` draws the generated classes:
+A bundle class is the PHP class an entity bundle loads as.
+
+Custom code then reads a field through a typed method such as `$node->getSubtitle()` in place of `$node->get('field_subtitle')`.
+
+The generator keeps the classes in step with your fields and merges your edits to the generated code.
+
+It's for Drupal developers who maintain bundle classes on a site, or across a theme and the sites built on it.
+
+## Use case
+
+Take a site whose `article` and `event` content types both carry `field_subtitle`. Only `article` carries `field_tags`, and only `event` carries `field_venue`.
+
+### Without bundle classes
+
+Code reads each field by its machine name and unwraps the value itself:
+
+```php
+$node = Node::load($nid);
+
+if ($node->hasField('field_subtitle') && !$node->get('field_subtitle')->isEmpty()) {
+  $subtitle = $node->get('field_subtitle')->value;
+}
+
+if ($node->bundle() === 'event') {
+  $node->set('field_venue', 'Town hall')->save();
+}
+```
+
+Field and bundle names are plain strings, so a typo fails only at runtime.
+
+### With hand-written bundle classes
+
+A bundle class gives each bundle typed methods, such as `Article::getSubtitle()` and `Event::setVenue()`:
+
+```php
+if ($node instanceof Article || $node instanceof Event) {
+  $subtitle = $node->getSubtitle();
+}
+
+if ($node instanceof Event) {
+  $node->setVenue('Town hall')->save();
+}
+```
+
+Each class declares its own copy of `getSubtitle()`, and the 2 classes share only their parent, core's `Node`. Code that reads the subtitle lists every class that carries `field_subtitle`. A third bundle with that field needs a third copy of the method and a change to every such check.
+
+### With Bundle Class Generator
+
+The generator puts the methods of a shared field in an interface and a trait, together called a concept. With `field_subtitle` grouped into a `Subtitle` concept, `drush bcg:diagram` draws the generated classes:
 
 ```text
 Drupal\site_entity\Entity\Node\Article (node.article)
@@ -57,7 +105,7 @@ Drupal\site_entity\Entity\Node\Event (node.event)
 
 `AbstractNode` extends core's `Node` class. `SubtitleFieldTrait` adds `getSubtitle()` and `setSubtitle()` to both classes. `Article` adds `getTags()` and `setTags()`, and `Event` adds `getVenue()` and `setVenue()`.
 
-Code that reads a shared field checks the concept's interface, which every bundle of the concept implements. Code that reads a single-bundle field checks the class. Setters return the entity, so calls chain:
+Code that reads the subtitle checks 1 interface, which every bundle with `field_subtitle` implements:
 
 ```php
 use Drupal\node\Entity\Node;
@@ -74,6 +122,8 @@ if ($node instanceof Event) {
   $node->setVenue('Town hall')->save();
 }
 ```
+
+A new bundle with `field_subtitle` implements `SubtitleFieldInterface` after the next `drush bcg:generate`, so this code covers it as is.
 
 ## Features
 
@@ -145,7 +195,7 @@ The generator decides how to read a field by how many bundles carry it:
 - A field that 2 or more bundles carry belongs to a concept. `<Concept>FieldInterface` declares the getters and setters, and `<Concept>FieldTrait` implements them for 1 entity type. A bundle that carries every field of a concept implements its interface and uses its trait.
 - A field that only 1 bundle carries gets a plain getter and setter on that bundle's class.
 
-The example at the top groups `field_subtitle` into a `Subtitle` concept with this `concepts` key under `plan` in the manifest from step 1:
+The [use case](#use-case) groups `field_subtitle` into a `Subtitle` concept with this `concepts` key under `plan` in the manifest from step 1:
 
 ```yaml
 plan:
