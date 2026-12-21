@@ -92,7 +92,7 @@ drush pm:install bundle_class_generator
 
     The command prints `All ... files are current.` and exits with code 0. It exits with code 2 when a file or manifest would change.
 
-Bundle Class Generator has no settings page and no permissions: its Drush commands are its only interface. `bcg:validate` reports an error for each field that 2 or more bundles carry until the field belongs to a concept or sits in `exclude`. [The manifest](docs/manifest.md) lists the keys that set concepts, method names and exclusions. Its `source_dir` key names a config directory, such as a theme's `config/install`. The `skills/convert-consumer-drupal-bundle-classes` directory holds an AI agent skill that runs these workflows and makes the grouping decisions.
+Bundle Class Generator has no settings page and no permissions: its Drush commands are its only interface. `bcg:validate` reports an error for each field that 2 or more bundles carry until the field belongs to a concept or sits in `exclude`. [The manifest](docs/manifest.md) lists the keys that set concepts, method names, exclusions and how a layer registers its classes. The `skills/convert-consumer-drupal-bundle-classes` directory holds an AI agent skill that runs these workflows and makes the grouping decisions.
 
 ### How the generated code fits together
 
@@ -101,24 +101,41 @@ The generator decides how to read a field by how many bundles carry it:
 - A field that 2 or more bundles carry belongs to a concept. `<Concept>FieldInterface` declares the getters and setters, and `<Concept>FieldTrait` implements them for 1 entity type. A bundle that carries every field of a concept implements its interface and uses its trait.
 - A field that only 1 bundle carries gets a plain getter and setter on that bundle's class.
 
-Code that reads a shared field checks the interface, which matches every bundle that carries the field:
+Take a site whose `article` and `event` content types both carry `field_subtitle`, which the plan's `concepts` key groups into a `Subtitle` concept. Only `article` carries `field_tags`, and only `event` carries `field_venue`. `drush bcg:generate` writes this class hierarchy into `site_entity`:
+
+```text
+Drupal\node\Entity\Node
+└── AbstractNode    implements NodeInterface
+    │               uses FieldTrait, BundleGuardTrait
+    ├── Article     implements SubtitleFieldInterface
+    │               uses SubtitleFieldTrait   getSubtitle(), setSubtitle()
+    │               own methods               getTags(), setTags()
+    └── Event       implements SubtitleFieldInterface
+                    uses SubtitleFieldTrait   getSubtitle(), setSubtitle()
+                    own methods               getVenue(), setVenue()
+```
+
+Run `drush bcg:diagram` to draw the classes of your own site.
+
+Code that reads a shared field checks the concept's interface, which every bundle of the concept implements. Code that reads a single-bundle field checks the class. Setters return the entity, so calls chain:
 
 ```php
+use Drupal\node\Entity\Node;
+use Drupal\site_entity\Entity\Node\Event;
+use Drupal\site_entity\Entity\Node\SubtitleFieldInterface;
+
+$node = Node::load($nid);
+
 if ($node instanceof SubtitleFieldInterface) {
   $subtitle = $node->getSubtitle();
+}
+
+if ($node instanceof Event) {
+  $node->setVenue('Town hall')->save();
 }
 ```
 
 A getter on an empty field returns `NULL` for a single value, an empty array for multiple values and `FALSE` for a boolean. A reference getter drops targets that no longer exist. A getter for a field the bundle doesn't carry returns the same empty value, and a setter for it throws an exception.
-
-Modules that depend on each other form a chain of layers, upstream first. A layer registers its classes in 1 of 2 ways, set by the `registration` key:
-
-| Value | Registers classes with | Default for |
-|---|---|---|
-| `attribute` | The core `#[Bundle]` attribute on each class | `source: site` |
-| `fill_in` | A generated `hook_entity_bundle_info_alter()` that assigns a class to a bundle no other class claims, or replaces a class it extends that has no `#[Bundle]` | `source: dir` |
-
-Core applies `#[Bundle]` attributes before alter hooks run, so a class with `#[Bundle]` always wins over a class that a `fill_in` hook assigns to the same bundle.
 
 ## Additional requirements
 

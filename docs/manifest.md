@@ -30,7 +30,7 @@ The following table lists the keys of `plan`:
 | `namespace` | The root namespace of the generated code | `Drupal\<module>\Entity` |
 | `source` | Where fields are read from: `site` for the active configuration, or `dir` for a config directory | `site` |
 | `source_dir` | The config directory, relative to the Drupal root. Required when `source` is `dir` | None |
-| `registration` | `attribute` for `#[Bundle]` on each class, or `fill_in` for a generated `EntityBundleInfoAlterHook` | `fill_in` when `source` is `dir`, otherwise `attribute` |
+| `registration` | `attribute` for `#[Bundle]` on each class, or `fill_in` for a generated `EntityBundleInfoAlterHook`. The hook assigns a class to a bundle no other class claims, or in place of a class it extends that has no `#[Bundle]`. Core applies `#[Bundle]` before alter hooks run, so a `#[Bundle]` class always wins | `fill_in` when `source` is `dir`, otherwise `attribute` |
 | `entity_types` | The entity types the layer covers, in the order the generated docblocks list them. Each entity type lists the field `prefixes` stripped from method names, such as `field_n_` | None |
 | `bundle_prefixes` | Bundle prefixes stripped from class names, such as `mytheme_` | None |
 | `concepts` | Each concept's `scope` (`shared` or an entity type), an optional `description` and its `methods`: a field per entity type for each method name | None |
