@@ -155,41 +155,18 @@ drush pm:install bundle_class_generator
 
 ## Post-installation
 
-1. Create `bundle_class_generator.manifest.yml` in the root of the module that receives the generated classes. To generate classes for the node bundles of a module called `site_entity`, give it this content:
+1. Ask your AI agent to generate the bundle classes with the skill that ships with the module. Name the module that receives the classes, such as `site_entity`:
 
-    ```yaml
-    format: 1
-    plan:
-      scheme: concept_trait
-      source: site
-      entity_types:
-        node:
-          prefixes:
-            - field_
+    ```text
+    Generate bundle classes for the node bundles into the site_entity module.
+    Follow web/modules/contrib/bundle_class_generator/skills/convert-consumer-drupal-bundle-classes/SKILL.md.
     ```
 
-    The manifest holds the module's plan, and the module holding it is a layer. `source: site` reads the fields from the active configuration. The generator strips `field_` from field names to build method names, so `field_subtitle` becomes `getSubtitle()`.
+    The agent reads your fields with `drush bcg:fields --groups` and writes the plan into `bundle_class_generator.manifest.yml` in the root of `site_entity`. It groups the fields that several bundles share into concepts and runs `drush bcg:validate` until the plan passes.
 
-2. Check the plan against the fields. Each error names the field, the concept and the fix:
+2. Review the changes the agent shows you, and answer its questions about concept names and borderline groupings. After you approve, the agent writes the classes with `drush bcg:generate` and rebuilds the caches.
 
-    ```bash
-    drush bcg:validate
-    ```
-
-3. Preview the files the run would write:
-
-    ```bash
-    drush bcg:generate --dry-run --diff
-    ```
-
-4. Write the files into the layer module, then rebuild the caches so Drupal discovers the new classes:
-
-    ```bash
-    drush bcg:generate
-    drush cr
-    ```
-
-5. Confirm that the code matches the manifest:
+3. Confirm that the code matches the manifest:
 
     ```bash
     drush bcg:generate --check
@@ -197,7 +174,7 @@ drush pm:install bundle_class_generator
 
     The command prints `All ... files are current.` and exits with code 0. It exits with code 2 when a file or manifest would change.
 
-`bcg:validate` reports an error for each field that 2 or more bundles carry until the field belongs to a concept or sits in `exclude`. [The manifest](docs/manifest.md) lists the keys that set concepts, method names, exclusions and how a layer registers its classes. The `skills/convert-consumer-drupal-bundle-classes` directory holds an AI agent skill that runs these workflows and makes the grouping decisions.
+A module with a manifest is called a layer. To edit its plan yourself, see [The manifest](docs/manifest.md), which lists the keys that set concepts, method names, exclusions and how a layer registers its classes. `bcg:validate` reports an error for each field that 2 or more bundles carry until the field belongs to a concept or sits in `exclude`.
 
 ### How the generated code fits together
 
@@ -206,10 +183,17 @@ The generator decides how to read a field by how many bundles carry it:
 - A field that 2 or more bundles carry belongs to a concept. `<Concept>FieldInterface` declares the getters and setters, and `<Concept>FieldTrait` implements them for 1 entity type. A bundle that carries every field of a concept implements its interface and uses its trait.
 - A field that only 1 bundle carries gets a plain getter and setter on that bundle's class.
 
-The [use case](#use-case) groups `field_subtitle` into a `Subtitle` concept with this `concepts` key under `plan` in the manifest from step 1:
+For the [use case](#use-case), the agent writes this manifest, which groups `field_subtitle` into a `Subtitle` concept:
 
 ```yaml
+format: 1
 plan:
+  scheme: concept_trait
+  source: site
+  entity_types:
+    node:
+      prefixes:
+        - field_
   concepts:
     Subtitle:
       scope: node
@@ -217,6 +201,8 @@ plan:
         Subtitle:
           node: field_subtitle
 ```
+
+`source: site` reads the fields from the active configuration. The generator strips the `field_` prefix from field names to build method names, so `field_subtitle` becomes `getSubtitle()`.
 
 A getter on an empty field returns `NULL` for a single value, an empty array for multiple values and `FALSE` for a boolean. A reference getter drops targets that no longer exist. A getter for a field the bundle doesn't carry returns the same empty value, and a setter for it throws an exception.
 
