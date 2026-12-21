@@ -101,21 +101,43 @@ The generator decides how to read a field by how many bundles carry it:
 - A field that 2 or more bundles carry belongs to a concept. `<Concept>FieldInterface` declares the getters and setters, and `<Concept>FieldTrait` implements them for 1 entity type. A bundle that carries every field of a concept implements its interface and uses its trait.
 - A field that only 1 bundle carries gets a plain getter and setter on that bundle's class.
 
-Take a site whose `article` and `event` content types both carry `field_subtitle`, which the plan's `concepts` key groups into a `Subtitle` concept. Only `article` carries `field_tags`, and only `event` carries `field_venue`. `drush bcg:generate` writes this class hierarchy into `site_entity`:
+Take a site whose `article` and `event` content types both carry `field_subtitle`. Only `article` carries `field_tags`, and only `event` carries `field_venue`. To group `field_subtitle` into a `Subtitle` concept, add a `concepts` key under `plan` in the manifest from step 1:
 
-```text
-Drupal\node\Entity\Node
-└── AbstractNode    implements NodeInterface
-    │               uses FieldTrait, BundleGuardTrait
-    ├── Article     implements SubtitleFieldInterface
-    │               uses SubtitleFieldTrait   getSubtitle(), setSubtitle()
-    │               own methods               getTags(), setTags()
-    └── Event       implements SubtitleFieldInterface
-                    uses SubtitleFieldTrait   getSubtitle(), setSubtitle()
-                    own methods               getVenue(), setVenue()
+```yaml
+plan:
+  concepts:
+    Subtitle:
+      scope: node
+      methods:
+        Subtitle:
+          node: field_subtitle
 ```
 
-Run `drush bcg:diagram` to draw the classes of your own site.
+After `drush bcg:generate`, `drush bcg:diagram` draws each bundle class with the class it extends, its interfaces and its traits:
+
+```text
+Drupal\site_entity\Entity\Node\Article (node.article)
+|-- extends Drupal\site_entity\Entity\Node\AbstractNode
+|-- implements
+|   |-- Drupal\site_entity\Entity\Node\NodeInterface
+|   `-- Drupal\site_entity\Entity\Node\SubtitleFieldInterface
+`-- uses traits from site_entity
+    |-- Drupal\site_entity\Entity\Node\SubtitleFieldTrait
+    |-- Drupal\site_entity\Entity\BundleGuardTrait
+    `-- Drupal\site_entity\Entity\FieldTrait
+
+Drupal\site_entity\Entity\Node\Event (node.event)
+|-- extends Drupal\site_entity\Entity\Node\AbstractNode
+|-- implements
+|   |-- Drupal\site_entity\Entity\Node\NodeInterface
+|   `-- Drupal\site_entity\Entity\Node\SubtitleFieldInterface
+`-- uses traits from site_entity
+    |-- Drupal\site_entity\Entity\Node\SubtitleFieldTrait
+    |-- Drupal\site_entity\Entity\BundleGuardTrait
+    `-- Drupal\site_entity\Entity\FieldTrait
+```
+
+`AbstractNode` extends core's `Node` class. `SubtitleFieldTrait` adds `getSubtitle()` and `setSubtitle()` to both classes. `Article` adds `getTags()` and `setTags()`, and `Event` adds `getVenue()` and `setVenue()`.
 
 Code that reads a shared field checks the concept's interface, which every bundle of the concept implements. Code that reads a single-bundle field checks the class. Setters return the entity, so calls chain:
 
@@ -139,10 +161,7 @@ A getter on an empty field returns `NULL` for a single value, an empty array for
 
 ## Additional requirements
 
-- [Drush](https://www.drush.org) 13 or later - Runs the module's commands.
-- [Drupal Code Generator](https://github.com/Chi-teck/drupal-code-generator) - Renders the Twig templates of the generated files.
-- [PHP-Parser](https://github.com/nikic/PHP-Parser) - Reads existing classes for the merges and the reports.
-- [sebastian/diff](https://github.com/sebastianbergmann/diff) - Prints the previews of `bcg:generate --diff`.
+None.
 
 ## Recommended modules
 
