@@ -39,7 +39,7 @@
 - **Layered modules** - Lets a site module extend the classes an upstream module generates, and each field belongs to the most upstream layer that ships it.
 - **Member-level merges** - Keeps your hand edits and custom methods on every run, and replaces only unedited generated code.
 - **Coverage and diagrams** - Reports field coverage, draws the class hierarchy as ASCII or Mermaid and compares hand-written classes with generated ones.
-- **No runtime dependency** - Writes code that never references the generator, so you can enable the module in local environments only.
+- **Development-only module** - Writes self-contained code, so you can enable the module in local environments only.
 
 ## Installation
 
@@ -92,7 +92,7 @@ drush pm:install bundle_class_generator
 
     The command prints `All ... files are current.` and exits with code 0. It exits with code 2 when a file or manifest would change.
 
-Bundle Class Generator has no settings page and no permissions: its Drush commands are its only interface. `bcg:validate` reports an error for each field that 2 or more bundles carry until the field belongs to a concept or sits in `exclude`. [The manifest](docs/manifest.md) lists the keys that set concepts, method names, exclusions and how a layer registers its classes. The `skills/convert-consumer-drupal-bundle-classes` directory holds an AI agent skill that runs these workflows and makes the grouping decisions.
+`bcg:validate` reports an error for each field that 2 or more bundles carry until the field belongs to a concept or sits in `exclude`. [The manifest](docs/manifest.md) lists the keys that set concepts, method names, exclusions and how a layer registers its classes. The `skills/convert-consumer-drupal-bundle-classes` directory holds an AI agent skill that runs these workflows and makes the grouping decisions.
 
 ### How the generated code fits together
 
@@ -190,7 +190,7 @@ Run `drush help <command>` for every option. The following table lists the comma
 |---|---|
 | `bcg:fields` | Lists every field on every bundle, from the site or a config directory. `--groups` adds the fields that share the same bundles |
 | `bcg:export` | Writes the manifest of a module, with the plan rebuilt from its code |
-| `bcg:validate` | Checks the manifests and the plan of each chain of layers against the fields, without writing files |
+| `bcg:validate` | Checks the manifests and the plan of each chain of layers against the fields |
 | `bcg:generate` | Writes the files of the plans and updates the manifests. `--check` exits with code 2 when a file or manifest would change |
 | `bcg:status` | Lists the generated files and members that differ from a fresh render, with their state |
 | `bcg:coverage` | Reports the coverage of each field per module and per bundle. `--check` exits with code 1 on a gap |
