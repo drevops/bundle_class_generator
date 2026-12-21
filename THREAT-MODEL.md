@@ -15,7 +15,7 @@ GitHub Actions test every push and pull request to `1.x`. A deploy workflow mirr
 - P3 Pull request author: anyone who opens a pull request against `1.x` on GitHub, from a fork or a branch. Controls: every file in the pull request, including `scripts/.eddy-tooling-version` and a `composer.dev.json`. Trusted for: nothing.
 - P4 Upstream suppliers: the `drevops/eddy-tooling` releases that `scripts/.eddy-tooling-version` allows, the Composer packages that CI resolves without a lock file, and the GitHub Actions and container images pinned by digest. Trusted for: the code they ship within the pinned constraint or digest.
 - P5 Drush operator: the developer who runs `bcg:*` on their own codebase. Controls: command arguments and options, including `--destination`, `--templates`, `--output`, `--dir`, `--source-dir`, `--force` and `--modified=overwrite`. Trusted for: everything their shell user can do, including writes to any path they name.
-- P6 Maintainers: push to `1.x` and the `N.x` branches, push tags, approve the `release` environment and hold the `DEPLOY_*` secrets. Trusted for: releases.
+- P6 Maintainers: push to `1.x` and the `N.x` branches, push tags, approve the `release` environment and hold the `DEPLOY_*` secrets. Only maintainers can create or push an `N.x` branch, through a ruleset, because the environment branch policy can't limit a `workflow_run` job (assumed). Trusted for: releases.
 
 ## Assets
 - A1 The operator's workstation or CI runner: PHP code that runs, or a file written or deleted outside the layer module directory, during a `bcg:*` command.
@@ -90,12 +90,12 @@ GitHub Actions test every push and pull request to `1.x`. A deploy workflow mirr
 ### S5 CI and deployment
 - paths: `.github/workflows/*.yml`, `.github/release-drafter.yml`, `renovate.json`
 - reached by: P3, P4, P6
-- input: pull request code, pushes to `1.x`, tags and the `workflow_run` event of a completed `Test` run.
+- input: pull request code, pushes to `1.x` and the other `N.x` branches, tags and the `workflow_run` event of a completed `Test` run. A push to any `N.x` branch reaches the deploy job and deploys through `canary`, which has no required reviewers.
 - invariants:
   - I17 Every workflow starts from `permissions: {}`, and each job grants only what it needs. Every checkout sets `persist-credentials: false`. Enforced: `.github/workflows/*.yml`.
   - I18 The deploy job runs only after a successful `Test` run that a `push` to this repository triggered, so a pull request never deploys. Enforced: `.github/workflows/deploy.yml` `jobs.deploy.if`.
-  - I19 A tag deploys through the `release` environment only when it matches `^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$` and its commit is on the default branch or an `N.x` branch. A branch deploys only while the tested commit is still its tip. Enforced: `.github/workflows/deploy.yml` `environment` and the "Deploy to Remote" step.
-  - I20 Third-party actions and container images are pinned by commit SHA or digest. Renovate updates them after a 3-day minimum release age. Enforced: `.github/workflows/*.yml`, `renovate.json` `pinDigests` and `minimumReleaseAge`.
+  - I19 A tag deploys through the `release` environment only when it matches `^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$` and its commit is on the default branch or an `N.x` branch. A branch deploys only while the tested commit is still its tip. The deploy fails when the `DEPLOY_BRANCH` variable names another existing branch, so 2 branches can't overwrite each other on the remote. Enforced: `.github/workflows/deploy.yml` `environment` and the "Deploy to Remote" step.
+  - I20 Third-party actions and container images are pinned by commit SHA or digest. Renovate updates them after a 3-day minimum release age, and manages the Semgrep image digest in `audit.yml` through a regex manager. A Docker image without a release timestamp skips the minimum age. Renovate opens no major updates, and never merges updates automatically for the actions of `deploy.yml` and `draft-release-notes.yml`. Enforced: `.github/workflows/*.yml`, `renovate.json` `pinDigests`, `minimumReleaseAge`, `packageRules` and `customManagers`.
 - sinks: `DEPLOY_SSH_KEY` and the push to Drupal.org through `vendor/bin/eddy-deploy`. `GITHUB_TOKEN` in `http.extraheader`. `CODECOV_TOKEN`.
 
 ### S6 Tooling installer
@@ -103,10 +103,10 @@ GitHub Actions test every push and pull request to `1.x`. A deploy workflow mirr
 - reached by: P3, P4, P6
 - input: the constraint in `scripts/.eddy-tooling-version`, the patches in an optional `composer.dev.json` and the packages that Composer downloads.
 - invariants:
-  - I21 The installer installs only the `drevops/eddy-tooling` releases that the constraint in `scripts/.eddy-tooling-version` allows (`~1.5.1`). It records a `~X.Y.Z` constraint when the file is missing. Enforced: `scripts/eddy-tooling` `manifest()` and `pin()`.
-  - I22 The deploy job installs the tooling from the commit that the `Test` run tested. Enforced: `.github/workflows/deploy.yml` checkout `ref: ${{ github.event.workflow_run.head_sha }}`.
+  - I21 The installer installs only the `drevops/eddy-tooling` releases that the constraint in `scripts/.eddy-tooling-version` allows (`~1.5.4`). It records a `~X.Y.Z` constraint when the file is missing. It refuses a remote patch in `composer.dev.json` without a 64-character hexadecimal `sha256` key, and treats a path as remote when it holds `://` and doesn't start with `file://`. Enforced: `scripts/eddy-tooling` `manifest()`, `unpinned_patches()`, `is_remote()` and `pin()`.
+  - I22 The deploy job installs the tooling from the commit that the `Test` run tested. Enforced: `.github/workflows/deploy.yml` job `env.HEAD_SHA` from `github.event.workflow_run.head_sha`, and checkout `ref: ${{ env.HEAD_SHA }}`.
 - sinks: `passthru('composer ...')` with `GITHUB_TOKEN` in `COMPOSER_AUTH`, in `scripts/eddy-tooling` `composer()`. The `vendor/bin/eddy-*` commands that run in the deploy job after the SSH key is installed.
 
 ## Global invariants
 - G1 Every plan and name error is collected into a `PlanException`, and a command that gets one writes nothing. Enforced: `src/Plan/PlanLoader.php` `fromArray()`, `src/Plan/PlanResolver.php`, `src/Manifest/ManifestRepository.php` `read()` and the `catch` blocks before `Generator::apply()` in `BundleClassGeneratorCommands::generate()` and `export()`.
-- G2 Distribution archives leave out the tests, scripts, CI files, tooling files and this file. Enforced: `.gitattributes`.
+- G2 Distribution archives leave out the tests, scripts, CI files, tooling files, the root `LICENSE` and this file. Enforced: `.gitattributes`.
