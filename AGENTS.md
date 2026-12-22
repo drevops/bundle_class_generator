@@ -15,7 +15,7 @@ Bundle Class Generator (`bundle_class_generator`) is a Drupal module. The projec
 Run each tool through its `ahoy` wrapper, never the binary directly:
 
 - **PHPCS / PHPCBF**: `ahoy lint` / `ahoy lint-fix` - never `vendor/bin/phpcs` or `vendor/bin/phpcbf`.
-- **PHPStan**: `ahoy lint`, and `ahoy phpstan-baseline` to regenerate `phpstan-baseline.neon` - never `vendor/bin/phpstan`.
+- **PHPStan**: `ahoy lint` - never `vendor/bin/phpstan`. Fix each error in the code that causes it, and keep `phpstan-baseline.neon` out of the repository.
 - **Rector**: `ahoy lint` (dry-run) / `ahoy lint-fix` - never `vendor/bin/rector`.
 - **Twig CS Fixer**: `ahoy lint` / `ahoy lint-fix` - never `vendor/bin/twig-cs-fixer`.
 - **ESLint / Stylelint**: `ahoy lint` / `ahoy lint-fix` - never `npx eslint` or `npx stylelint`.
@@ -39,7 +39,6 @@ Run each tool through its `ahoy` wrapper, never the binary directly:
 **Linting:**
 - `ahoy lint` - Run all linting tools
 - `ahoy lint-fix` - Auto-fix coding standards violations
-- `ahoy phpstan-baseline` - Regenerate the PHPStan baseline in `phpstan-baseline.neon`, which Drupal.org GitLab CI reads too
 
 **Testing:**
 - `ahoy test` - Run all tests
@@ -113,7 +112,7 @@ To change a file, run `ahoy eject <file>` to copy the tooling's version into the
 
 - **CSpell**: Spell checking across the codebase (project words in `.cspell-project-words.txt`, which the tooling supplies until the project ejects it)
 - **PHPCS**: Drupal, DrupalPractice, DrevOps and PHPCompatibility standards
-- **PHPStan**: Static analysis with Drupal extensions (baseline at `phpstan-baseline.neon`)
+- **PHPStan**: Static analysis with Drupal extensions
 - **Rector**: Automated refactoring and deprecation fixes
 - **Twig CS Fixer**: Twig template formatting
 - **ESLint**: JavaScript and YAML linting, with Prettier formatting of JavaScript

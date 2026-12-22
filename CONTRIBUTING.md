@@ -177,17 +177,9 @@ To fix the issues that have an automatic fix, run the fixers:
 ahoy lint-fix
 ```
 
-### PHPStan baseline
+### PHPStan errors
 
-`phpstan-baseline.neon` in the project root lists the errors that PHPStan ignores. `phpstan.neon` includes it, and Drupal.org GitLab CI reads the same file, so both ignore the same errors.
-
-To write every error that PHPStan reports into the baseline, assemble the codebase, then run:
-
-```bash
-ahoy phpstan-baseline
-```
-
-Run the command again after you fix an error, so the baseline drops it. Commit `phpstan-baseline.neon`.
+Fix every error that PHPStan reports in the code that causes it. An error in a generated file comes from its template in `templates/`, so fix the template.
 
 ## Testing
 
