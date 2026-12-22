@@ -148,7 +148,7 @@ final class ManifestRepository {
    *   When the module has no manifest or the manifests are invalid.
    */
   public function get(string $module): Manifest {
-    return $this->load()[$module] ?? throw new PlanException([sprintf('Module %s has no %s. Run "drush bcg:export %s" to create one.', $module, Manifest::FILENAME, $module)]);
+    return $this->load()[$module] ?? throw new PlanException([sprintf('Module %s has no %s. Run "drush bcg:draft %s" to create one, or "drush bcg:export %s" for a module that holds bundle classes.', $module, Manifest::FILENAME, $module, $module)]);
   }
 
   /**
@@ -162,7 +162,7 @@ final class ManifestRepository {
    */
   public function plan(array $manifests): Plan {
     if ($manifests === []) {
-      throw new PlanException([sprintf('No module has a %s. Run "drush bcg:export MODULE" to create one.', Manifest::FILENAME)]);
+      throw new PlanException([sprintf('No module has a %s. Run "drush bcg:draft MODULE" to create one, or "drush bcg:export MODULE" for a module that holds bundle classes.', Manifest::FILENAME)]);
     }
 
     $schemes = array_unique(array_map(static fn(Manifest $manifest): string => $manifest->scheme(), $manifests));

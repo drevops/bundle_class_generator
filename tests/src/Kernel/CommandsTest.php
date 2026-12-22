@@ -7,8 +7,10 @@ namespace Drupal\Tests\bundle_class_generator\Kernel;
 use Drupal\bundle_class_generator\Drush\Commands\BundleClassGeneratorCommands;
 use Drupal\bundle_class_generator\Manifest\Manifest;
 use Drupal\bundle_class_generator\PlanRunner;
+use Drupal\Component\Serialization\Yaml;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\node\Entity\NodeType;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -116,6 +118,83 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
 
     $this->assertSame(1, $command->export('bcg_test_missing', $options));
     $this->assertStringContainsString('[error] Module bcg_test_missing does not exist.', $this->buffer->fetch());
+  }
+
+  /**
+   * Tests drafting a manifest, refusing to replace it, and forcing it.
+   */
+  public function testDraft(): void {
+    $command = $this->command();
+    $repository = $this->container->get('bundle_class_generator.manifest_repository');
+    $legacy = $this->legacyManifest();
+    $generated = $this->moduleDirectory() . '/' . Manifest::FILENAME;
+    $original = (string) file_get_contents($generated);
+    $options = ['source-dir' => NULL, 'entity-types' => NULL, 'exclude' => NULL, 'force' => FALSE];
+
+    try {
+      $this->assertSame(0, $command->draft('bcg_test_legacy', $options));
+      $output = $this->buffer->fetch();
+      $this->assertStringContainsString('Created bcg_test_legacy/bundle_class_generator.manifest.yml.', $output);
+      $this->assertStringContainsString('Edit the plan to rename concepts and adjust groupings, then run "drush bcg:validate" and "drush bcg:generate".', $output);
+      $draft = Yaml::decode((string) file_get_contents($legacy))['plan'];
+      $expected = Yaml::decode($original)['plan'];
+
+      foreach (['entity_types', 'bundle_prefixes', 'concepts'] as $key) {
+        $this->assertSame($expected[$key], $draft[$key], sprintf('The draft %s match the plan the fixture classes were generated from.', $key));
+      }
+
+      $repository->reset();
+      $this->assertSame(1, $command->draft('bcg_test_legacy', $options));
+      $this->assertStringContainsString('[error] Module bcg_test_legacy already has a bundle_class_generator.manifest.yml. Edit its plan section, or add --force to replace it with a new draft.', $this->buffer->fetch());
+
+      $this->assertSame(0, $command->draft('bcg_test_legacy', ['source-dir' => self::FIXTURE_DIR, 'entity-types' => 'node', 'exclude' => 'field_bcg_featured', 'force' => TRUE] + $options));
+      $this->assertStringContainsString('Updated bcg_test_legacy/bundle_class_generator.manifest.yml.', $this->buffer->fetch());
+      $this->assertStringContainsString('source_dir: ' . self::FIXTURE_DIR, (string) file_get_contents($legacy));
+      $this->assertStringContainsString('- field_bcg_featured', (string) file_get_contents($legacy));
+
+      $repository->reset();
+      $this->assertSame(0, $command->draft('bcg_test_generated', ['source-dir' => self::FIXTURE_DIR, 'force' => TRUE] + $options));
+      $this->assertStringContainsString('src/Entity/Node/Story.php:', (string) file_get_contents($generated), 'Replacing a manifest that loads keeps its record of generated files.');
+
+      // A directory in place of the manifest cannot be written as a file.
+      unlink($legacy);
+      mkdir($legacy);
+      $repository->reset();
+      $this->assertSame(1, $command->draft('bcg_test_legacy', $options));
+      $this->assertStringContainsString('[error] ', $this->buffer->fetch());
+    }
+    finally {
+      file_put_contents($generated, $original);
+
+      if (is_dir($legacy)) {
+        rmdir($legacy);
+      }
+    }
+
+    $this->assertSame(1, $command->draft('bcg_test_missing', $options));
+    $this->assertStringContainsString('[error] Module bcg_test_missing does not exist.', $this->buffer->fetch());
+  }
+
+  /**
+   * Tests a draft that does not resolve is written with its problems.
+   */
+  public function testDraftResolutionErrors(): void {
+    NodeType::create(['type' => 'bcg-bad', 'name' => '[TEST] Bad'])->save();
+    $legacy = $this->legacyManifest();
+
+    try {
+      $this->assertSame(1, $this->command()->draft('bcg_test_legacy', ['source-dir' => NULL, 'entity-types' => 'node', 'exclude' => NULL, 'force' => FALSE]));
+      $output = $this->buffer->fetch();
+      $this->assertStringContainsString('Created bcg_test_legacy/bundle_class_generator.manifest.yml.', $output);
+      $this->assertStringContainsString('Edit the plan until "drush bcg:validate" passes:', $output);
+      $this->assertStringContainsString('[error] node.bcg-bad has a bundle name that is not a machine name', $output);
+      $this->assertFileExists($legacy);
+    }
+    finally {
+      if (is_file($legacy)) {
+        unlink($legacy);
+      }
+    }
   }
 
   /**
@@ -480,6 +559,13 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
     $command->setOutput($this->buffer);
 
     return $command;
+  }
+
+  /**
+   * Gets the manifest path of the module that holds the legacy classes.
+   */
+  protected function legacyManifest(): string {
+    return $this->root . '/' . $this->container->get('extension.list.module')->getPath('bcg_test_legacy') . '/' . Manifest::FILENAME;
   }
 
   /**

@@ -31,6 +31,10 @@ services:
     class: Drupal\bundle_class_generator\Plan\PlanExporter
   Drupal\bundle_class_generator\Plan\PlanExporter: '@bundle_class_generator.plan_exporter'
 
+  bundle_class_generator.plan_drafter:
+    class: Drupal\bundle_class_generator\Plan\PlanDrafter
+  Drupal\bundle_class_generator\Plan\PlanDrafter: '@bundle_class_generator.plan_drafter'
+
   bundle_class_generator.scheme.concept_trait:
     class: Drupal\bundle_class_generator\Scheme\ConceptTraitScheme
   Drupal\bundle_class_generator\Scheme\ConceptTraitScheme: '@bundle_class_generator.scheme.concept_trait'

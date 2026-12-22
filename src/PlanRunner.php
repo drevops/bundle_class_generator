@@ -9,7 +9,9 @@ use Drupal\bundle_class_generator\Generator\Generator;
 use Drupal\bundle_class_generator\Manifest\Manifest;
 use Drupal\bundle_class_generator\Manifest\ManifestRepository;
 use Drupal\bundle_class_generator\Merge\MergePolicy;
+use Drupal\bundle_class_generator\Plan\Naming;
 use Drupal\bundle_class_generator\Plan\Plan;
+use Drupal\bundle_class_generator\Plan\PlanDrafter;
 use Drupal\bundle_class_generator\Plan\PlanException;
 use Drupal\bundle_class_generator\Plan\PlanExporter;
 use Drupal\bundle_class_generator\Plan\PlanResolver;
@@ -32,6 +34,7 @@ final readonly class PlanRunner {
     protected ConceptTraitScheme $conceptTraitScheme,
     protected ManifestRepository $manifestRepository,
     protected string $root,
+    protected PlanDrafter $planDrafter = new PlanDrafter(),
   ) {}
 
   /**
@@ -133,7 +136,7 @@ final readonly class PlanRunner {
     $chains = array_values(array_filter($this->manifestRepository->chains(), static fn(array $chain): bool => $modules === [] || array_intersect($modules, array_keys($chain)) !== []));
 
     if ($chains === []) {
-      throw new PlanException([sprintf('No module has a %s. Run "drush bcg:export MODULE" to create one.', Manifest::FILENAME)]);
+      throw new PlanException([sprintf('No module has a %s. Run "drush bcg:draft MODULE" to create one, or "drush bcg:export MODULE" for a module that holds bundle classes.', Manifest::FILENAME)]);
     }
 
     return $chains;
@@ -224,6 +227,135 @@ final readonly class PlanRunner {
   }
 
   /**
+   * Drafts the plan of 1 module from the fields and renders its manifest.
+   *
+   * The draft is returned even when it does not resolve, so it can be edited
+   * into a valid plan.
+   *
+   * @param string $module
+   *   The module.
+   * @param array<string, mixed> $settings
+   *   The 'entity_types' to draft, in order, the 'source_dir' to read instead
+   *   of the site, and the 'exclude' patterns.
+   * @param bool $force
+   *   Whether to replace a manifest the module already has, including one
+   *   that is invalid. A manifest that loads keeps its record.
+   *
+   * @return array{file: \Drupal\bundle_class_generator\Generator\FileResult, errors: list<string>}
+   *   The manifest file, ready to apply, and the problems resolving the chain
+   *   with the draft reports.
+   *
+   * @throws \Drupal\bundle_class_generator\Plan\PlanException
+   *   When the module does not exist, the module has a manifest and $force is
+   *   not set, another manifest is invalid, a source cannot be read, or no
+   *   entity type carries a field to draft.
+   * @throws \Symfony\Component\Filesystem\Exception\IOException
+   *   When the manifest file is a symbolic link.
+   */
+  public function draft(string $module, array $settings, bool $force = FALSE): array {
+    if (!$this->moduleExtensionList->exists($module)) {
+      throw new PlanException([sprintf('Module %s does not exist.', $module)]);
+    }
+
+    $manifests = $this->manifests($force ? [$module] : []);
+    $previous = $manifests[$module] ?? NULL;
+
+    if ($previous instanceof Manifest && !$force) {
+      throw new PlanException([sprintf('Module %s already has a %s. Edit its plan section, or add --force to replace it with a new draft.', $module, Manifest::FILENAME)]);
+    }
+
+    $directory = $this->modulePath($module);
+    $source_dir = is_string($settings['source_dir'] ?? NULL) && $settings['source_dir'] !== '' ? $settings['source_dir'] : NULL;
+    $entity_type_ids = is_array($settings['entity_types'] ?? NULL) ? array_values(array_map(strval(...), $settings['entity_types'])) : [];
+    $manifests[$module] = new Manifest($module, $directory, ['scheme' => ConceptTraitScheme::ID, 'entity_types' => array_fill_keys($entity_type_ids, [])]);
+    $chain = [];
+
+    foreach ($this->manifestRepository->arrange($manifests) as $candidate) {
+      $chain = isset($candidate[$module]) ? $candidate : $chain;
+    }
+
+    [$owned, $lower_concepts, $lower_methods] = $this->lowerNames(array_slice($chain, 0, (int) array_search($module, array_keys($chain), TRUE), TRUE));
+
+    try {
+      $source = $source_dir === NULL ? $this->registryFactory->siteSource() : $this->registryFactory->directorySource($source_dir);
+      $registry = $source->read($entity_type_ids);
+    }
+    catch (\RuntimeException | \InvalidArgumentException $exception) {
+      throw new PlanException([$exception->getMessage()]);
+    }
+
+    $layer = $this->planDrafter->layer($module, $registry, ['source_dir' => $source_dir] + $settings, $owned, $lower_concepts, $lower_methods);
+    unset($layer['module']);
+    $chain[$module] = new Manifest($module, $directory, ['scheme' => ConceptTraitScheme::ID] + $layer);
+    $plan = $this->manifestRepository->plan($chain);
+    $errors = [];
+
+    try {
+      $this->resolve($plan);
+    }
+    catch (PlanException $exception) {
+      $errors = $exception->errors;
+    }
+
+    $manifest = $this->manifestRepository->build($module, $directory, $plan, $previous?->records() ?? [], $previous);
+
+    return ['file' => $this->manifestResult($manifest), 'errors' => $errors];
+  }
+
+  /**
+   * Lists the fields, concept names and method names lower layers hold.
+   *
+   * @param array<string, \Drupal\bundle_class_generator\Manifest\Manifest> $lower
+   *   The manifests of the lower layers, upstream first.
+   *
+   * @return array{list<string>, list<string>, array<string, list<string>>}
+   *   The keys of the fields lower layers own, their concept names, and
+   *   their method name bases keyed by entity type ID.
+   *
+   * @throws \Drupal\bundle_class_generator\Plan\PlanException
+   *   When a lower plan is invalid or its source cannot be read.
+   */
+  protected function lowerNames(array $lower): array {
+    if ($lower === []) {
+      return [[], [], []];
+    }
+
+    $plan = $this->manifestRepository->plan($lower);
+
+    try {
+      $registries = $this->registryFactory->forPlan($plan);
+    }
+    catch (\RuntimeException | \InvalidArgumentException $exception) {
+      throw new PlanException([$exception->getMessage()]);
+    }
+
+    $owned = [];
+    $concepts = [];
+    $methods = [];
+
+    foreach ($plan->layers as $layer) {
+      foreach (array_keys($layer->entityTypes) as $entity_type_id) {
+        foreach ($registries[$layer->module]->fields($entity_type_id) as $field) {
+          $owned[] = $field->key();
+          $methods[$entity_type_id][] = Naming::methodName($layer, $entity_type_id, $field->name);
+        }
+      }
+
+      foreach ($layer->concepts as $name => $concept) {
+        $concepts[] = $name;
+
+        foreach ($concept->methods as $method => $by_type) {
+          foreach (array_keys($by_type) as $entity_type_id) {
+            $methods[$entity_type_id][] = $method;
+          }
+        }
+      }
+    }
+
+    return [$owned, $concepts, $methods];
+  }
+
+  /**
    * Renders the plan and merges every file with the file on disk.
    *
    * @param list<string> $modules
@@ -251,7 +383,7 @@ final readonly class PlanRunner {
     $manifests = $this->manifests();
 
     if ($manifests === []) {
-      throw new PlanException([sprintf('No module has a %s. Run "drush bcg:export MODULE" to create one.', Manifest::FILENAME)]);
+      throw new PlanException([sprintf('No module has a %s. Run "drush bcg:draft MODULE" to create one, or "drush bcg:export MODULE" for a module that holds bundle classes.', Manifest::FILENAME)]);
     }
 
     $modules = $modules === [] ? array_keys($manifests) : $modules;

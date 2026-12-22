@@ -146,6 +146,56 @@ final class BundleClassGeneratorCommands extends DrushCommands {
   }
 
   /**
+   * Write a module's manifest with a draft plan read from the fields.
+   */
+  #[CLI\Command(name: 'bundle-class-generator:draft', aliases: ['bcg:draft'])]
+  #[CLI\Argument(name: 'module', description: 'The module that receives the generated code.')]
+  #[CLI\Option(name: 'source-dir', description: 'Read fields from this config directory, relative to the Drupal root, instead of the active site.')]
+  #[CLI\Option(name: 'entity-types', description: 'The entity types, comma separated, in the order the generated docblocks list them. Defaults to the block_content, media, node and paragraph entity types that carry fields.')]
+  #[CLI\Option(name: 'exclude', description: 'Fields that get no accessor, comma separated. Accepts wildcards.')]
+  #[CLI\Option(name: 'force', description: 'Replace the manifest the module already has, even one that does not load. A manifest that loads keeps its record of generated files.')]
+  #[CLI\Usage(name: 'drush bcg:draft site_entity', description: 'Draft the plan of site_entity from the fields of the active site.')]
+  #[CLI\Usage(name: 'drush bcg:draft base_entity --source-dir=themes/contrib/civictheme/config/install --entity-types=node,paragraph', description: 'Draft the plan of an upstream layer from the fields a theme ships.')]
+  #[CLI\Usage(name: 'drush bcg:draft site_entity --force', description: 'Replace the plan of site_entity with a new draft.')]
+  public function draft(
+    string $module,
+    array $options = [
+      'source-dir' => NULL,
+      'entity-types' => NULL,
+      'exclude' => NULL,
+      'force' => FALSE,
+    ],
+  ): int {
+    try {
+      $settings = [
+        'source_dir' => $options['source-dir'],
+        'entity_types' => $this->entityTypes($options['entity-types']),
+        'exclude' => $this->list($options['exclude']),
+      ];
+      $draft = $this->planRunner->draft($module, $settings, (bool) $options['force']);
+      $this->planRunner->generator()->apply([$draft['file']]);
+    }
+    catch (PlanException $exception) {
+      return $this->failure($exception->errors);
+    }
+    catch (IOException $exception) {
+      return $this->failure([$exception->getMessage()]);
+    }
+
+    $this->output()->writeln(sprintf('%s %s/%s.', ucfirst($draft['file']->status), $module, $draft['file']->path));
+
+    if ($draft['errors'] !== []) {
+      $this->output()->writeln('Edit the plan until "drush bcg:validate" passes:');
+
+      return $this->failure($draft['errors']);
+    }
+
+    $this->output()->writeln('Edit the plan to rename concepts and adjust groupings, then run "drush bcg:validate" and "drush bcg:generate".');
+
+    return self::EXIT_SUCCESS;
+  }
+
+  /**
    * Write a module's manifest from the bundle class hierarchy it contains.
    */
   #[CLI\Command(name: 'bundle-class-generator:export', aliases: ['bcg:export'])]
