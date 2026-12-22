@@ -65,7 +65,7 @@ drush bcg:status
 Before you commit a field or bundle change, run the report with `--check`. It exits with code 1 on an uncovered field, on a stale accessor in a module that `--site-modules` lists, or on a manifest that fails to load:
 
 ```bash
-drush bcg:coverage --check --site-modules=site_entity --show=uncovered
+drush bcg:coverage --check --site-modules=yoursite_entity --show=uncovered
 ```
 
 ## Replace hand-written bundle classes
@@ -76,7 +76,13 @@ To move a site from hand-written classes to generated ones:
 
 1. Move the registration of every existing class to the `#[Bundle]` attribute. A class that registers through its own `hook_entity_bundle_info_alter()` competes with the generated hook, and the order of the 2 hooks decides which class claims the bundle.
 
-2. Create a new module with an info file and a manifest whose plan sets `registration: fill_in`.
+2. Create a new module with an info file, then draft its plan:
+
+    ```bash
+    drush bcg:plan base_entity
+    ```
+
+    Set `registration: fill_in` in the drafted plan.
 
 3. Generate its classes, then install the module:
 

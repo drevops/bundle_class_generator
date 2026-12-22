@@ -65,7 +65,7 @@ Run each tool through its `ahoy` wrapper, never the binary directly:
 **Key Directories:**
 - `src/` - Extension source code: the plan, registry, generator, merge and analysis services, and the Drush commands in `src/Drush/Commands/`
 - `templates/` - Twig templates the generator renders into PHP files
-- `tests/src/` - PHPUnit tests (Unit/, Kernel/)
+- `tests/src/` - PHPUnit tests (Unit/, Kernel/, Functional/). The Functional tests run the real `drush` binary against a test site
 - `tests/fixtures/`, `tests/modules/`, `tests/src/Unit/Fixtures/` - Fixture config, test modules and fixture code the tests read
 - `docs/` - Module documentation: the manifest reference and the maintenance workflows
 - `skills/` - The AI agent skill that drives the Drush commands

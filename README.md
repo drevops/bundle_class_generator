@@ -82,25 +82,25 @@ Each class declares its own copy of `getSubtitle()`, and the 2 classes share onl
 The generator puts the methods of a shared field in an interface and a trait, together called a concept. With `field_subtitle` grouped into a `Subtitle` concept, `drush bcg:diagram` draws the generated classes:
 
 ```text
-Drupal\site_entity\Entity\Node\Article (node.article)
-|-- extends Drupal\site_entity\Entity\Node\AbstractNode
+Drupal\yoursite_entity\Entity\Node\Article (node.article)
+|-- extends Drupal\yoursite_entity\Entity\Node\AbstractNode
 |-- implements
-|   |-- Drupal\site_entity\Entity\Node\NodeInterface
-|   `-- Drupal\site_entity\Entity\Node\SubtitleFieldInterface
-`-- uses traits from site_entity
-    |-- Drupal\site_entity\Entity\Node\SubtitleFieldTrait
-    |-- Drupal\site_entity\Entity\BundleGuardTrait
-    `-- Drupal\site_entity\Entity\FieldTrait
+|   |-- Drupal\yoursite_entity\Entity\Node\NodeInterface
+|   `-- Drupal\yoursite_entity\Entity\Node\SubtitleFieldInterface
+`-- uses traits from yoursite_entity
+    |-- Drupal\yoursite_entity\Entity\Node\SubtitleFieldTrait
+    |-- Drupal\yoursite_entity\Entity\BundleGuardTrait
+    `-- Drupal\yoursite_entity\Entity\FieldTrait
 
-Drupal\site_entity\Entity\Node\Event (node.event)
-|-- extends Drupal\site_entity\Entity\Node\AbstractNode
+Drupal\yoursite_entity\Entity\Node\Event (node.event)
+|-- extends Drupal\yoursite_entity\Entity\Node\AbstractNode
 |-- implements
-|   |-- Drupal\site_entity\Entity\Node\NodeInterface
-|   `-- Drupal\site_entity\Entity\Node\SubtitleFieldInterface
-`-- uses traits from site_entity
-    |-- Drupal\site_entity\Entity\Node\SubtitleFieldTrait
-    |-- Drupal\site_entity\Entity\BundleGuardTrait
-    `-- Drupal\site_entity\Entity\FieldTrait
+|   |-- Drupal\yoursite_entity\Entity\Node\NodeInterface
+|   `-- Drupal\yoursite_entity\Entity\Node\SubtitleFieldInterface
+`-- uses traits from yoursite_entity
+    |-- Drupal\yoursite_entity\Entity\Node\SubtitleFieldTrait
+    |-- Drupal\yoursite_entity\Entity\BundleGuardTrait
+    `-- Drupal\yoursite_entity\Entity\FieldTrait
 ```
 
 `AbstractNode` extends core's `Node` class. `SubtitleFieldTrait` adds `getSubtitle()` and `setSubtitle()` to both classes. `Article` adds `getTags()` and `setTags()`, and `Event` adds `getVenue()` and `setVenue()`.
@@ -109,8 +109,8 @@ Code that reads the subtitle checks 1 interface, which every bundle with `field_
 
 ```php
 use Drupal\node\Entity\Node;
-use Drupal\site_entity\Entity\Node\Event;
-use Drupal\site_entity\Entity\Node\SubtitleFieldInterface;
+use Drupal\yoursite_entity\Entity\Node\Event;
+use Drupal\yoursite_entity\Entity\Node\SubtitleFieldInterface;
 
 $node = Node::load($nid);
 
@@ -155,16 +155,22 @@ drush pm:install bundle_class_generator
 
 ## Post-installation
 
-1. Ask your AI agent to generate the bundle classes with the skill that ships with the module. Name the module that receives the classes, such as `site_entity`:
+1. Write a draft plan into the module that receives the classes, such as `yoursite_entity`:
+
+    ```bash
+    drush bcg:plan yoursite_entity
+    ```
+
+    The command reads your fields and writes `bundle_class_generator.manifest.yml` in the root of `yoursite_entity`. Each group of fields that sit on the same 2 or more bundles becomes a concept named after its first field, and every other field gets a plain method.
+
+2. Edit the draft: rename the concepts, adjust the groupings and exclude fields that need no accessor. Ask your AI agent to do it with the skill that ships with the module:
 
     ```text
-    Generate bundle classes for the node bundles into the site_entity module.
+    Edit the bundle class plan of the yoursite_entity module.
     Follow web/modules/contrib/bundle_class_generator/skills/convert-consumer-drupal-bundle-classes/SKILL.md.
     ```
 
-    The agent reads your fields with `drush bcg:fields --groups` and writes the plan into `bundle_class_generator.manifest.yml` in the root of `site_entity`. It groups the fields that several bundles share into concepts and runs `drush bcg:validate` until the plan passes.
-
-2. Review the changes the agent shows you, and answer its questions about concept names and borderline groupings. After you approve, the agent writes the classes with `drush bcg:generate` and rebuilds the caches.
+    The agent runs `drush bcg:validate` until the plan passes, shows you the changes and asks about concept names and borderline groupings. After you approve, it writes the classes with `drush bcg:generate` and rebuilds the caches.
 
 3. Confirm that the code matches the manifest:
 
@@ -174,7 +180,7 @@ drush pm:install bundle_class_generator
 
     The command prints `All ... files are current.` and exits with code 0. It exits with code 2 when a file or manifest would change.
 
-A module with a manifest is called a layer. To edit its plan yourself, see [The manifest](docs/manifest.md), which lists the keys that set concepts, method names, exclusions and how a layer registers its classes. `bcg:validate` reports an error for each field that 2 or more bundles carry until the field belongs to a concept or sits in `exclude`.
+A module with a manifest is called a layer. To edit its plan yourself, see [The manifest](docs/manifest.md), which lists the keys that set concepts, method names, exclusions and how a layer registers its classes. Then run `drush bcg:validate`, `drush bcg:generate` and `drush cr`. `bcg:validate` reports an error for each field that 2 or more bundles carry until the field belongs to a concept or sits in `exclude`.
 
 ### How the generated code fits together
 
@@ -183,13 +189,13 @@ The generator decides how to read a field by how many bundles carry it:
 - A field that 2 or more bundles carry belongs to a concept. `<Concept>FieldInterface` declares the getters and setters, and `<Concept>FieldTrait` implements them for 1 entity type. A bundle that carries every field of a concept implements its interface and uses its trait.
 - A field that only 1 bundle carries gets a plain getter and setter on that bundle's class.
 
-For the [use case](#use-case), the agent writes this manifest, which groups `field_subtitle` into a `Subtitle` concept:
+For the [use case](#use-case), `drush bcg:plan yoursite_entity` writes this plan, which groups `field_subtitle` into a `Subtitle` concept:
 
 ```yaml
-format: 1
 plan:
   scheme: concept_trait
   source: site
+  registration: attribute
   entity_types:
     node:
       prefixes:
@@ -236,6 +242,7 @@ Run `drush help <command>` for every option. The following table lists the comma
 | Command | Does |
 |---|---|
 | `bcg:fields` | Lists every field on every bundle, from the site or a config directory. `--groups` adds the fields that share the same bundles |
+| `bcg:plan` | Writes the manifest of a module, with a draft plan read from the fields |
 | `bcg:export` | Writes the manifest of a module, with the plan rebuilt from its code |
 | `bcg:validate` | Checks the manifests and the plan of each chain of layers against the fields |
 | `bcg:generate` | Writes the files of the plans and updates the manifests. `--check` exits with code 2 when a file or manifest would change |

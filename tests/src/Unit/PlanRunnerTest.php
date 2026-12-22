@@ -18,6 +18,8 @@ use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\Extension\ModuleExtensionList;
 use Drupal\Tests\bundle_class_generator\Unit\Fixtures\TestExtension;
+use Drupal\Tests\bundle_class_generator\Unit\Traits\PlanFixtureTrait;
+use Drupal\taxonomy\TermInterface;
 use Drupal\Tests\UnitTestCase;
 use org\bovigo\vfs\vfsStream;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -30,6 +32,8 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(PlanRunner::class)]
 #[Group('bundle_class_generator')]
 class PlanRunnerTest extends UnitTestCase {
+
+  use PlanFixtureTrait;
 
   /**
    * Tests validating without manifests.
@@ -48,7 +52,7 @@ class PlanRunnerTest extends UnitTestCase {
    * Data provider for testValidateWithoutManifests.
    */
   public static function dataProviderValidateWithoutManifests(): \Iterator {
-    yield 'every chain' => [[], 'No module has a bundle_class_generator.manifest.yml. Run "drush bcg:export MODULE" to create one.'];
+    yield 'every chain' => [[], 'No module has a bundle_class_generator.manifest.yml. Run "drush bcg:plan MODULE" to create one, or "drush bcg:export MODULE" for a module that holds bundle classes.'];
     yield 'a named module' => [['site_entity'], 'Module site_entity has no bundle_class_generator.manifest.yml.'];
   }
 
@@ -58,7 +62,7 @@ class PlanRunnerTest extends UnitTestCase {
   public function testCompareWithoutManifests(): void {
     // Assert.
     $this->expectException(PlanException::class);
-    $this->expectExceptionMessage('No module has a bundle_class_generator.manifest.yml. Run "drush bcg:export MODULE" to create one.');
+    $this->expectExceptionMessage('No module has a bundle_class_generator.manifest.yml. Run "drush bcg:plan MODULE" to create one, or "drush bcg:export MODULE" for a module that holds bundle classes.');
 
     // Act.
     $this->createRunner()->compare();
@@ -98,17 +102,131 @@ class PlanRunnerTest extends UnitTestCase {
   }
 
   /**
+   * Tests drafting a layer on top of an upstream layer.
+   */
+  public function testDraft(): void {
+    // Prepare.
+    $topics = self::field('node.field_topics', 'entity_reference', ['article'], -1, TermInterface::class);
+    $upstream = self::registry([self::nodeType()], [
+      self::field('node.field_subtitle', 'string', ['article', 'event']),
+      self::field('node.field_teaser', 'string', ['article']),
+      $topics,
+    ]);
+    $site = self::registry([self::nodeType()], [
+      self::field('node.field_subtitle', 'string', ['article', 'event']),
+      self::field('node.field_teaser', 'string', ['article']),
+      $topics,
+      self::field('node.teaser', 'string', ['event']),
+      self::field('node.topic_ids', 'string', ['event']),
+      self::field('node.field_venue', 'string', ['event']),
+    ]);
+    $source = $this->createMock(FieldSourceInterface::class);
+    // The draft reads the upstream source, then the site source, and then
+    // both again to resolve the chain.
+    $source->method('read')->willReturnOnConsecutiveCalls($upstream, $site, $upstream, $site);
+    $runner = $this->createRunner($this->draftProject(FALSE), 'vfs://root', $source);
+
+    // Act.
+    $draft = $runner->draft('site', ['entity_types' => ['node']]);
+
+    // Assert.
+    $this->assertSame([], $draft['errors']);
+    $this->assertSame('created', $draft['file']->status);
+    $manifest = Yaml::decode($draft['file']->new);
+    $this->assertNull($manifest['generated_at'], 'A draft precedes the first generation.');
+    $plan = $manifest['plan'];
+    $this->assertSame(['node' => []], $plan['entity_types']);
+    $this->assertSame([], $plan['concepts'] ?? [], 'Fields the upstream layer owns get no concept.');
+    $this->assertSame(['teaser' => 'TeaserField', 'topic_ids' => 'TopicIdsField'], $plan['method_names'], 'A method or ID getter the upstream layer generates is not reused.');
+  }
+
+  /**
+   * Tests the problems that stop a draft.
+   *
+   * @param bool $site_manifest
+   *   Whether the site module already has a manifest.
+   * @param string $module
+   *   The module to draft.
+   * @param string $message
+   *   The expected error.
+   */
+  #[DataProvider('dataProviderDraftErrors')]
+  public function testDraftErrors(bool $site_manifest, string $module, string $message): void {
+    // Prepare.
+    $source = $this->createMock(FieldSourceInterface::class);
+    $source->method('read')->willThrowException(new \RuntimeException('[TEST] Cannot read the source.'));
+    $runner = $this->createRunner($this->draftProject($site_manifest), 'vfs://root', $source);
+
+    // Assert.
+    $this->expectException(PlanException::class);
+    $this->expectExceptionMessage($message);
+
+    // Act.
+    $runner->draft($module, ['entity_types' => ['node']]);
+  }
+
+  /**
+   * Data provider for testDraftErrors.
+   */
+  public static function dataProviderDraftErrors(): \Iterator {
+    yield 'unknown module' => [FALSE, 'missing', 'Module missing does not exist.'];
+    yield 'existing manifest' => [TRUE, 'site', 'Module site already has a bundle_class_generator.manifest.yml. Edit its plan section, or add --force to replace it with a new draft.'];
+    yield 'unreadable upstream source' => [FALSE, 'site', '[TEST] Cannot read the source.'];
+    yield 'unreadable source' => [FALSE, 'upstream_free', '[TEST] Cannot read the source.'];
+  }
+
+  /**
+   * Builds a project with an upstream layer and a site module above it.
+   *
+   * @param bool $site_manifest
+   *   Whether the site module has a manifest too.
+   *
+   * @return array<string, \Drupal\Core\Extension\Extension>
+   *   The modules, keyed by name.
+   */
+  protected function draftProject(bool $site_manifest): array {
+    $files = [];
+    $manifest = static fn(array $plan): string => Yaml::encode(['format' => 1, 'generated_at' => '2026-01-01T00:00:00Z', 'plan' => $plan, 'files' => $files, 'checksum' => ManifestRepository::checksum($files)]);
+    $upstream_plan = ['scheme' => 'concept_trait', 'source' => 'site', 'entity_types' => ['node' => ['prefixes' => ['field_']]], 'concepts' => ['Subtitle' => ['scope' => 'node', 'methods' => ['Subtitle' => ['node' => 'field_subtitle']]]], 'id_getters' => ['field_topics' => 'TopicIds']];
+    $site = ['site.info.yml' => ''];
+
+    if ($site_manifest) {
+      $site[Manifest::FILENAME] = $manifest(['scheme' => 'concept_trait', 'source' => 'site', 'entity_types' => ['node' => []]]);
+    }
+
+    vfsStream::setup('root', NULL, [
+      'modules' => [
+        'upstream' => ['upstream.info.yml' => '', Manifest::FILENAME => $manifest($upstream_plan)],
+        'site' => $site,
+        'upstream_free' => ['upstream_free.info.yml' => ''],
+      ],
+    ]);
+    $extensions = [];
+
+    foreach (['upstream' => [], 'site' => ['upstream'], 'upstream_free' => []] as $module => $requires) {
+      $extensions[$module] = new TestExtension('vfs://root', 'module', 'modules/' . $module . '/' . $module . '.info.yml');
+      $extensions[$module]->requires = array_fill_keys($requires, TRUE);
+    }
+
+    return $extensions;
+  }
+
+  /**
    * Creates a runner over a project, by default one without manifests.
    *
    * @param array<string, \Drupal\Core\Extension\Extension> $extensions
    *   The modules, keyed by name.
    * @param string $root
    *   The Drupal root.
+   * @param \Drupal\bundle_class_generator\Registry\FieldSourceInterface|null $source
+   *   The source of the active site's fields.
    */
-  protected function createRunner(array $extensions = [], string $root = '/[TEST] root'): PlanRunner {
+  protected function createRunner(array $extensions = [], string $root = '/[TEST] root', ?FieldSourceInterface $source = NULL): PlanRunner {
     $module_list = $this->createMock(ModuleExtensionList::class);
     $module_list->method('getList')->willReturn($extensions);
-    $registry_factory = new RegistryFactory($this->createMock(EntityTypeResolverInterface::class), $this->createMock(FieldSourceInterface::class), $root);
+    $module_list->method('exists')->willReturnCallback(static fn(string $module): bool => isset($extensions[$module]));
+    $module_list->method('getPath')->willReturnCallback(static fn(string $module): string => $extensions[$module]->getPath());
+    $registry_factory = new RegistryFactory($this->createMock(EntityTypeResolverInterface::class), $source ?? $this->createMock(FieldSourceInterface::class), $root);
     $repository = new ManifestRepository($module_list, $root, $this->createMock(TimeInterface::class));
 
     return new PlanRunner($module_list, $registry_factory, new PlanExporter(), new Generator(), new ConceptTraitScheme(), $repository, $root);

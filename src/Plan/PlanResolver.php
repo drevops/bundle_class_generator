@@ -165,6 +165,12 @@ final class PlanResolver {
         $this->errors[] = sprintf('%s gets the class %s, which layer %s generates for entity type %s. Give the bundle another "class" under "bundles" in layer %s.', $bundle->bundle->key(), $bundle->className, $layer->module, $entity_type_id, $layer->module);
       }
 
+      foreach (self::conceptClassNames($layer, $entity_type_id) as $concept_name => $names) {
+        if (in_array(strtolower($bundle->className), $names, TRUE)) {
+          $this->errors[] = sprintf('%s gets the class %s, which concept %s generates for entity type %s. Give the bundle another "class" under "bundles" in layer %s.', $bundle->bundle->key(), $bundle->className, $concept_name, $entity_type_id, $layer->module);
+        }
+      }
+
       $by_class[$entity_type_id . '.' . strtolower($bundle->className)][] = $bundle;
     }
 
@@ -173,6 +179,41 @@ final class PlanResolver {
         $this->errors[] = sprintf('%s get the same class %s. Give all but 1 of them another "class" under "bundles" in layer %s.', implode(' and ', array_map(static fn(ResolvedBundle $bundle): string => $bundle->bundle->key(), $same)), $same[0]->className, $layer->module);
       }
     }
+  }
+
+  /**
+   * Lists the names a layer's concepts generate in an entity type namespace.
+   *
+   * A concept trait goes into the namespace of each entity type the concept
+   * maps, and the interface of a concept scoped to the entity type goes into
+   * the same namespace.
+   *
+   * @param \Drupal\bundle_class_generator\Plan\Layer $layer
+   *   The layer.
+   * @param string $entity_type_id
+   *   The entity type.
+   *
+   * @return array<string, list<string>>
+   *   The lowercase names, keyed by concept name.
+   */
+  protected static function conceptClassNames(Layer $layer, string $entity_type_id): array {
+    $names = [];
+
+    foreach ($layer->concepts as $name => $concept) {
+      $entity_type_ids = array_merge(...array_values(array_map(array_keys(...), $concept->methods)) ?: [[]]);
+
+      if (!in_array($entity_type_id, $entity_type_ids, TRUE)) {
+        continue;
+      }
+
+      $names[$name] = [strtolower($name . 'FieldTrait')];
+
+      if ($concept->scope === $entity_type_id) {
+        $names[$name][] = strtolower($name . 'FieldInterface');
+      }
+    }
+
+    return $names;
   }
 
   /**

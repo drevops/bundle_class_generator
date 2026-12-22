@@ -213,7 +213,7 @@ class ManifestRepositoryTest extends UnitTestCase {
     // Assert.
     $this->assertSame('upstream', $manifest->module);
     $this->expectException(PlanException::class);
-    $this->expectExceptionMessage('Module site has no bundle_class_generator.manifest.yml. Run "drush bcg:export site" to create one.');
+    $this->expectExceptionMessage('Module site has no bundle_class_generator.manifest.yml. Run "drush bcg:plan site" to create one, or "drush bcg:export site" for a module that holds bundle classes.');
     $repository->get('site');
   }
 
@@ -260,7 +260,7 @@ class ManifestRepositoryTest extends UnitTestCase {
    * Data provider for testPlanInvalid.
    */
   public static function dataProviderPlanInvalid(): \Iterator {
-    yield 'no manifest' => [[], 'No module has a bundle_class_generator.manifest.yml. Run "drush bcg:export MODULE" to create one.'];
+    yield 'no manifest' => [[], 'No module has a bundle_class_generator.manifest.yml. Run "drush bcg:plan MODULE" to create one, or "drush bcg:export MODULE" for a module that holds bundle classes.'];
     yield 'different schemes' => [['upstream' => self::plan(), 'site' => ['scheme' => 'other'] + self::plan()], 'The manifests name different schemes: concept_trait, other. Use 1 scheme for every layer.'];
   }
 

@@ -11,7 +11,7 @@ Every Bash call is 1 simple command. Run Drush through the project's own wrapper
 
 ## Inputs
 
-- Modules: the layer modules, such as `base_entity,site_entity`. Each layer module holds a `bundle_class_generator.manifest.yml` in its root. The plan lives in its `plan` section, and the generator owns every other key.
+- Modules: the layer modules, such as `base_entity,yoursite_entity`. Each layer module holds a `bundle_class_generator.manifest.yml` in its root. The plan lives in its `plan` section, and the generator owns every other key.
 - Workflow: how the project treats generated code, as `docs/workflows.md` in the `bundle_class_generator` module describes. Use the project's documented choice. When it has none, ask the human in Phase 3.
   - Generate and consume: run every `bcg:generate` with `--modified=fail`.
   - Scaffold and own: run every `bcg:generate` with `--missing=keep-deleted`.
@@ -28,13 +28,13 @@ Spawn these agents in 1 message. Each writes its result to `.artifacts/tmp/bcg/`
 
 1. **Registry agent.** Runs `drush bcg:fields --groups --format=json` for the site, and `drush bcg:fields --source=dir --dir=<source_dir> --groups --format=json` for each layer whose plan reads a directory. Writes `registry-<module>.json`.
 2. **Code agent.** Runs `drush bcg:coverage --format=json`, `drush bcg:diagram --methods` and `drush bcg:status --format=json`. Writes `coverage.json`, `diagram.txt` and `status.json`. Lists every class that claims a bundle and that no manifest's `files` section records, and every `modified`, `conflict` and `custom` member.
-3. **Plan agent.** Copies the `plan` section of each existing manifest to `current-<module>.plan.yml`. For a module with bundle classes and no manifest, it runs `drush bcg:export <module>` with `--source-dir`, `--entity-types`, `--exclude` and `--manual` as the code requires. For a new module, it writes a manifest that holds only `format: 1` and a `plan` section.
+3. **Plan agent.** Copies the `plan` section of each existing manifest to `current-<module>.plan.yml`. For a module with bundle classes and no manifest, it runs `drush bcg:export <module>` with `--source-dir`, `--entity-types`, `--exclude` and `--manual` as the code requires. For a new module, it runs `drush bcg:plan <module>` with `--source-dir`, `--entity-types` and `--exclude` as the layer requires. When `bcg:plan` finds no field to draft because lower layers own every field, it writes a manifest that holds only `format: 1` and a `plan` section listing the entity types. Either way it records the manifest in `created.txt`.
 
 Detect the mode from the code agent's result.
 
 ## Phase 2: Plan (1 agent, strongest model)
 
-Give 1 agent the registries, the coverage, the diagram, the status and the current plans. It edits the `plan` section of each manifest in place by these rules, and leaves the other keys alone:
+Give 1 agent the registries, the coverage, the diagram, the status and the current plans. It edits the `plan` section of each manifest in place by these rules, and leaves the other keys alone. A drafted plan groups fields by the bundles they sit on and names each concept after its first field. The agent renames concepts, merges or splits groups and adds exclusions:
 
 - A field more than 1 bundle carries belongs to a concept. A field 1 bundle carries becomes a plain method.
 - Fields that always sit on the same bundles and mean 1 thing share a concept, such as the banner's type, theme, background, featured image and blend mode.

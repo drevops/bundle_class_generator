@@ -121,6 +121,7 @@ webform
 webroot
 yournamespace
 yourproject
+yoursite
 yoyodyne
 zizmor
 zizmorcore
