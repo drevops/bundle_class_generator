@@ -65,6 +65,7 @@ class ConfigDirectoryFieldSourceTest extends UnitTestCase {
       "node.type.invalid\xff.yml" => ['name' => '[TEST] Invalid UTF-8'],
       'README.txt' => 'ignored',
     ]);
+    $this->assertSame([], array_diff(["node.type.bad\e[2K.yml", "node.type.newline.yml\n", "node.type.invalid\xff.yml"], scandir($directory) ?: []), 'The fixture holds the file names the source skips.');
     $source = new ConfigDirectoryFieldSource($directory, $this->resolver());
 
     // Act.
