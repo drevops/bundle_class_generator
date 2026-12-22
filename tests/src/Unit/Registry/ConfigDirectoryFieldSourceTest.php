@@ -60,6 +60,9 @@ class ConfigDirectoryFieldSourceTest extends UnitTestCase {
       'field.field.node.page.field_legacy.yml' => ['label' => '[TEST] Legacy'],
       'field.storage.node.field_subtitle.yml' => ['type' => 'string'],
       'field.field.node.page.field_subtitle.old.yml' => ['label' => '[TEST] Old subtitle'],
+      "node.type.bad\e[2K.yml" => ['name' => '[TEST] Control character'],
+      "node.type.newline.yml\n" => ['name' => '[TEST] Newline'],
+      "node.type.invalid\xff.yml" => ['name' => '[TEST] Invalid UTF-8'],
       'README.txt' => 'ignored',
     ]);
     $source = new ConfigDirectoryFieldSource($directory, $this->resolver());
@@ -150,6 +153,32 @@ class ConfigDirectoryFieldSourceTest extends UnitTestCase {
     finally {
       restore_error_handler();
     }
+  }
+
+  /**
+   * Tests a config file that is not plain YAML.
+   */
+  #[DataProvider('dataProviderReadInvalidYaml')]
+  public function testReadInvalidYaml(string $yaml): void {
+    // Prepare.
+    $directory = $this->fixture([]);
+    file_put_contents($directory . '/node.type.page.yml', $yaml);
+    $source = new ConfigDirectoryFieldSource($directory, $this->resolver());
+
+    // Assert.
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage(sprintf('The config file %s/node.type.page.yml is not valid YAML: ', $directory));
+
+    // Act.
+    $source->read(['node']);
+  }
+
+  /**
+   * Data provider for testReadInvalidYaml.
+   */
+  public static function dataProviderReadInvalidYaml(): \Iterator {
+    yield 'syntax error' => ["name: [\n"];
+    yield 'PHP constant' => ["name: !php/const PHP_OS\n"];
   }
 
   /**

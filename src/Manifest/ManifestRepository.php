@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace Drupal\bundle_class_generator\Manifest;
 
+use Drupal\bundle_class_generator\Generator\LinkGuard;
 use Drupal\bundle_class_generator\Plan\Plan;
 use Drupal\bundle_class_generator\Plan\PlanException;
 use Drupal\bundle_class_generator\Plan\PlanLoader;
+use Drupal\bundle_class_generator\Registry\PlainYaml;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Component\Serialization\Exception\InvalidDataTypeException;
 use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\Extension\ModuleExtensionList;
+use Symfony\Component\Filesystem\Exception\IOException;
 
 /**
  * Finds, reads and writes the manifests of every module in the project.
@@ -72,7 +75,8 @@ final class ManifestRepository {
    *   The manifests, keyed by module.
    *
    * @throws \Drupal\bundle_class_generator\Plan\PlanException
-   *   When the manifest of any other module is invalid.
+   *   When the manifest of any other module is invalid, or any manifest is a
+   *   symbolic link.
    */
   public function read(array $lenient = []): array {
     $manifests = [];
@@ -82,6 +86,14 @@ final class ManifestRepository {
       $directory = $this->root . '/' . $extension->getPath();
 
       if (!is_file($directory . '/' . Manifest::FILENAME)) {
+        continue;
+      }
+
+      try {
+        LinkGuard::check($directory, Manifest::FILENAME);
+      }
+      catch (IOException $exception) {
+        $errors[] = $exception->getMessage();
         continue;
       }
 
@@ -240,7 +252,7 @@ final class ManifestRepository {
     $label = $module . '/' . Manifest::FILENAME;
 
     try {
-      $data = Yaml::decode($yaml);
+      $data = PlainYaml::decode($yaml);
     }
     catch (InvalidDataTypeException $exception) {
       throw new PlanException([sprintf('%s is not valid YAML: %s', $label, $exception->getMessage())]);
@@ -266,6 +278,13 @@ final class ManifestRepository {
       // outside the module directory.
       if (preg_match('/^[a-z]:/i', $path) === 1 || array_intersect(preg_split('#[/\\\\]#', $path) ?: [], ['', '.', '..']) !== []) {
         $errors[] = sprintf('%s records "%s", which is not a relative path inside the module directory.', $label, $path);
+        continue;
+      }
+
+      // The generator writes nowhere else, so a run must not delete a file
+      // that a record names elsewhere in the module.
+      if (preg_match('#^(src|tests/src/Unit)/[^\\\\\p{C}]+\.php$#Du', $path) !== 1) {
+        $errors[] = sprintf('%s records "%s", which is not a PHP file under src/ or tests/src/Unit/.', $label, $path);
         continue;
       }
 

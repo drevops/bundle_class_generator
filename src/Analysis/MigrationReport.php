@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bundle_class_generator\Analysis;
 
+use Drupal\bundle_class_generator\Generator\LinkGuard;
 use Drupal\bundle_class_generator\Manifest\ManifestRepository;
 use Drupal\bundle_class_generator\Registry\EntityTypeResolverInterface;
 
@@ -52,6 +53,8 @@ final class MigrationReport {
    *   entity type does not exist.
    * @throws \Drupal\bundle_class_generator\Plan\PlanException
    *   When the module has no manifest or a manifest is invalid.
+   * @throws \Symfony\Component\Filesystem\Exception\IOException
+   *   When a recorded path passes through a symbolic link.
    */
   public function build(string $module, array $entity_type_ids, array $bundles): array {
     $this->sources = NULL;
@@ -276,23 +279,87 @@ final class MigrationReport {
       return $this->sources;
     }
 
-    $this->sources = [];
+    $paths = [];
+    $visited = [];
 
     foreach (self::CALL_SITE_DIRECTORIES as $directory) {
-      if (!is_dir($this->root . '/' . $directory)) {
-        continue;
-      }
-
-      $filter = new \RecursiveCallbackFilterIterator(new \RecursiveDirectoryIterator($this->root . '/' . $directory, \FilesystemIterator::SKIP_DOTS | \FilesystemIterator::FOLLOW_SYMLINKS), static fn(\SplFileInfo $file): bool => $file->isDir() ? $file->getFilename() !== 'node_modules' : preg_match('/\.(php|module|inc|theme|install)$/', $file->getFilename()) === 1);
-
-      foreach (new \RecursiveIteratorIterator($filter) as $file) {
-        $this->sources[(string) $file->getPathname()] = file((string) $file->getPathname()) ?: [];
+      if (is_dir($this->root . '/' . $directory)) {
+        $this->collectSources($this->root . '/' . $directory, NULL, $paths, $visited);
       }
     }
 
-    ksort($this->sources);
+    sort($paths);
+    $this->sources = [];
+
+    foreach ($paths as $path) {
+      $this->sources[$path] = file($path) ?: [];
+    }
 
     return $this->sources;
+  }
+
+  /**
+   * Collects the paths of the PHP sources below a directory.
+   *
+   * A link outside an extension is followed only to an extension directory.
+   * A link inside an extension is followed only to an entry of the directory
+   * that holds the extension's real info file, so an extension whose entries
+   * are linked 1 by 1 is still read.
+   *
+   * @param string $directory
+   *   The directory.
+   * @param string|null $source
+   *   The real directory of the enclosing extension's info file, or NULL
+   *   outside an extension.
+   * @param list<string> $paths
+   *   The paths found so far.
+   * @param array<string, true> $visited
+   *   The real directories already read, so a link to a parent ends the walk.
+   */
+  protected function collectSources(string $directory, ?string $source, array &$paths, array &$visited): void {
+    $real = (string) realpath($directory);
+
+    if (isset($visited[$real])) {
+      return;
+    }
+
+    $visited[$real] = TRUE;
+    $source = $this->extensionSource($directory) ?? $source;
+
+    foreach (scandir($directory) ?: [] as $name) {
+      $path = $directory . '/' . $name;
+
+      if (in_array($name, ['.', '..', 'node_modules'], TRUE)) {
+        continue;
+      }
+
+      if (is_link($path) && ($source === NULL ? $this->extensionSource($path) === NULL : dirname((string) realpath($path)) !== $source)) {
+        continue;
+      }
+
+      if (is_dir($path)) {
+        $this->collectSources($path, $source, $paths, $visited);
+      }
+      elseif (is_file($path) && preg_match('/\.(php|module|inc|theme|install)$/D', $name) === 1) {
+        $paths[] = $path;
+      }
+    }
+  }
+
+  /**
+   * Finds the real directory of the info file an extension directory holds.
+   *
+   * @return string|null
+   *   The directory, or NULL when the path is not an extension directory.
+   */
+  protected function extensionSource(string $path): ?string {
+    foreach (is_dir($path) ? (scandir($path) ?: []) : [] as $name) {
+      if (str_ends_with($name, '.info.yml') && is_file($path . '/' . $name)) {
+        return dirname((string) realpath($path . '/' . $name));
+      }
+    }
+
+    return NULL;
   }
 
   /**
@@ -347,12 +414,15 @@ final class MigrationReport {
    *
    * @throws \Drupal\bundle_class_generator\Plan\PlanException
    *   When the module has no manifest or a manifest is invalid.
+   * @throws \Symfony\Component\Filesystem\Exception\IOException
+   *   When a recorded path passes through a symbolic link.
    */
   protected function generatedClasses(string $module): array {
     $manifest = $this->manifestRepository->get($module);
     $classes = [];
 
     foreach (array_keys($manifest->files) as $path) {
+      LinkGuard::check($manifest->directory, $path);
       $file = $manifest->directory . '/' . $path;
       $content = is_file($file) ? (string) file_get_contents($file) : '';
 

@@ -359,11 +359,11 @@ class ManifestRepositoryTest extends UnitTestCase {
     yield 'wrong format' => ["format: 2\nplan: {  }\n", [$label . ' has format 2. This generator reads format 1.']];
     yield 'plan not a mapping' => ["format: 1\nplan: text\n", [$label . ' has no "plan" mapping.']];
     yield 'bad records' => [
-      Yaml::encode(['format' => 1, 'plan' => [], 'files' => ['a.php' => 'text', 'b.php' => ['members' => []], 'c.php' => ['hash' => 'abc', 'members' => 'text']]]),
+      Yaml::encode(['format' => 1, 'plan' => [], 'files' => ['src/a.php' => 'text', 'src/b.php' => ['members' => []], 'src/c.php' => ['hash' => 'abc', 'members' => 'text']]]),
       [
-        $label . ' records a.php without a "hash" string and a "members" mapping.',
-        $label . ' records b.php without a "hash" string and a "members" mapping.',
-        $label . ' records c.php without a "hash" string and a "members" mapping.',
+        $label . ' records src/a.php without a "hash" string and a "members" mapping.',
+        $label . ' records src/b.php without a "hash" string and a "members" mapping.',
+        $label . ' records src/c.php without a "hash" string and a "members" mapping.',
       ],
     ];
 
@@ -373,6 +373,23 @@ class ManifestRepositoryTest extends UnitTestCase {
       Yaml::encode(['format' => 1, 'plan' => [], 'files' => array_fill_keys($paths, $record) + ['src/Entity/Node/Story.php' => $record]]),
       array_map(static fn(string $path): string => sprintf('%s records "%s", which is not a relative path inside the module directory.', $label, $path), $paths),
     ];
+
+    $paths = ['ct.module', 'README.md', 'config/install/a.yml', 'src/notes.txt', 'src.php', 'tests/src/Kernel/ATest.php', 'src\\Linked\\A.php', 'src/a\\b.php', "src/A\e[2K.php", "src/A.php\n"];
+    yield 'paths the generator never writes' => [
+      Yaml::encode(['format' => 1, 'plan' => [], 'files' => array_fill_keys($paths, $record) + ['tests/src/Unit/ATest.php' => $record]]),
+      array_map(static fn(string $path): string => sprintf('%s records "%s", which is not a PHP file under src/ or tests/src/Unit/.', $label, $path), $paths),
+    ];  }
+
+  /**
+   * Tests a manifest cannot read a PHP constant.
+   */
+  public function testDecodeConstant(): void {
+    // Assert.
+    $this->expectException(PlanException::class);
+    $this->expectExceptionMessage('upstream/bundle_class_generator.manifest.yml is not valid YAML: ');
+
+    // Act.
+    $this->repository([])->decode('upstream', '/upstream', "format: 1\nplan:\n  source_dir: !php/const PHP_OS\n");
   }
 
   /**

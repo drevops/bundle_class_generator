@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bundle_class_generator\Registry;
 
-use Drupal\Component\Serialization\Yaml;
+use Drupal\Component\Serialization\Exception\InvalidDataTypeException;
 
 /**
  * Reads bundles and fields from exported or shipped configuration files.
@@ -26,6 +26,9 @@ final readonly class ConfigDirectoryFieldSource implements FieldSourceInterface 
       throw new \RuntimeException(sprintf('Cannot read the config directory %s.', $this->directory));
     }
 
+    // File names hold machine names that reach the terminal, and no machine
+    // name holds a control character.
+    $names = array_values(array_filter($names, static fn(string $name): bool => preg_match('/\p{C}/u', $name) === 0));
     $entity_types = [];
     $bundles = [];
     $fields = [];
@@ -149,7 +152,7 @@ final readonly class ConfigDirectoryFieldSource implements FieldSourceInterface 
    *   The file paths.
    */
   protected function matching(array $names, string $pattern): array {
-    $regex = '/^' . str_replace('\\*', '[^.]+', preg_quote($pattern, '/')) . '$/';
+    $regex = '/^' . str_replace('\\*', '[^.]+', preg_quote($pattern, '/')) . '$/D';
     $matches = preg_grep($regex, $names) ?: [];
     sort($matches);
 
@@ -163,16 +166,25 @@ final readonly class ConfigDirectoryFieldSource implements FieldSourceInterface 
    *   The parsed data, or an empty array when the file holds no mapping.
    *
    * @throws \RuntimeException
-   *   When the file cannot be read.
+   *   When the file is a symbolic link, cannot be read or is not valid YAML.
    */
   protected function yaml(string $file): array {
+    if (is_link($file)) {
+      throw new \RuntimeException(sprintf('The config file %s is a symbolic link. Replace it with a real file.', $file));
+    }
+
     $contents = file_get_contents($file);
 
     if ($contents === FALSE) {
       throw new \RuntimeException(sprintf('Cannot read the config file %s.', $file));
     }
 
-    $data = Yaml::decode($contents);
+    try {
+      $data = PlainYaml::decode($contents);
+    }
+    catch (InvalidDataTypeException $exception) {
+      throw new \RuntimeException(sprintf('The config file %s is not valid YAML: %s', $file, $exception->getMessage()), 0, $exception);
+    }
 
     return is_array($data) ? $data : [];
   }

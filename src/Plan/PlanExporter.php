@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\bundle_class_generator\Plan;
 
 use Drupal\bundle_class_generator\Analysis\FieldReadParser;
+use Drupal\bundle_class_generator\Generator\LinkGuard;
 use Drupal\bundle_class_generator\Scheme\ConceptTraitScheme;
 use Drupal\Core\Entity\Attribute\Bundle;
 
@@ -39,6 +40,8 @@ final readonly class PlanExporter {
    *
    * @throws \Drupal\bundle_class_generator\Plan\PlanException
    *   When the module holds no bundle class or concept interface.
+   * @throws \Symfony\Component\Filesystem\Exception\IOException
+   *   When a path below the module directory is a symbolic link.
    */
   public function layer(string $module, string $path, array $settings): array {
     $namespace = is_string($settings['namespace'] ?? NULL) ? $settings['namespace'] : 'Drupal\\' . $module . '\\Entity';
@@ -157,15 +160,19 @@ final readonly class PlanExporter {
    *
    * @throws \Drupal\bundle_class_generator\Plan\PlanException
    *   When the namespace is outside the module.
+   * @throws \Symfony\Component\Filesystem\Exception\IOException
+   *   When a path below the module directory is a symbolic link.
    */
   protected function declarations(string $module, string $path, string $namespace): array {
     try {
-      $directory = $path . '/' . substr(ConceptTraitScheme::path($module, $namespace, 'X'), 0, -6);
+      $relative = substr(ConceptTraitScheme::path($module, $namespace, 'X'), 0, -6);
     }
     catch (\InvalidArgumentException $exception) {
       throw new PlanException([sprintf('%s Use a namespace under Drupal\\%s, such as Drupal\\%s\\Entity.', $exception->getMessage(), $module, $module)]);
     }
 
+    LinkGuard::check($path, $relative);
+    $directory = $path . '/' . $relative;
     $declarations = [];
 
     if (!is_dir($directory)) {
@@ -175,9 +182,16 @@ final readonly class PlanExporter {
     $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS));
 
     foreach ($iterator as $file) {
-      $content = (string) file_get_contents((string) $file->getPathname());
+      $pathname = (string) $file->getPathname();
+      LinkGuard::check($path, substr($pathname, strlen($path) + 1));
 
-      if (!str_ends_with((string) $file->getPathname(), '.php') || !preg_match('/^namespace ([^;]+);/m', $content, $ns) || !preg_match('/^(?:abstract |final )*(class|interface|trait) (\w+)/m', $content, $match)) {
+      if (!str_ends_with($pathname, '.php')) {
+        continue;
+      }
+
+      $content = (string) file_get_contents($pathname);
+
+      if (!preg_match('/^namespace ([^;]+);/m', $content, $ns) || !preg_match('/^(?:abstract |final )*(class|interface|trait) (\w+)/m', $content, $match)) {
         continue;
       }
 
