@@ -43,8 +43,8 @@ GitHub Actions test every push and pull request to `1.x`. A deploy workflow mirr
 
 ## Surfaces
 ### S1 Manifest and plan loading
-- paths: `src/Manifest/**`, `src/Plan/PlanLoader.php`, `src/Plan/Plan.php`, `src/Plan/Layer.php`, `src/Plan/Concept.php`, `src/Plan/Naming.php`, `src/Plan/PlanException.php`, `src/Plan/PlanExporter.php`
-- reached by: P1, P5
+- paths: `src/Manifest/**`, `src/Plan/PlanLoader.php`, `src/Plan/Plan.php`, `src/Plan/Layer.php`, `src/Plan/Concept.php`, `src/Plan/Naming.php`, `src/Plan/PlanException.php`, `src/Plan/PlanExporter.php`, `src/Plan/PlanDrafter.php`
+- reached by: P1, P2, P5
 - input: the YAML of `bundle_class_generator.manifest.yml` in every installed module that has one. It holds `format`, the `files` record of paths and hashes, `checksum` and the `plan`. The plan keys are `namespace`, `source`, `source_dir`, `registration`, `entity_types`, `bundle_prefixes`, `concepts`, `manual`, `id_getters`, `method_names`, `bundles` and `exclude`.
 - invariants:
   - I1 A recorded file path is relative, with no empty, `.` or `..` segment and no drive letter. A manifest that records any other path is rejected. Enforced: `src/Manifest/ManifestRepository.php` `decode()`.
@@ -52,6 +52,7 @@ GitHub Actions test every push and pull request to `1.x`. A deploy workflow mirr
   - I3 A bundle `class` is a PHP class name that isn't a reserved word. Concept names and concept method names match `^[A-Z][A-Za-z0-9]*$`. Enforced: `src/Plan/PlanLoader.php` `fromArray()`, `src/Plan/Naming.php` `isClassName()`.
   - I4 A manifest whose `checksum` doesn't match its `files` section is untrusted, so a run ignores its record and compares files with fresh renders. The checksum is a plain SHA-256 of `files`, so it detects hand edits and broken merges, not a forged record. Enforced: `src/Manifest/ManifestRepository.php` `decode()` and `checksum()`, `src/Manifest/Manifest.php` `records()`.
   - I5 `bcg:export` keeps a module's existing manifest unless the operator passes `--force`. Enforced: `src/PlanRunner.php` `export()`.
+  - I24 `bcg:draft` keeps a module's existing manifest unless the operator passes `--force`, and with `--force` keeps only the records that `Manifest::records()` trusts (I4). The drafted names come from P2 field and bundle names: a field name outside `[a-z0-9_]` goes only into `exclude`, and every drafted layer passes `PlanLoader::fromArray()` (I2, I3) before the manifest is built from the loaded plan. Enforced: `src/PlanRunner.php` `draft()`, `src/Plan/PlanDrafter.php` `isSupported()`, `src/Manifest/ManifestRepository.php` `plan()` and `build()`.
   - I23 A concept `description` is cleaned like a label (I6) when the plan is loaded, so it prints on 1 docblock line with no `*/`. Enforced: `src/Plan/PlanLoader.php` `fromArray()`.
 - sinks: plan values flow into the templates and file paths of S3. S3 retires and deletes the recorded paths.
 
@@ -80,7 +81,7 @@ GitHub Actions test every push and pull request to `1.x`. A deploy workflow mirr
 ### S4 Drush commands and reports
 - paths: `src/Drush/**`, `src/Analysis/**`, `bundle_class_generator.services.yml`, `bundle_class_generator.info.yml`
 - reached by: P5, and P1 through the code and manifests the commands read
-- input: command arguments and options. `bcg:export`, `bcg:migration`, `bcg:diagram` and `bcg:coverage` also read the classes of installed modules through reflection and `nikic/php-parser`.
+- input: command arguments and options. `bcg:draft` takes a module and `--source-dir`, `--entity-types`, `--exclude` and `--force`, and reads the fields of the site or a config directory and the manifests of lower layers. `bcg:export`, `bcg:migration`, `bcg:diagram` and `bcg:coverage` also read the classes of installed modules through reflection and `nikic/php-parser`.
 - invariants:
   - I14 The `bcg:*` Drush commands are the module's only entry point. The module ships no routing, permissions, menu, form or config schema file. Enforced: `src/Drush/Commands/BundleClassGeneratorCommands.php`, `bundle_class_generator.services.yml`.
   - I15 `bcg:generate` and `bcg:status` print a warning on stderr for every manifest whose record fails its checksum. `bcg:validate` reports it as an error. Enforced: `BundleClassGeneratorCommands::warnUntrusted()`, `src/PlanRunner.php` `validate()`.
