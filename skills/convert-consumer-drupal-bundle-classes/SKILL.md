@@ -31,7 +31,7 @@ A run is unattended when nobody can answer: the request says not to ask, the run
 
 Run these steps yourself, in order. Each command takes seconds.
 
-1. Copy every existing manifest to `.artifacts/tmp/bcg/original/<module>.manifest.yml`. The copies hold any edits the developer had not committed. Record in `.artifacts/tmp/bcg/original/created.txt` each manifest this run creates later.
+1. Copy every existing manifest to `.artifacts/tmp/bcg/original/<module>.manifest.yml`. The copies hold any edits the developer had not committed. Record in `.artifacts/tmp/bcg/original/created.txt` each module, manifest and trait this run creates before approval.
 2. Run `drush bcg:coverage --format=json` and write it to `coverage.json`. The `class` of each row names the class each bundle loads as.
 3. Detect the mode:
 
@@ -43,7 +43,7 @@ Run these steps yourself, in order. Each command takes seconds.
     | `convert` | A module without a manifest holds hand-written classes that claim bundles, in any other structure |
     | `new` | The target module holds no bundle classes and no manifest |
 
-    In `convert` mode, the target is a module without hand-written classes. Create it with an info file when it doesn't exist, and ask the human for its name, or name it `<site>_entity` in an unattended run.
+    In `convert` mode, the target is a module without hand-written classes. Create it with an info file when it doesn't exist, and record it in `created.txt`. Ask the human for its name, or name it `<site>_entity` in an unattended run.
 
 4. Run `drush bcg:fields --groups --format=json` and write it to `registry-site.json`. For each layer whose plan reads a directory, run `drush bcg:fields --source=dir --dir=<source_dir> --groups --format=json` and write `registry-<module>.json`.
 5. Run `drush bcg:diagram --methods` and write it to `diagram.txt`.
@@ -68,7 +68,7 @@ Edit the `plan` section of each manifest in place, and leave the other keys alon
 - Concept names are nouns that name every field of the concept, never bundle names. Rename a drafted name that names only 1 of its fields, such as `HeroCaption` for a hero image and caption, to `Hero`. Interfaces are `<Concept>FieldInterface`.
 - A method that would replace a core entity method gets a name that says what it reads. The draft adds the suffix `Field`, such as `TypeField` for `field_type`, so rename it in `method_names`, such as `field_type: EventType`. `Paragraph::getSummary()` exists, so a paragraph summary becomes `SummaryText`.
 - A field belongs to the lowest layer whose source ships it. A site bundle cloned from an upstream bundle composes the upstream concepts instead of copying them.
-- Logic that is not a plain getter or setter goes into a hand-written trait listed under the bundle's `<entity_type>.<bundle>` key, such as `bundles: { node.project: { traits: [ProjectStatusLabelTrait] } }`, never into generated code. A short trait name resolves to the namespace `<plan namespace>\<EntityType>`, such as `Drupal\yoursite_entity\Entity\Node`. Create the trait before you validate.
+- Logic that is not a plain getter or setter goes into a hand-written trait listed under the bundle's `<entity_type>.<bundle>` key, such as `bundles: { node.project: { traits: [ProjectStatusLabelTrait] } }`, never into generated code. A short trait name resolves to the namespace `<plan namespace>\<EntityType>`, such as `Drupal\yoursite_entity\Entity\Node`. Create the trait before you validate, and record it in `created.txt`.
 - A field that needs no accessor goes into the layer's `exclude` list.
 - In `refresh` mode, change only what the fields force, and keep every existing concept and method name. A new field joins an existing concept only when it means the same thing as that concept's fields. Otherwise it gets a concept of its own, even on the same bundles.
 - In `extend` mode, add only the trait and its entry under `bundles`.
@@ -86,7 +86,7 @@ Run `drush bcg:status --format=json` now if Phase 1 couldn't. Show the human:
 
 Apply the answers, validate again and repeat until the human approves. Only the `plan` sections and new hand-written traits change before approval.
 
-On rejection, copy each manifest back from `.artifacts/tmp/bcg/original/`, delete only the manifests listed in `created.txt` and the traits this run created, then delete `.artifacts/tmp/bcg/`. Tell the human which plans still fail `bcg:validate`, and stop.
+On rejection, copy each manifest back from `.artifacts/tmp/bcg/original/`, delete only the modules, manifests and traits listed in `created.txt`, then delete `.artifacts/tmp/bcg/`. Tell the human which plans still fail `bcg:validate`, and stop.
 
 ## Phase 4: Generate
 

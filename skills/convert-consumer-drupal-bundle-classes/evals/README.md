@@ -144,7 +144,7 @@ vendor/bin/drush bcg:generate --modified=fail --check
 vendor/bin/drush bcg:status
 vendor/bin/drush bcg:coverage --check --site-modules=harbour_entity --show=uncovered
 vendor/bin/drush php:eval "echo get_class(\Drupal\node\Entity\Node::create(['type' => 'event']));"
-diff -r ../evals-run/4/before/harbour_entity web/modules/custom/harbour_entity
+diff -r ../../evals-run/4/before/harbour_entity web/modules/custom/harbour_entity
 find web/sites/default/files -path '*/sync/*' -name '*.yml'
 ```
 
