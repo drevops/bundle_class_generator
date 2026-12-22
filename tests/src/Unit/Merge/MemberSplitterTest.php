@@ -167,6 +167,8 @@ class MemberSplitterTest extends UnitTestCase {
     yield 'function after the class' => ["<?php\n\nnamespace A;\n\nclass B {\n}\n\nfunction c(): void {\n}\n"];
     yield 'constant before the class' => ["<?php\n\nnamespace A;\n\nconst B = 1;\n\nclass C {\n}\n"];
     yield 'function outside a braced namespace' => ["<?php\n\nnamespace A {\n  class B {\n  }\n}\n\nnamespace {\n  function c(): void {\n  }\n}\n"];
+    yield 'class and function import of 1 name' => ["<?php\n\nnamespace A;\n\nuse B\\c;\nuse function B\\c;\n\nclass D {\n}\n"];
+    yield '2 uses of 1 trait' => ["<?php\n\nnamespace A;\n\nclass B {\n\n  use C;\n  use C { d as e; }\n\n}\n"];
     yield 'not PHP' => ['plain text'];
   }
 
