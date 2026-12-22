@@ -37,7 +37,7 @@ class EventNode extends Node {
    * Gets the name of the venue, or an empty string without a venue.
    */
   public function getVenueName(): string {
-    return $this->getVenue()?->label() ?? '';
+    return (string) $this->getVenue()?->label();
   }
 
   /**
