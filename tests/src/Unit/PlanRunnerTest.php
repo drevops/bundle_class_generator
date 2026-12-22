@@ -127,7 +127,9 @@ class PlanRunnerTest extends UnitTestCase {
     // Assert.
     $this->assertSame([], $draft['errors']);
     $this->assertSame('created', $draft['file']->status);
-    $plan = Yaml::decode($draft['file']->new)['plan'];
+    $manifest = Yaml::decode($draft['file']->new);
+    $this->assertNull($manifest['generated_at'], 'A draft precedes the first generation.');
+    $plan = $manifest['plan'];
     $this->assertSame(['node' => []], $plan['entity_types']);
     $this->assertSame([], $plan['concepts'] ?? [], 'Fields the upstream layer owns get no concept.');
     $this->assertSame(['teaser' => 'TeaserField'], $plan['method_names'], 'A method the upstream layer generates is not reused.');

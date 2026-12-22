@@ -297,7 +297,9 @@ final readonly class PlanRunner {
       $errors = $exception->errors;
     }
 
-    $manifest = $this->manifestRepository->build($module, $directory, $plan, $previous?->records() ?? [], $previous);
+    $built = $this->manifestRepository->build($module, $directory, $plan, $previous?->records() ?? [], $previous);
+    // A draft generates nothing, so the date of the last generation stands.
+    $manifest = new Manifest($module, $directory, $built->plan, $built->files, $previous?->generatedAt);
 
     return ['file' => $this->manifestResult($manifest), 'errors' => $errors];
   }
