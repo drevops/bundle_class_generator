@@ -55,7 +55,7 @@ final class PlanLoader {
         $errors[] = sprintf('%s has an unknown key "%s".', $label, $key);
       }
 
-      if (!is_string($layer['module'] ?? NULL) || !preg_match('/^[a-z][a-z0-9_]*$/', $layer['module'])) {
+      if (!is_string($layer['module'] ?? NULL) || !preg_match('/^[a-z][a-z0-9_]*$/D', $layer['module'])) {
         $errors[] = sprintf('%s needs a "module" machine name.', $label);
         continue;
       }
@@ -69,6 +69,12 @@ final class PlanLoader {
 
       if ($source === Layer::SOURCE_DIR && trim(is_string($layer['source_dir'] ?? NULL) ? $layer['source_dir'] : '') === '') {
         $errors[] = sprintf('%s reads a config directory but names none in "source_dir".', $label);
+      }
+
+      // A stream URL would make a run read from a remote host, and callers
+      // pass the value to a shell.
+      if (is_string($layer['source_dir'] ?? NULL) && trim($layer['source_dir']) !== '' && preg_match('#^[A-Za-z0-9_./-]+$#D', $layer['source_dir']) !== 1) {
+        $errors[] = sprintf('%s has "source_dir" "%s". Use a local path of letters, digits, "_", ".", "/" and "-".', $label, $layer['source_dir']);
       }
 
       if (!in_array($registration, [Layer::REGISTRATION_FILL_IN, Layer::REGISTRATION_ATTRIBUTE], TRUE)) {
@@ -110,7 +116,7 @@ final class PlanLoader {
         $methods = [];
 
         foreach ($this->map($concept['methods'] ?? NULL) as $method => $by_type) {
-          if (!is_string($method) || !preg_match('/^[A-Z][A-Za-z0-9]*$/', $method)) {
+          if (!is_string($method) || !preg_match('/^[A-Z][A-Za-z0-9]*$/D', $method)) {
             $errors[] = sprintf('%s: concept "%s" has the method "%s". Use a PascalCase name, such as "Title".', $label, $name, $method);
             continue;
           }
@@ -128,7 +134,7 @@ final class PlanLoader {
           }
         }
 
-        if (!preg_match('/^[A-Z][A-Za-z0-9]*$/', $name) || $methods === []) {
+        if (!preg_match('/^[A-Z][A-Za-z0-9]*$/D', $name) || $methods === []) {
           $errors[] = sprintf('%s: concept "%s" needs a PascalCase name and at least 1 method.', $label, $name);
           continue;
         }

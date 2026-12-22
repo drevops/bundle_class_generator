@@ -146,6 +146,15 @@ class PlanLoaderTest extends UnitTestCase {
     yield 'non-string bundle class' => [['layers' => [$valid + ['bundles' => ['node.page' => ['class' => ['Page']]]]]], [$class_error]];
     yield 'non-string scheme' => [['scheme' => ['x'], 'layers' => [$valid]], ['The plan has a "scheme" that is not a string. Name 1 scheme, such as "concept_trait".']];
     yield 'blank source directory' => [['layers' => [['source' => 'dir', 'source_dir' => '  '] + $valid]], ['Layer foo reads a config directory but names none in "source_dir".']];
+    $directory_error = static fn(string $value): string => sprintf('Layer foo has "source_dir" "%s". Use a local path of letters, digits, "_", ".", "/" and "-".', $value);
+
+    foreach (['stream URL' => 'ftp://example.com/config', 'shell substitution' => 'config/$(id)', 'space' => 'my config', 'trailing newline' => "config\n", 'backslash' => 'config\\sync'] as $name => $value) {
+      yield 'source directory with a ' . $name => [['layers' => [['source' => 'dir', 'source_dir' => $value] + $valid]], [$directory_error($value)]];
+    }
+
+    yield 'unused source directory with a stream URL' => [['layers' => [['source_dir' => 'ftp://example.com'] + $valid]], [$directory_error('ftp://example.com')]];
+    yield 'module with a trailing newline' => [['layers' => [['module' => "foo\n"] + $valid]], ["Layer foo\n needs a \"module\" machine name."]];
+    yield 'concept with a trailing newline' => [['layers' => [$valid + ['concepts' => ["Banner\n" => ['methods' => ['Title' => ['node' => 'field_title']]]]]]], ["Layer foo: concept \"Banner\n\" needs a PascalCase name and at least 1 method."]];
     yield 'entity types as a list' => [['layers' => [['module' => 'foo', 'entity_types' => ['node']]]], ['Layer foo lists entity types as a list. Map each entity type ID to its settings, such as "node: {  }".', 'Layer foo lists no entity types under "entity_types".']];
     yield 'exclude as a scalar' => [['layers' => [$valid + ['exclude' => 'field_internal']]], ['Layer foo has "exclude" that is not a list. Write it as a list, such as "exclude: [value]".']];
     yield 'manual as a mapping' => [['layers' => [$valid + ['manual' => ['a' => 'Image']]]], ['Layer foo has "manual" that is not a list. Write it as a list, such as "manual: [value]".']];
