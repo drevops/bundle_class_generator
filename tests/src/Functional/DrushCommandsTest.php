@@ -320,7 +320,7 @@ class DrushCommandsTest extends BrowserTestBase {
     $modules_directory = dirname($this->moduleDirectory);
     $commands = [
       'phpcs.xml' => ['vendor/bin/phpcs', '--standard=phpcs.xml', '--no-colors', $modules_directory],
-      'phpstan.neon' => ['vendor/bin/phpstan', 'analyse', '--configuration=phpstan.neon', '--no-progress', '--no-ansi', $modules_directory],
+      'phpstan.neon' => ['vendor/bin/phpstan', 'analyze', '--configuration=phpstan.neon', '--no-progress', '--no-ansi', $modules_directory],
     ];
     $processes = [];
 
