@@ -267,7 +267,8 @@ final readonly class PlanRunner {
     $directory = $this->modulePath($module);
     $source_dir = is_string($settings['source_dir'] ?? NULL) && $settings['source_dir'] !== '' ? $settings['source_dir'] : NULL;
     $entity_type_ids = is_array($settings['entity_types'] ?? NULL) ? array_values(array_map(strval(...), $settings['entity_types'])) : [];
-    $manifests[$module] = new Manifest($module, $directory, ['scheme' => ConceptTraitScheme::ID, 'entity_types' => array_fill_keys($entity_type_ids, [])]);
+    $placeholder = ['scheme' => ConceptTraitScheme::ID, 'entity_types' => array_fill_keys($entity_type_ids, [])];
+    $manifests[$module] = new Manifest($module, $directory, $placeholder);
     $chain = [];
 
     foreach ($this->manifestRepository->arrange($manifests) as $candidate) {
