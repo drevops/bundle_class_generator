@@ -234,7 +234,7 @@ final readonly class PlanDrafter {
           $methods[$method] = [$entity_type_id => $field->name];
         }
 
-        $name = $this->conceptName((string) array_key_first($methods), $entity_type_id, $taken);
+        $name = $this->conceptName(array_key_first($methods), $entity_type_id, $taken);
         $taken[] = strtolower($name);
         $concepts[$name] = ['scope' => $entity_type_id, 'methods' => $methods];
       }
@@ -283,7 +283,7 @@ final readonly class PlanDrafter {
       $clashes = array_filter($derived, fn(string $method, string $entity_type_id): bool => !$this->isFreeMethod($method, [$entity_type_id], $used, $registry), ARRAY_FILTER_USE_BOTH);
 
       if ($clashes !== []) {
-        $method = $this->freeMethod((string) reset($derived), $entity_type_ids, $used, $registry);
+        $method = $this->freeMethod(reset($derived), $entity_type_ids, $used, $registry);
         $method_names[$field_name] = $method;
         $derived = array_fill_keys($entity_type_ids, $method);
       }
