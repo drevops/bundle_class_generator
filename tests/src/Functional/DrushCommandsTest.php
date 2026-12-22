@@ -35,7 +35,7 @@ class DrushCommandsTest extends BrowserTestBase {
   protected const string FIXTURE_DIR = 'modules/custom/bundle_class_generator/tests/fixtures/config';
 
   /**
-   * The files 'bcg:generate' writes into the module, in the order it lists them.
+   * The files 'bcg:generate' writes, in the order it lists them.
    */
   protected const array FILES = [
     'src/Entity/FieldTrait.php',
