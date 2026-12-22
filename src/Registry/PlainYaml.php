@@ -6,6 +6,7 @@ namespace Drupal\bundle_class_generator\Registry;
 
 use Drupal\Component\Serialization\Exception\InvalidDataTypeException;
 use Symfony\Component\Yaml\Exception\ParseException;
+use Symfony\Component\Yaml\Parser;
 use Symfony\Component\Yaml\Yaml;
 
 /**
@@ -24,7 +25,7 @@ final class PlainYaml {
    */
   public static function decode(string $yaml): mixed {
     try {
-      return Yaml::parse($yaml, Yaml::PARSE_EXCEPTION_ON_INVALID_TYPE);
+      return (new Parser())->parse($yaml, Yaml::PARSE_EXCEPTION_ON_INVALID_TYPE);
     }
     catch (ParseException $exception) {
       throw new InvalidDataTypeException($exception->getMessage(), $exception->getCode(), $exception);

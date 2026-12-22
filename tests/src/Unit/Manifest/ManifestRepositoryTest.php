@@ -378,7 +378,8 @@ class ManifestRepositoryTest extends UnitTestCase {
     yield 'paths the generator never writes' => [
       Yaml::encode(['format' => 1, 'plan' => [], 'files' => array_fill_keys($paths, $record) + ['tests/src/Unit/ATest.php' => $record]]),
       array_map(static fn(string $path): string => sprintf('%s records "%s", which is not a PHP file under src/ or tests/src/Unit/.', $label, $path), $paths),
-    ];  }
+    ];
+  }
 
   /**
    * Tests a manifest cannot read a PHP constant.

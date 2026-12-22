@@ -51,7 +51,7 @@ class PlainYamlTest extends UnitTestCase {
   public static function dataProviderDecodeRefused(): \Iterator {
     yield 'invalid YAML' => ["a: [\n"];
     yield 'PHP constant' => ["a: !php/const PHP_OS\n"];
-    yield 'PHP enum' => ["a: !php/enum 'Random\\IntervalBoundary::ClosedOpen'\n"];
+    yield 'PHP enum' => ["a: !php/enum Suit::Hearts\n"];
     yield 'PHP object' => ["a: !php/object 'O:8:\"stdClass\":0:{}'\n"];
   }
 

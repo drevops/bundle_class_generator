@@ -37,7 +37,7 @@ final readonly class Field {
    *   The field storage type, such as 'string' or 'entity_reference'.
    * @param int $cardinality
    *   The storage cardinality, -1 for unlimited.
-   * @param string|null $targetType
+   * @param string|null $target_type
    *   The entity type a reference field points at, or NULL.
    * @param class-string|null $targetInterface
    *   The interface of the target entity type, or NULL when unknown.
@@ -50,13 +50,13 @@ final readonly class Field {
     string $label,
     string $type,
     public int $cardinality,
-    ?string $targetType,
+    ?string $target_type,
     public ?string $targetInterface,
     public array $bundles,
   ) {
     $this->label = Label::clean($label);
     $this->type = Label::clean($type);
-    $this->targetType = $targetType === NULL ? NULL : Label::clean($targetType);
+    $this->targetType = $target_type === NULL ? NULL : Label::clean($target_type);
   }
 
   /**

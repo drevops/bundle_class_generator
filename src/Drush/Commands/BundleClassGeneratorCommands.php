@@ -262,7 +262,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
     $errors = $this->planRunner->validate($this->list($modules));
 
     if ($options['format'] === 'json') {
-      $this->print((string) json_encode(['valid' => $errors === [], 'errors' => $errors], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+      $this->print(json_encode(['valid' => $errors === [], 'errors' => $errors], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
 
       return $errors === [] ? self::EXIT_SUCCESS : self::EXIT_FAILURE;
     }

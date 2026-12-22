@@ -205,7 +205,7 @@ class LinkReadTest extends UnitTestCase {
       'parts/parts.module',
       'parts/src/Part.php',
       'whole/src/Whole.php',
-    ], array_map(static fn(string $path): string => substr($path, strlen($directory)), array_keys($sources)));
+    ], array_map(static fn(int|string $path): string => substr((string) $path, strlen($directory)), array_keys($sources)));
   }
 
   /**
