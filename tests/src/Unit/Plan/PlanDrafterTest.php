@@ -295,6 +295,26 @@ class PlanDrafterTest extends UnitTestCase {
   }
 
   /**
+   * Tests a field name holding a wildcard stays out of the exclusions.
+   */
+  public function testLayerKeepsWildcardNamesOut(): void {
+    // Prepare.
+    $registry = self::registry([self::nodeType()], [
+      self::field('node.field_summary', 'string', ['article']),
+      self::field('node.field_*', 'string', ['article']),
+    ]);
+
+    // Act.
+    $layer = (new PlanDrafter())->layer('site_entity', $registry, ['entity_types' => ['node']]);
+
+    // Assert.
+    $this->assertSame([], $layer['exclude'], 'The pattern field_* would exclude field_summary too.');
+    $this->expectException(PlanException::class);
+    $this->expectExceptionMessage('node.field_* has a field name that is not a machine name');
+    (new PlanResolver())->resolve((new PlanLoader())->fromArray(['layers' => [$layer]]), ['site_entity' => $registry]);
+  }
+
+  /**
    * Tests refusing to draft when no entity type carries a field.
    */
   public function testLayerWithoutFields(): void {

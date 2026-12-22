@@ -105,8 +105,13 @@ final readonly class PlanDrafter {
           continue;
         }
 
+        // An exclusion treats '*' and '?' as wildcards, so a name holding
+        // them stays out and resolution reports it instead.
         if (!$this->isSupported($field)) {
-          $unsupported[$field->name] = $field->name;
+          if (strpbrk($field->name, '*?') === FALSE) {
+            $unsupported[$field->name] = $field->name;
+          }
+
           continue;
         }
 
