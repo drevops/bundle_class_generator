@@ -56,7 +56,7 @@ The workspace is this project's `build/` directory: a Drupal site with the modul
     tar -xf build/module.tar -C build/web/modules/custom/bundle_class_generator
     ```
 
-    The archive holds the last commit, so commit the skill change you want to measure first. The build's PHPStan configuration includes the module's `phpstan-baseline.neon`, which the archive leaves out, so PHPStan stops in this workspace. Grade a run without it.
+    The archive holds the last commit, so commit the skill change you want to measure first.
 
 3. Copy each directory in the eval's `files` list into the build, in order, so later directories add to earlier ones. For eval 4:
 

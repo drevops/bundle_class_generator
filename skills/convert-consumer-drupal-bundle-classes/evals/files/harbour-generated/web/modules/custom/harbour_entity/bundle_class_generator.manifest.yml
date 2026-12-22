@@ -233,7 +233,7 @@ files:
       'method getCapacity': f9b4985e6058a15c
       'method setCapacity': 5eeb58a85feceecd
   tests/src/Unit/HarbourEntityFieldAccessorTest.php:
-    hash: 79231f55e700ca54
+    hash: 24085cf7b0830d54
     members:
       'import Drupal\Core\Entity\EntityInterface': 595435ab794547e6
       'import Drupal\Core\Field\FieldItemListInterface': d23bd836a5387739
@@ -278,5 +278,5 @@ files:
       'method dataProviderEntitiesSetter': a1c75c53c20f80d0
       'method testSetter': cbf9c117450382b0
       'method dataProviderSetter': aed308f8af924cda
-      'method mockEntity': ec6f28e341f912dd
-checksum: adb9c1857d3a2a51
+      'method mockEntity': 90b42ddc559ab4b4
+checksum: 01e90a577ea01053
