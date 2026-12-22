@@ -208,6 +208,7 @@ class GeneratorTest extends UnitTestCase {
     yield 'unedited, kept' => [$unedited, new MergePolicy(obsolete: MergePolicy::KEEP), ['method getB']];
     yield 'edited, kept' => [$edited, new MergePolicy(), ['method getB']];
     yield 'edited, overwritten' => [$edited, new MergePolicy(MergePolicy::OVERWRITE), []];
+    yield 'duplicate import, kept as a whole file' => [str_replace("\nclass ", "\nuse B\\c;\nuse function B\\c;\n\nclass ", $unedited), new MergePolicy(obsolete: MergePolicy::KEEP), ['method getB']];
   }
 
   /**

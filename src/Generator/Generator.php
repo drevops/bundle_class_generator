@@ -135,8 +135,10 @@ final readonly class Generator {
       return $record;
     }
 
-    $kept = $this->memberSplitter->split($content)->ranges ?? [];
-    $record['members'] += array_diff_key(array_intersect_key($previous['members'], $kept), $record['members']);
+    // The members of a file that does not split are unknown, so each recorded
+    // one counts as kept.
+    $kept = $this->memberSplitter->split($content)->ranges ?? $previous['members'];
+    $record['members'] += array_intersect_key($previous['members'], $kept);
 
     return $record;
   }
