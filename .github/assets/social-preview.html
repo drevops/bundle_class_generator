@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bundle Class Generator</title>
+<style>
+html,body{margin:0;padding:0}
+body{width:1280px;height:640px;overflow:hidden;position:relative}
+h1,.slogan,.url,.mark{position:absolute;margin:0}
+pre,i{font-style:normal}
+pre,pre i{white-space:pre}
+.mark{width:92px;top:44px;left:70px}
+h1{font-size:54px;line-height:64px;top:58px;left:186px;white-space:nowrap}
+body{background:#fff;color:#221b57;font-family:"Avenir Next"}
+h1{font-weight:700}
+.term{position:absolute;left:70px;top:158px;width:500px;height:290px;background:#17142e;border-radius:14px}
+pre{position:absolute;left:94px;top:188px;margin:0;font:600 25px/33px "JetBrains Mono";color:#8f8ac0}
+i.n{color:#fff}
+.i{color:#6fd0f7}
+.t{color:#ff8a80}
+.code{position:absolute;left:590px;width:620px;height:137px;box-sizing:border-box;padding:20px 26px;border-radius:14px;font:700 31px/48px "JetBrains Mono";white-space:pre}
+.old{top:158px;background:#fde8e6;color:#a32b22}
+.new{top:311px;background:#dff2fb;color:#0a5378}
+.slogan{font-weight:600;font-size:44px;top:470px;left:70px}
+.url{font-weight:600;font-size:29px;color:#c93a30;top:546px;left:70px}
+</style>
+</head>
+<body>
+<img class="mark" alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNjAgMzYwIj48cmVjdCB4PSIwLjAiIHk9IjI4MC4wIiB3aWR0aD0iMzYwLjAiIGhlaWdodD0iNzIuMCIgcng9IjEyLjAiIGZpbGw9IiMyMjFiNTciLz48cmVjdCB4PSIzMi4wIiB5PSIyMzguMCIgd2lkdGg9IjQwLjAiIGhlaWdodD0iNTIuMCIgcng9IjAuMCIgZmlsbD0iIzIyMWI1NyIvPjxwYXRoIGQ9Ik0wIDExMmgxMDR2MTYwaC0yNnYtNDBoLTUydjQwaC0yNnoiIGZpbGw9IiMxZmE1ZTAiLz48cmVjdCB4PSIxNjAuMCIgeT0iMjM4LjAiIHdpZHRoPSI0MC4wIiBoZWlnaHQ9IjUyLjAiIHJ4PSIwLjAiIGZpbGw9IiMyMjFiNTciLz48cGF0aCBkPSJNMTI4IDIwaDEwNHYxNjBoLTI2di00MGgtNTJ2NDBoLTI2eiIgZmlsbD0iI2Y1NWE0ZiIvPjxyZWN0IHg9IjI4OC4wIiB5PSIyMzguMCIgd2lkdGg9IjQwLjAiIGhlaWdodD0iNTIuMCIgcng9IjAuMCIgZmlsbD0iIzIyMWI1NyIvPjxwYXRoIGQ9Ik0yNTYgMTEyaDEwNHYxNjBoLTI2di00MGgtNTJ2NDBoLTI2eiIgZmlsbD0iIzFmYTVlMCIvPjwvc3ZnPg=="><h1>Bundle Class Generator</h1><div class="term"></div><pre>src/Entity/Node/
+├── <i class="n">AbstractNode.php</i>
+├── <i class="n">Article.php</i>
+├── <i class="n">Event.php</i>
+├── <i class="n">NodeInterface.php</i>
+├── <i class="i">SubtitleFieldInterface.php</i>
+└── <i class="t">SubtitleFieldTrait.php</i>
+</pre><div class="code old">- $node instanceof Article
+-   || $node instanceof Event</div><div class="code new">+ $node instanceof
++   SubtitleFieldInterface</div><p class="slogan">Consistent bundle classes across Drupal projects</p><p class="url">github.com/drevops/bundle_class_generator</p>
+</body>
+</html>

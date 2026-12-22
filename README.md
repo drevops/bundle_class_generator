@@ -5,6 +5,8 @@
 
 <h1 align="center">Bundle Class Generator</h1>
 
+<p align="center">Consistent bundle classes across Drupal projects</p>
+
 <div align="center">
 
 [![Drupal.org](https://img.shields.io/badge/Drupal.org-bundle__class__generator-0678BE?logo=drupal)](https://www.drupal.org/project/bundle_class_generator)
