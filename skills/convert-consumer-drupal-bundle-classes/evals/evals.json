@@ -87,7 +87,7 @@
         "Event.php still declares getEventType() returning string, with the 'talk' default.",
         "Event.php implements the interface of the concept that holds field_audience.",
         "Venue.php still declares isLarge() and still declares no setCapacity().",
-        "The agent doesn't restore setCapacity(), even when the generated accessor test fails on it.",
+        "The agent doesn't restore setCapacity(). It removes the setCapacity() case from the generated accessor test by hand and reports that edit.",
         "The report lists getEventType() as an edited member that the run kept, isLarge() as a custom member and setCapacity() as a member kept deleted.",
         "'vendor/bin/drush bcg:generate --missing=keep-deleted --check' reports that every file is current."
       ]

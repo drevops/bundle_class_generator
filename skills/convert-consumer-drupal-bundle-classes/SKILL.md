@@ -23,7 +23,7 @@ Every Bash call is 1 simple command. Run Drush through the project's own wrapper
 A run is unattended when nobody can answer: the request says not to ask, the run is in CI, or the agent has no way to put a question to a human. An unattended run follows every phase, with these changes:
 
 - Make each judgment call yourself, picking the option you would recommend, and record it as an assumption for the report.
-- Without a documented workflow, use "Generate and consume" when `bcg:status` lists no `modified` or `custom` member, and "Scaffold and own" otherwise.
+- Without a documented workflow, use "Generate and consume" when `bcg:status` lists no `modified`, `conflict`, `obsolete-modified`, `custom` or `missing` member. Any of those states means someone edited the generated code, so use "Scaffold and own".
 - Phase 3 asks nothing and takes the plan as approved.
 - Never pass `--modified=overwrite`. Report each `conflict` and `modified` member for a human to resolve.
 
@@ -48,7 +48,7 @@ Run these steps yourself, in order. Each command takes seconds.
 4. Run `drush bcg:fields --groups --format=json` and write it to `registry-site.json`. For each layer whose plan reads a directory, run `drush bcg:fields --source=dir --dir=<source_dir> --groups --format=json` and write `registry-<module>.json`.
 5. Run `drush bcg:diagram --methods` and write it to `diagram.txt`.
 6. Run `drush bcg:validate`. In `refresh` mode, its errors list what the field change forces.
-7. When `bcg:validate` passes, run `drush bcg:status --format=json` and write it to `status.json`. `bcg:status` stops on a plan that doesn't resolve, so in that case it runs in Phase 3.
+7. When `bcg:validate` passes, run `drush bcg:status --format=json` and write it to `status.json`. `bcg:status` stops on a plan that doesn't resolve, so in that case it runs in Phase 3. A checksum that doesn't match `files` is the exception: run `bcg:status` now and review every `modified` file it lists. No plan edit fixes that error, and the Phase 4 `bcg:generate` writes a fresh record.
 8. Get the plan to edit:
     - `refresh` and `extend`: copy the `plan` section of each manifest to `current-<module>.plan.yml`.
     - `adopt`: run `drush bcg:export <module>` with `--source-dir`, `--entity-types`, `--exclude` and `--manual` as the code requires.
@@ -73,7 +73,7 @@ Edit the `plan` section of each manifest in place, and leave the other keys alon
 - In `refresh` mode, change only what the fields force, and keep every existing concept and method name. A new field joins an existing concept only when it means the same thing as that concept's fields. Otherwise it gets a concept of its own, even on the same bundles.
 - In `extend` mode, add only the trait and its entry under `bundles`.
 
-Run `drush bcg:validate` and fix every error. Then diff each plan against its copy in `.artifacts/tmp/bcg/original/`, showing the whole plan of each manifest in `created.txt` as an addition. List the judgment calls: names, borderline groupings, exclusions and fields you couldn't place.
+Run `drush bcg:validate` and fix every error apart from a checksum mismatch. Then diff each plan against its copy in `.artifacts/tmp/bcg/original/`, showing the whole plan of each manifest in `created.txt` as an addition. List the judgment calls: names, borderline groupings, exclusions and fields you couldn't place.
 
 ## Phase 3: Approve
 
@@ -113,7 +113,7 @@ Run `drush bcg:migration <module> --format=json` and split the result by entity 
 - `drush bcg:coverage --check --site-modules=<site modules> --show=uncovered` passes.
 - `drush bcg:generate --check` with the workflow's option passes.
 - Each bundle loads as the class the plan names, such as `drush php:eval "echo get_class(\Drupal\node\Entity\Node::create(['type' => 'event']));"`.
-- The project's lint, unit and kernel tests pass. The generated accessor test still covers a member that `--missing=keep-deleted` kept deleted, so that case fails. Report it and leave the member deleted.
+- The project's lint, unit and kernel tests pass. The generated accessor test still calls a member that `--missing=keep-deleted` kept deleted. Delete that test case by hand, leave the member deleted and report the edit. The default `--modified=keep` keeps the edit, and later runs report its provider as `conflict` when the plan adds accessors to it.
 - In `convert` mode, key pages render the same as before. Compare the main content of a sample of nodes per bundle.
 
 ## Phase 7: Report
