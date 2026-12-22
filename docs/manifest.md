@@ -81,7 +81,7 @@ The draft follows these rules:
 - Every other field gets a plain method.
 - The field prefixes of an entity type are the longest prefix that ends in `_` and that every field name shares. With 1 field, the prefix is `field_` when the field name starts with it.
 - The bundle prefixes are the longest prefix that ends in `_` and that every bundle name shares, when there are 2 or more bundles.
-- A field whose type no accessor reads goes into `exclude`, and so does a field whose name isn't a machine name.
+- A field whose type no accessor reads goes into `exclude`, and so does a field whose name isn't a machine name. A name that a supported field on another entity type uses stays out of `exclude`, so `bcg:validate` reports the unsupported field.
 - A field a lower layer owns gets no accessor.
 - A method name that another accessor of the entity type, a lower layer or the core entity class already uses gets the suffix `Field`, then a number. A concept name a lower layer or another concept uses gets the entity type, then a number.
 - A class name that PHP refuses, or that matches the entity type's generated base class or interface, gets the suffix `Bundle`, then a number.

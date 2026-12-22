@@ -261,6 +261,27 @@ class PlanDrafterTest extends UnitTestCase {
   }
 
   /**
+   * Tests a name a supported field uses stays out of the exclusions.
+   */
+  public function testLayerKeepsSupportedNames(): void {
+    // Prepare.
+    $registry = self::registry([self::nodeType(), self::paragraphType()], [
+      self::field('node.field_weight', 'integer', ['article']),
+      self::field('paragraph.field_weight', 'decimal', ['hero']),
+      self::field('paragraph.field_caption', 'string', ['hero']),
+    ]);
+
+    // Act.
+    $layer = (new PlanDrafter())->layer('site_entity', $registry, ['entity_types' => ['node', 'paragraph']]);
+
+    // Assert.
+    $this->assertSame([], $layer['exclude'], 'Excluding the name would drop the accessor of node.field_weight.');
+    $this->expectException(PlanException::class);
+    $this->expectExceptionMessage('paragraph.field_weight: Field type decimal has no accessor kind.');
+    (new PlanResolver())->resolve((new PlanLoader())->fromArray(['layers' => [$layer]]), ['site_entity' => $registry]);
+  }
+
+  /**
    * Tests refusing to draft when no entity type carries a field.
    */
   public function testLayerWithoutFields(): void {

@@ -114,6 +114,14 @@ final readonly class PlanDrafter {
       }
     }
 
+    // An exclusion applies to the name on every entity type, so a name that
+    // a supported field still uses stays out of it.
+    foreach ($fields as $list) {
+      foreach ($list as $field) {
+        unset($unsupported[$field->name]);
+      }
+    }
+
     sort($unsupported);
 
     return [$fields, $unsupported];
