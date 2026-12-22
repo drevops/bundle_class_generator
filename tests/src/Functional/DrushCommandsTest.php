@@ -22,7 +22,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  *
  * The site matches the use case in README.md: 'article' and 'event' share
  * 'field_subtitle', only 'article' carries 'field_tags' and only 'event'
- * carries 'field_venue'. The classes go into a 'site_entity' module in the
+ * carries 'field_venue'. The classes go into a 'yoursite_entity' module in the
  * test site's directory.
  */
 #[CoversClass(BundleClassGeneratorCommands::class)]
@@ -49,7 +49,7 @@ class DrushCommandsTest extends BrowserTestBase {
     'src/Entity/Node/SubtitleFieldTrait.php',
     'src/Entity/Node/Article.php',
     'src/Entity/Node/Event.php',
-    'tests/src/Unit/SiteEntityFieldAccessorTest.php',
+    'tests/src/Unit/YoursiteEntityFieldAccessorTest.php',
   ];
 
   /**
@@ -92,9 +92,9 @@ class DrushCommandsTest extends BrowserTestBase {
     }
 
     // A module in the site directory is discovered by this test site only.
-    $this->moduleDirectory = $this->root . '/' . $this->siteDirectory . '/modules/site_entity';
+    $this->moduleDirectory = $this->root . '/' . $this->siteDirectory . '/modules/yoursite_entity';
     mkdir($this->moduleDirectory, 0777, TRUE);
-    file_put_contents($this->moduleDirectory . '/site_entity.info.yml', "name: Site entity\ntype: module\ncore_version_requirement: ^11 || ^12\ndependencies:\n  - drupal:node\n  - drupal:taxonomy\n");
+    file_put_contents($this->moduleDirectory . '/yoursite_entity.info.yml', "name: Site entity\ntype: module\ncore_version_requirement: ^11 || ^12\ndependencies:\n  - drupal:node\n  - drupal:taxonomy\n");
     $this->drush('cache:rebuild');
   }
 
@@ -103,26 +103,26 @@ class DrushCommandsTest extends BrowserTestBase {
    */
   public function testPlanToBundleClasses(): void {
     // Write the draft plan.
-    $this->drush('bcg:plan', ['site_entity']);
-    $this->assertStringContainsString('Created site_entity/bundle_class_generator.manifest.yml.', $this->getOutput());
+    $this->drush('bcg:plan', ['yoursite_entity']);
+    $this->assertStringContainsString('Created yoursite_entity/bundle_class_generator.manifest.yml.', $this->getOutput());
 
     $plan = Yaml::decode((string) file_get_contents($this->moduleDirectory . '/bundle_class_generator.manifest.yml'))['plan'];
     $this->assertSame(['node' => ['prefixes' => ['field_']]], $plan['entity_types']);
     $this->assertSame(['Subtitle' => ['scope' => 'node', 'methods' => ['Subtitle' => ['node' => 'field_subtitle']]]], $plan['concepts']);
 
     // A second run keeps the plan.
-    $this->drush('bcg:plan', ['site_entity'], [], NULL, NULL, 1);
-    $this->assertStringContainsString('Module site_entity already has a bundle_class_generator.manifest.yml.', $this->getOutput());
+    $this->drush('bcg:plan', ['yoursite_entity'], [], NULL, NULL, 1);
+    $this->assertStringContainsString('Module yoursite_entity already has a bundle_class_generator.manifest.yml.', $this->getOutput());
 
     // Validate and generate.
-    $this->drush('bcg:validate', ['site_entity']);
+    $this->drush('bcg:validate', ['yoursite_entity']);
     $this->assertSame('The plan is valid.', $this->getOutput());
 
-    $this->drush('bcg:generate', ['site_entity']);
+    $this->drush('bcg:generate', ['yoursite_entity']);
     $output = $this->getOutput();
 
     foreach (self::FILES as $file) {
-      $this->assertStringContainsString('created site_entity/' . $file, $output);
+      $this->assertStringContainsString('created yoursite_entity/' . $file, $output);
       $this->assertFileExists($this->moduleDirectory . '/' . $file);
     }
 
@@ -132,39 +132,39 @@ class DrushCommandsTest extends BrowserTestBase {
     $this->assertGeneratedCode('src/Entity/Node/Article.php', ['#[Bundle(', 'class Article extends AbstractNode implements SubtitleFieldInterface {', 'use SubtitleFieldTrait;', "public const string BUNDLE = 'article';", 'public function getTags(): array {', 'public function setTags(array $values): static {']);
     $this->assertGeneratedCode('src/Entity/Node/Event.php', ['class Event extends AbstractNode implements SubtitleFieldInterface {', "public const string BUNDLE = 'event';", 'public function getVenue(): ?string {', 'public function setVenue(?string $value): static {']);
 
-    $this->drush('bcg:generate', ['site_entity'], ['check' => NULL]);
+    $this->drush('bcg:generate', ['yoursite_entity'], ['check' => NULL]);
     $this->assertStringContainsString('files are current.', $this->getOutput());
 
     // Install the module so Drupal loads the classes for their bundles.
-    $this->drush('pm:install', ['site_entity']);
+    $this->drush('pm:install', ['yoursite_entity']);
     $this->drush('cache:rebuild');
 
-    $this->drush('bcg:diagram', [], ['entity-type' => 'node', 'module' => 'site_entity']);
+    $this->drush('bcg:diagram', [], ['entity-type' => 'node', 'module' => 'yoursite_entity']);
     $this->assertSame(implode("\n", [
-      'Drupal\site_entity\Entity\Node\Article (node.article)',
-      '|-- extends Drupal\site_entity\Entity\Node\AbstractNode',
+      'Drupal\yoursite_entity\Entity\Node\Article (node.article)',
+      '|-- extends Drupal\yoursite_entity\Entity\Node\AbstractNode',
       '|-- implements',
-      '|   |-- Drupal\site_entity\Entity\Node\NodeInterface',
-      '|   `-- Drupal\site_entity\Entity\Node\SubtitleFieldInterface',
-      '`-- uses traits from site_entity',
-      '    |-- Drupal\site_entity\Entity\Node\SubtitleFieldTrait',
-      '    |-- Drupal\site_entity\Entity\BundleGuardTrait',
-      '    `-- Drupal\site_entity\Entity\FieldTrait',
+      '|   |-- Drupal\yoursite_entity\Entity\Node\NodeInterface',
+      '|   `-- Drupal\yoursite_entity\Entity\Node\SubtitleFieldInterface',
+      '`-- uses traits from yoursite_entity',
+      '    |-- Drupal\yoursite_entity\Entity\Node\SubtitleFieldTrait',
+      '    |-- Drupal\yoursite_entity\Entity\BundleGuardTrait',
+      '    `-- Drupal\yoursite_entity\Entity\FieldTrait',
       '',
-      'Drupal\site_entity\Entity\Node\Event (node.event)',
-      '|-- extends Drupal\site_entity\Entity\Node\AbstractNode',
+      'Drupal\yoursite_entity\Entity\Node\Event (node.event)',
+      '|-- extends Drupal\yoursite_entity\Entity\Node\AbstractNode',
       '|-- implements',
-      '|   |-- Drupal\site_entity\Entity\Node\NodeInterface',
-      '|   `-- Drupal\site_entity\Entity\Node\SubtitleFieldInterface',
-      '`-- uses traits from site_entity',
-      '    |-- Drupal\site_entity\Entity\Node\SubtitleFieldTrait',
-      '    |-- Drupal\site_entity\Entity\BundleGuardTrait',
-      '    `-- Drupal\site_entity\Entity\FieldTrait',
+      '|   |-- Drupal\yoursite_entity\Entity\Node\NodeInterface',
+      '|   `-- Drupal\yoursite_entity\Entity\Node\SubtitleFieldInterface',
+      '`-- uses traits from yoursite_entity',
+      '    |-- Drupal\yoursite_entity\Entity\Node\SubtitleFieldTrait',
+      '    |-- Drupal\yoursite_entity\Entity\BundleGuardTrait',
+      '    `-- Drupal\yoursite_entity\Entity\FieldTrait',
     ]), $this->getOutput());
 
     // Read and write fields through the generated methods, as README.md does.
-    $this->drush('php:eval', ['$node = ' . Node::class . '::create(["type" => "event", "title" => "Launch"]); $node->setSubtitle("Q3")->setVenue("Town hall")->save(); $loaded = ' . Node::class . '::load($node->id()); print get_class($loaded) . "|" . ($loaded instanceof \Drupal\site_entity\Entity\Node\SubtitleFieldInterface ? $loaded->getSubtitle() : "") . "|" . $loaded->getVenue();']);
-    $this->assertSame('Drupal\site_entity\Entity\Node\Event|Q3|Town hall', $this->getOutput());
+    $this->drush('php:eval', ['$node = ' . Node::class . '::create(["type" => "event", "title" => "Launch"]); $node->setSubtitle("Q3")->setVenue("Town hall")->save(); $loaded = ' . Node::class . '::load($node->id()); print get_class($loaded) . "|" . ($loaded instanceof \Drupal\yoursite_entity\Entity\Node\SubtitleFieldInterface ? $loaded->getSubtitle() : "") . "|" . $loaded->getVenue();']);
+    $this->assertSame('Drupal\yoursite_entity\Entity\Node\Event|Q3|Town hall', $this->getOutput());
   }
 
   /**
@@ -174,8 +174,8 @@ class DrushCommandsTest extends BrowserTestBase {
    * classes carry no #[Bundle] and a generated alter hook registers them.
    */
   public function testPlanFromConfigDirectory(): void {
-    $this->drush('bcg:plan', ['site_entity'], ['source-dir' => self::FIXTURE_DIR, 'entity-types' => 'node', 'exclude' => 'field_bcg_featured']);
-    $this->assertStringContainsString('Created site_entity/bundle_class_generator.manifest.yml.', $this->getOutput());
+    $this->drush('bcg:plan', ['yoursite_entity'], ['source-dir' => self::FIXTURE_DIR, 'entity-types' => 'node', 'exclude' => 'field_bcg_featured']);
+    $this->assertStringContainsString('Created yoursite_entity/bundle_class_generator.manifest.yml.', $this->getOutput());
 
     $plan = Yaml::decode((string) file_get_contents($this->moduleDirectory . '/bundle_class_generator.manifest.yml'))['plan'];
     $this->assertSame('dir', $plan['source']);
@@ -185,7 +185,7 @@ class DrushCommandsTest extends BrowserTestBase {
     $this->assertSame(['bcg_'], $plan['bundle_prefixes']);
     $this->assertSame(['field_bcg_featured'], $plan['exclude']);
 
-    $this->drush('bcg:generate', ['site_entity']);
+    $this->drush('bcg:generate', ['yoursite_entity']);
     $output = $this->getOutput();
     $files = [
       'src/Entity/Node/SubtitleFieldInterface.php',
@@ -193,11 +193,11 @@ class DrushCommandsTest extends BrowserTestBase {
       'src/Entity/Node/Event.php',
       'src/Entity/Node/Story.php',
       'src/Hook/EntityBundleInfoAlterHook.php',
-      'tests/src/Unit/SiteEntityFieldAccessorTest.php',
+      'tests/src/Unit/YoursiteEntityFieldAccessorTest.php',
     ];
 
     foreach ($files as $file) {
-      $this->assertStringContainsString('created site_entity/' . $file, $output);
+      $this->assertStringContainsString('created yoursite_entity/' . $file, $output);
     }
 
     $this->assertGeneratedCode('src/Entity/Node/Event.php', ['class Event extends AbstractNode implements SubtitleFieldInterface {', 'public function getOrganiser(): ?UserInterface {']);

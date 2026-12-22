@@ -11,7 +11,7 @@ Every Bash call is 1 simple command. Run Drush through the project's own wrapper
 
 ## Inputs
 
-- Modules: the layer modules, such as `base_entity,site_entity`. Each layer module holds a `bundle_class_generator.manifest.yml` in its root. The plan lives in its `plan` section, and the generator owns every other key.
+- Modules: the layer modules, such as `base_entity,yoursite_entity`. Each layer module holds a `bundle_class_generator.manifest.yml` in its root. The plan lives in its `plan` section, and the generator owns every other key.
 - Workflow: how the project treats generated code, as `docs/workflows.md` in the `bundle_class_generator` module describes. Use the project's documented choice. When it has none, ask the human in Phase 3.
   - Generate and consume: run every `bcg:generate` with `--modified=fail`.
   - Scaffold and own: run every `bcg:generate` with `--missing=keep-deleted`.

@@ -65,7 +65,7 @@ drush bcg:status
 Before you commit a field or bundle change, run the report with `--check`. It exits with code 1 on an uncovered field, on a stale accessor in a module that `--site-modules` lists, or on a manifest that fails to load:
 
 ```bash
-drush bcg:coverage --check --site-modules=site_entity --show=uncovered
+drush bcg:coverage --check --site-modules=yoursite_entity --show=uncovered
 ```
 
 ## Replace hand-written bundle classes

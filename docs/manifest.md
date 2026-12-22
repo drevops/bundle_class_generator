@@ -72,7 +72,7 @@ The generator assigns concepts to bundles on its own. A bundle that carries ever
 To create the manifest of a module that holds no bundle classes yet, draft its plan from the fields, then edit the draft:
 
 ```bash
-drush bcg:plan site_entity --exclude=field_n_metatags
+drush bcg:plan yoursite_entity --exclude=field_n_metatags
 ```
 
 The draft follows these rules:

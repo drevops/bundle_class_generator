@@ -154,9 +154,9 @@ final class BundleClassGeneratorCommands extends DrushCommands {
   #[CLI\Option(name: 'entity-types', description: 'The entity types, comma separated, in the order the generated docblocks list them. Defaults to the block_content, media, node and paragraph entity types that carry fields.')]
   #[CLI\Option(name: 'exclude', description: 'Fields that get no accessor, comma separated. Accepts wildcards.')]
   #[CLI\Option(name: 'force', description: 'Replace the manifest the module already has, even one that does not load. A manifest whose checksum matches keeps its record of generated files.')]
-  #[CLI\Usage(name: 'drush bcg:plan site_entity', description: 'Draft the plan of site_entity from the fields of the active site.')]
+  #[CLI\Usage(name: 'drush bcg:plan yoursite_entity', description: 'Draft the plan of yoursite_entity from the fields of the active site.')]
   #[CLI\Usage(name: 'drush bcg:plan base_entity --source-dir=themes/contrib/civictheme/config/install --entity-types=node,paragraph', description: 'Draft the plan of an upstream layer from the fields a theme ships.')]
-  #[CLI\Usage(name: 'drush bcg:plan site_entity --force', description: 'Replace the plan of site_entity with a new draft.')]
+  #[CLI\Usage(name: 'drush bcg:plan yoursite_entity --force', description: 'Replace the plan of yoursite_entity with a new draft.')]
   public function plan(
     string $module,
     array $options = [
@@ -206,8 +206,8 @@ final class BundleClassGeneratorCommands extends DrushCommands {
   #[CLI\Option(name: 'manual', description: 'Concepts whose interface and traits are written by hand, comma separated.')]
   #[CLI\Option(name: 'force', description: 'Replace the manifest the module already has, even one that does not load. Settings not given as options are kept from a manifest that loads.')]
   #[CLI\Usage(name: 'drush bcg:export base_entity --source-dir=themes/contrib/civictheme/config/install --manual=Image', description: 'Create the manifest of an upstream layer whose fields come from a theme.')]
-  #[CLI\Usage(name: 'drush bcg:export site_entity --exclude=field_n_metatags', description: 'Create the manifest of the site layer.')]
-  #[CLI\Usage(name: 'drush bcg:export site_entity --force', description: "Rebuild a manifest from the code, keeping the manifest's settings.")]
+  #[CLI\Usage(name: 'drush bcg:export yoursite_entity --exclude=field_n_metatags', description: 'Create the manifest of the site layer.')]
+  #[CLI\Usage(name: 'drush bcg:export yoursite_entity --force', description: "Rebuild a manifest from the code, keeping the manifest's settings.")]
   public function export(
     string $module,
     array $options = [
@@ -249,7 +249,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
   #[CLI\Option(name: 'format', description: 'Output format: table or json.')]
   #[CLI\Argument(name: 'modules', description: 'Validate only the chains of layers holding these modules, comma separated.')]
   #[CLI\Usage(name: 'drush bcg:validate', description: 'Validate the manifests and the plan of each chain of layers.')]
-  #[CLI\Usage(name: 'drush bcg:validate site_entity', description: 'Validate the chain holding site_entity.')]
+  #[CLI\Usage(name: 'drush bcg:validate yoursite_entity', description: 'Validate the chain holding yoursite_entity.')]
   public function validate(string $modules = '', array $options = ['format' => 'table']): int {
     $errors = $this->planRunner->validate($this->list($modules));
 
@@ -283,7 +283,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
   #[CLI\Option(name: 'templates', description: "Look up templates in this directory first, then fall back to the module's own templates.")]
   #[CLI\Option(name: 'no-tests', description: 'Skip the generated accessor test.')]
   #[CLI\Usage(name: 'drush bcg:generate', description: 'Generate every layer, upstream first, keeping edits to generated code.')]
-  #[CLI\Usage(name: 'drush bcg:generate site_entity', description: 'Generate 1 layer only.')]
+  #[CLI\Usage(name: 'drush bcg:generate yoursite_entity', description: 'Generate 1 layer only.')]
   #[CLI\Usage(name: 'drush bcg:generate --dry-run --diff', description: 'Show what would change without writing.')]
   #[CLI\Usage(name: 'drush bcg:generate --modified=fail', description: 'Stop when generated code was edited by hand.')]
   #[CLI\Usage(name: 'drush bcg:generate --modified=overwrite', description: 'Replace edited generated code with the new render, and delete edited code the plan no longer produces.')]
@@ -379,7 +379,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
     'member_state' => 'State',
   ])]
   #[CLI\Usage(name: 'drush bcg:status', description: 'Every edited, custom, missing, stale or obsolete file and member.')]
-  #[CLI\Usage(name: 'drush bcg:status site_entity --format=json', description: 'The site layer only, for tools and AI skills.')]
+  #[CLI\Usage(name: 'drush bcg:status yoursite_entity --format=json', description: 'The site layer only, for tools and AI skills.')]
   public function status(string $modules = '', array $options = ['all' => FALSE, 'format' => 'table']): RowsOfFields {
     try {
       $results = $this->planRunner->compare($this->list($modules));
@@ -435,8 +435,8 @@ final class BundleClassGeneratorCommands extends DrushCommands {
   #[CLI\Option(name: 'site-modules', description: 'Modules whose stale accessors are errors rather than warnings, comma separated.')]
   #[CLI\Option(name: 'format', description: 'Output format: table, json or markdown.')]
   #[CLI\Usage(name: 'drush bcg:coverage', description: 'Per-module coverage, then combined coverage per bundle.')]
-  #[CLI\Usage(name: 'drush bcg:coverage --check --site-modules=site_entity', description: 'Fail on uncovered fields or stale accessors in the site layer.')]
-  #[CLI\Usage(name: 'drush bcg:coverage --module=site_entity --show=uncovered', description: 'Only gaps in fields the site layer should cover.')]
+  #[CLI\Usage(name: 'drush bcg:coverage --check --site-modules=yoursite_entity', description: 'Fail on uncovered fields or stale accessors in the site layer.')]
+  #[CLI\Usage(name: 'drush bcg:coverage --module=yoursite_entity --show=uncovered', description: 'Only gaps in fields the site layer should cover.')]
   public function coverage(
     array $options = [
       'source' => 'site',

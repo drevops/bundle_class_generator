@@ -82,25 +82,25 @@ Each class declares its own copy of `getSubtitle()`, and the 2 classes share onl
 The generator puts the methods of a shared field in an interface and a trait, together called a concept. With `field_subtitle` grouped into a `Subtitle` concept, `drush bcg:diagram` draws the generated classes:
 
 ```text
-Drupal\site_entity\Entity\Node\Article (node.article)
-|-- extends Drupal\site_entity\Entity\Node\AbstractNode
+Drupal\yoursite_entity\Entity\Node\Article (node.article)
+|-- extends Drupal\yoursite_entity\Entity\Node\AbstractNode
 |-- implements
-|   |-- Drupal\site_entity\Entity\Node\NodeInterface
-|   `-- Drupal\site_entity\Entity\Node\SubtitleFieldInterface
-`-- uses traits from site_entity
-    |-- Drupal\site_entity\Entity\Node\SubtitleFieldTrait
-    |-- Drupal\site_entity\Entity\BundleGuardTrait
-    `-- Drupal\site_entity\Entity\FieldTrait
+|   |-- Drupal\yoursite_entity\Entity\Node\NodeInterface
+|   `-- Drupal\yoursite_entity\Entity\Node\SubtitleFieldInterface
+`-- uses traits from yoursite_entity
+    |-- Drupal\yoursite_entity\Entity\Node\SubtitleFieldTrait
+    |-- Drupal\yoursite_entity\Entity\BundleGuardTrait
+    `-- Drupal\yoursite_entity\Entity\FieldTrait
 
-Drupal\site_entity\Entity\Node\Event (node.event)
-|-- extends Drupal\site_entity\Entity\Node\AbstractNode
+Drupal\yoursite_entity\Entity\Node\Event (node.event)
+|-- extends Drupal\yoursite_entity\Entity\Node\AbstractNode
 |-- implements
-|   |-- Drupal\site_entity\Entity\Node\NodeInterface
-|   `-- Drupal\site_entity\Entity\Node\SubtitleFieldInterface
-`-- uses traits from site_entity
-    |-- Drupal\site_entity\Entity\Node\SubtitleFieldTrait
-    |-- Drupal\site_entity\Entity\BundleGuardTrait
-    `-- Drupal\site_entity\Entity\FieldTrait
+|   |-- Drupal\yoursite_entity\Entity\Node\NodeInterface
+|   `-- Drupal\yoursite_entity\Entity\Node\SubtitleFieldInterface
+`-- uses traits from yoursite_entity
+    |-- Drupal\yoursite_entity\Entity\Node\SubtitleFieldTrait
+    |-- Drupal\yoursite_entity\Entity\BundleGuardTrait
+    `-- Drupal\yoursite_entity\Entity\FieldTrait
 ```
 
 `AbstractNode` extends core's `Node` class. `SubtitleFieldTrait` adds `getSubtitle()` and `setSubtitle()` to both classes. `Article` adds `getTags()` and `setTags()`, and `Event` adds `getVenue()` and `setVenue()`.
@@ -109,8 +109,8 @@ Code that reads the subtitle checks 1 interface, which every bundle with `field_
 
 ```php
 use Drupal\node\Entity\Node;
-use Drupal\site_entity\Entity\Node\Event;
-use Drupal\site_entity\Entity\Node\SubtitleFieldInterface;
+use Drupal\yoursite_entity\Entity\Node\Event;
+use Drupal\yoursite_entity\Entity\Node\SubtitleFieldInterface;
 
 $node = Node::load($nid);
 
@@ -155,18 +155,18 @@ drush pm:install bundle_class_generator
 
 ## Post-installation
 
-1. Write a draft plan into the module that receives the classes, such as `site_entity`:
+1. Write a draft plan into the module that receives the classes, such as `yoursite_entity`:
 
     ```bash
-    drush bcg:plan site_entity
+    drush bcg:plan yoursite_entity
     ```
 
-    The command reads your fields and writes `bundle_class_generator.manifest.yml` in the root of `site_entity`. Each group of fields that sit on the same 2 or more bundles becomes a concept named after its first field, and every other field gets a plain method.
+    The command reads your fields and writes `bundle_class_generator.manifest.yml` in the root of `yoursite_entity`. Each group of fields that sit on the same 2 or more bundles becomes a concept named after its first field, and every other field gets a plain method.
 
 2. Edit the draft: rename the concepts, adjust the groupings and exclude fields that need no accessor. Ask your AI agent to do it with the skill that ships with the module:
 
     ```text
-    Edit the bundle class plan of the site_entity module.
+    Edit the bundle class plan of the yoursite_entity module.
     Follow web/modules/contrib/bundle_class_generator/skills/convert-consumer-drupal-bundle-classes/SKILL.md.
     ```
 
@@ -189,7 +189,7 @@ The generator decides how to read a field by how many bundles carry it:
 - A field that 2 or more bundles carry belongs to a concept. `<Concept>FieldInterface` declares the getters and setters, and `<Concept>FieldTrait` implements them for 1 entity type. A bundle that carries every field of a concept implements its interface and uses its trait.
 - A field that only 1 bundle carries gets a plain getter and setter on that bundle's class.
 
-For the [use case](#use-case), `drush bcg:plan site_entity` writes this plan, which groups `field_subtitle` into a `Subtitle` concept:
+For the [use case](#use-case), `drush bcg:plan yoursite_entity` writes this plan, which groups `field_subtitle` into a `Subtitle` concept:
 
 ```yaml
 plan:
