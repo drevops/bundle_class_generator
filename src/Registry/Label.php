@@ -17,12 +17,17 @@ final class Label {
    *
    * @return string
    *   The label on 1 line, with each run of whitespace and control characters
-   *   as 1 space and each '*' followed by '/' split by a space.
+   *   as 1 space, each '*' followed by '/' split by a space, and a space
+   *   after each '@'.
    */
   public static function clean(string $label): string {
     $label = (string) preg_replace('/[\s\p{C}]+/u', ' ', mb_scrub($label, 'UTF-8'));
 
-    return str_replace('*/', '* /', trim($label));
+    // Drupal reads '@Name' in a class docblock as a plugin annotation, but
+    // not when a space follows the '@'.
+    $label = (string) preg_replace('/@(?=\S)/u', '@ ', trim($label));
+
+    return str_replace('*/', '* /', $label);
   }
 
 }

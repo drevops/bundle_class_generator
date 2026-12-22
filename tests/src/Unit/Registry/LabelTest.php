@@ -39,6 +39,10 @@ class LabelTest extends UnitTestCase {
     yield 'surrounding and repeated whitespace' => ["  [TEST]\t\tLabel  ", '[TEST] Label'];
     yield 'terminal escape sequence' => ["[TEST] \e[2K\e]0;title\x07Label", '[TEST] [2K ]0;title Label'];
     yield 'C1 control and bidi override' => ["[TEST] \u{0085}A\u{202E}B", '[TEST] A B'];
+    yield 'plugin annotation' => ['[TEST] A @ContentEntityType(id="node")', '[TEST] A @ ContentEntityType(id="node")'];
+    yield 'annotation after a removed control character' => ["[TEST] @\u{200B}Block", '[TEST] @ Block'];
+    yield 'adjacent at signs' => ['[TEST] @@Block', '[TEST] @ @ Block'];
+    yield 'cleaned at sign' => ['[TEST] a@ b @', '[TEST] a@ b @'];
     yield 'invalid UTF-8' => ["[TEST] \xff Label", '[TEST] ? Label'];
   }
 

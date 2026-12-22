@@ -71,12 +71,14 @@ class FieldTest extends UnitTestCase {
    */
   public function testLabelsCleaned(): void {
     // Act.
-    $field = new Field('node', 'field_a', "[TEST] a */\nb", 'string', 1, NULL, NULL, ['page']);
+    $field = new Field('node', 'field_a', "[TEST] a */\nb", "string\e[2K", 1, "node\x07", NULL, ['page']);
     $bundle = new Bundle('node', 'page', "[TEST] a */\nb", ['field_a']);
     $info = new EntityTypeInfo('node', 'Node', Node::class, "[TEST] a */\nb", "[TEST] c */\nd", 'node.type', NodeInterface::class);
 
     // Assert.
     $this->assertSame('[TEST] a * / b', $field->label);
+    $this->assertSame('string [2K', $field->type);
+    $this->assertSame('node', $field->targetType);
     $this->assertSame('[TEST] a * / b', $bundle->label);
     $this->assertSame('[TEST] a * / b', $info->label);
     $this->assertSame('[TEST] c * / d', $info->bundleLabel);

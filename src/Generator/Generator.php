@@ -78,7 +78,7 @@ final readonly class Generator {
     foreach ($files as $file) {
       $directory = $destinations[$file->module] ?? throw new \InvalidArgumentException(sprintf('No destination was given for module %s.', $file->module));
       $absolute = $directory . '/' . $file->path;
-      $this->checkLinks($directory, $file->path);
+      LinkGuard::check($directory, $file->path);
       $produced[$file->module][$file->path] = TRUE;
       $old = is_file($absolute) ? $this->filesystem->readFile($absolute) : NULL;
 
@@ -107,7 +107,7 @@ final readonly class Generator {
           continue;
         }
 
-        $this->checkLinks($destinations[$module], $path);
+        LinkGuard::check($destinations[$module], $path);
         $old = $this->filesystem->readFile($absolute);
         $merged = $this->fileMerger->retire($old, $record, $policy);
         $results[] = $this->result($module, $path, $absolute, $old, $merged, $merged->content === NULL ? NULL : $record);
@@ -115,32 +115,6 @@ final readonly class Generator {
     }
 
     return $results;
-  }
-
-  /**
-   * Refuses a path that passes through a symbolic link below a directory.
-   *
-   * Reading, writing or deleting through a link would reach a file outside
-   * the module directory.
-   *
-   * @param string $directory
-   *   The module directory. A link to the directory itself is allowed.
-   * @param string $path
-   *   The path relative to the directory.
-   *
-   * @throws \Symfony\Component\Filesystem\Exception\IOException
-   *   When a directory or file on the path is a symbolic link.
-   */
-  public function checkLinks(string $directory, string $path): void {
-    $current = $directory;
-
-    foreach (explode('/', $path) as $segment) {
-      $current .= '/' . $segment;
-
-      if (is_link($current)) {
-        throw new IOException(sprintf('%s is a symbolic link, so nothing was written. Replace it with a real file or directory.', $current), 0, NULL, $current);
-      }
-    }
   }
 
   /**
@@ -161,8 +135,10 @@ final readonly class Generator {
       return $record;
     }
 
-    $kept = $this->memberSplitter->split($content)->ranges ?? [];
-    $record['members'] += array_diff_key(array_intersect_key($previous['members'], $kept), $record['members']);
+    // The members of a file that does not split are unknown, so each recorded
+    // one counts as kept.
+    $kept = $this->memberSplitter->split($content)->ranges ?? $previous['members'];
+    $record['members'] += array_intersect_key($previous['members'], $kept);
 
     return $record;
   }
@@ -195,7 +171,7 @@ final readonly class Generator {
 
     foreach ($changes as $result) {
       // A link can replace a directory between compare() and this call.
-      $this->checkLinks(substr($result->absolutePath, 0, -strlen($result->path) - 1), $result->path);
+      LinkGuard::check(substr($result->absolutePath, 0, -strlen($result->path) - 1), $result->path);
 
       $disk = is_file($result->absolutePath) ? $this->filesystem->readFile($result->absolutePath) : NULL;
 

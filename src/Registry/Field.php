@@ -15,6 +15,16 @@ final readonly class Field {
   public string $label;
 
   /**
+   * The field storage type, cleaned.
+   */
+  public string $type;
+
+  /**
+   * The entity type a reference field points at, cleaned, or NULL.
+   */
+  public ?string $targetType;
+
+  /**
    * Constructs the description.
    *
    * @param string $entityType
@@ -27,7 +37,7 @@ final readonly class Field {
    *   The field storage type, such as 'string' or 'entity_reference'.
    * @param int $cardinality
    *   The storage cardinality, -1 for unlimited.
-   * @param string|null $targetType
+   * @param string|null $target_type
    *   The entity type a reference field points at, or NULL.
    * @param class-string|null $targetInterface
    *   The interface of the target entity type, or NULL when unknown.
@@ -38,13 +48,15 @@ final readonly class Field {
     public string $entityType,
     public string $name,
     string $label,
-    public string $type,
+    string $type,
     public int $cardinality,
-    public ?string $targetType,
+    ?string $target_type,
     public ?string $targetInterface,
     public array $bundles,
   ) {
     $this->label = Label::clean($label);
+    $this->type = Label::clean($type);
+    $this->targetType = $target_type === NULL ? NULL : Label::clean($target_type);
   }
 
   /**

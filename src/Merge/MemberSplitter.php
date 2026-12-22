@@ -39,8 +39,8 @@ final class MemberSplitter {
    *
    * @return \Drupal\bundle_class_generator\Merge\Members|null
    *   The members, or NULL when the code does not parse, does not hold
-   *   exactly 1 class, interface or trait in 1 namespace, groups imports or
-   *   holds other code outside the class.
+   *   exactly 1 class, interface or trait in 1 namespace, groups imports,
+   *   holds other code outside the class, or holds 2 members with 1 key.
    */
   public function split(string $code): ?Members {
     try {
@@ -83,7 +83,14 @@ final class MemberSplitter {
       if ($statement instanceof Use_) {
         $names = array_map(static fn(UseItem $item): string => $item->name->toString() . ($item->alias instanceof Identifier ? ' as ' . $item->alias->toString() : ''), $statement->uses);
         $start = $this->memberStart($code, $statement->getStartFilePos());
-        $ranges['import ' . implode(', ', $names)] = [$start, $statement->getEndFilePos() + 1];
+        $key = 'import ' . implode(', ', $names);
+
+        // A second range would replace the first, so a merge would drop it.
+        if (isset($ranges[$key])) {
+          return NULL;
+        }
+
+        $ranges[$key] = [$start, $statement->getEndFilePos() + 1];
         $imports_at = $statement->getEndFilePos() + 1;
       }
     }
@@ -133,6 +140,11 @@ final class MemberSplitter {
         $statement instanceof ClassMethod => 'method ' . $statement->name->toString(),
         default => 'statement ' . $index,
       };
+
+      if (isset($ranges[$key])) {
+        return NULL;
+      }
+
       $start = $statement->getStartFilePos();
 
       foreach ($statement->getComments() as $comment) {

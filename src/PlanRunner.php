@@ -6,6 +6,7 @@ namespace Drupal\bundle_class_generator;
 
 use Drupal\bundle_class_generator\Generator\FileResult;
 use Drupal\bundle_class_generator\Generator\Generator;
+use Drupal\bundle_class_generator\Generator\LinkGuard;
 use Drupal\bundle_class_generator\Manifest\Manifest;
 use Drupal\bundle_class_generator\Manifest\ManifestRepository;
 use Drupal\bundle_class_generator\Merge\MergePolicy;
@@ -511,7 +512,7 @@ final readonly class PlanRunner {
    *   When the manifest file is a symbolic link.
    */
   protected function manifestResult(Manifest $manifest): FileResult {
-    $this->generator->checkLinks($manifest->directory, Manifest::FILENAME);
+    LinkGuard::check($manifest->directory, Manifest::FILENAME);
     $new = $this->manifestRepository->encode($manifest);
     $old = is_file($manifest->path()) ? (string) file_get_contents($manifest->path()) : NULL;
     $status = match (TRUE) {
