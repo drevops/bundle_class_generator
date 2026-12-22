@@ -22,6 +22,7 @@ use Drush\Attributes as CLI;
 use Drush\Commands\AutowireTrait;
 use Drush\Commands\DrushCommands;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -91,7 +92,14 @@ final class BundleClassGeneratorCommands extends DrushCommands {
   ): RowsOfFields {
     $entity_types = $this->entityTypes($options['entity-type']);
     $source = $options['source'] === Layer::SOURCE_DIR ? $this->registryFactory->directorySource((string) $options['dir']) : $this->registryFactory->siteSource();
-    $registry = $source->read($entity_types);
+
+    try {
+      $registry = $source->read($entity_types);
+    }
+    catch (\RuntimeException $exception) {
+      throw new \RuntimeException($this->printable($exception->getMessage()), 0, $exception);
+    }
+
     $bundles = $this->list($options['bundle']);
     $layer = new Layer('x', 'x', Layer::SOURCE_SITE, NULL, Layer::REGISTRATION_ATTRIBUTE, [], exclude: $this->list($options['exclude']));
     $rows = [];
@@ -254,7 +262,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
     $errors = $this->planRunner->validate($this->list($modules));
 
     if ($options['format'] === 'json') {
-      $this->output()->writeln((string) json_encode(['valid' => $errors === [], 'errors' => $errors], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+      $this->print((string) json_encode(['valid' => $errors === [], 'errors' => $errors], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
 
       return $errors === [] ? self::EXIT_SUCCESS : self::EXIT_FAILURE;
     }
@@ -332,16 +340,16 @@ final class BundleClassGeneratorCommands extends DrushCommands {
         continue;
       }
 
-      $this->output()->writeln(sprintf('%s %s/%s', $result->isChange() ? $result->status : 'kept', $result->module, $result->path));
+      $this->print(sprintf("%s %s/%s\n", $result->isChange() ? $result->status : 'kept', $result->module, $result->path));
 
       foreach ($result->members as $key => $state) {
         if (!in_array($state, [MemberState::STALE, MemberState::NEW], TRUE)) {
-          $this->output()->writeln(sprintf('  %s %s', $state, $key));
+          $this->print(sprintf("  %s %s\n", $state, $key));
         }
       }
 
       if ($options['diff'] && $preview && $result->isChange()) {
-        $this->output()->write($this->planRunner->generator()->diff($result));
+        $this->print($this->planRunner->generator()->diff($result));
       }
     }
 
@@ -385,7 +393,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
       $results = $this->planRunner->compare($this->list($modules));
     }
     catch (PlanException | IOException $exception) {
-      throw new \RuntimeException($exception instanceof PlanException ? implode("\n", $exception->errors) : $exception->getMessage(), 0, $exception);
+      throw new \RuntimeException($this->printable($exception instanceof PlanException ? implode("\n", $exception->errors) : $exception->getMessage()), 0, $exception);
     }
 
     $this->warnUntrusted();
@@ -400,7 +408,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
       }
 
       foreach ($result->members ?: ['' => ''] as $key => $state) {
-        $rows[] = $base + ['member' => (string) $key, 'member_state' => $state];
+        $rows[] = $base + ['member' => $this->printable((string) $key), 'member_state' => $state];
       }
     }
 
@@ -461,7 +469,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
       return $this->failure($exception instanceof PlanException ? $exception->errors : [$exception->getMessage()]);
     }
 
-    $this->output()->write($this->coverageReport->render($report, (string) $options['format'], $this->list($options['module']), (string) $options['show']));
+    $this->print($this->coverageReport->render($report, (string) $options['format'], $this->list($options['module']), (string) $options['show']));
 
     return $options['check'] && $report->failures() !== [] ? self::EXIT_FAILURE : self::EXIT_SUCCESS;
   }
@@ -493,7 +501,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
     $diagram = $this->diagramBuilder->render($entity_types, $this->list($options['bundle']), $this->list($options['module']), (bool) $options['methods'], (string) $options['format']);
 
     if ($options['output'] === NULL) {
-      $this->output()->write($diagram);
+      $this->print($diagram);
 
       return self::EXIT_SUCCESS;
     }
@@ -522,11 +530,11 @@ final class BundleClassGeneratorCommands extends DrushCommands {
     try {
       $entries = $this->migrationReport->build($module, $this->list($options['entity-type']), $this->list($options['bundle']));
     }
-    catch (PlanException | \InvalidArgumentException $exception) {
+    catch (PlanException | \InvalidArgumentException | IOException $exception) {
       return $this->failure($exception instanceof PlanException ? $exception->errors : [$exception->getMessage()]);
     }
 
-    $this->output()->write($this->migrationReport->render($entries, (string) $options['format']));
+    $this->print($this->migrationReport->render($entries, (string) $options['format']));
 
     return self::EXIT_SUCCESS;
   }
@@ -535,6 +543,10 @@ final class BundleClassGeneratorCommands extends DrushCommands {
    * Writes a file, creating its directory, and reports the outcome.
    */
   protected function writeFile(string $file, string $content): int {
+    if (is_link($file)) {
+      return $this->failure([sprintf('%s is a symbolic link, so nothing was written. Name a real file.', $file)]);
+    }
+
     try {
       (new Filesystem())->dumpFile($file, $content);
     }
@@ -567,10 +579,30 @@ final class BundleClassGeneratorCommands extends DrushCommands {
    */
   protected function failure(array $errors): int {
     foreach ($errors as $error) {
-      $this->output()->writeln('[error] ' . $error);
+      $this->print('[error] ' . $error . "\n");
     }
 
     return self::EXIT_FAILURE;
+  }
+
+  /**
+   * Prints text that can hold values from manifests, configuration or code.
+   *
+   * Raw output keeps text such as '<info>' from being read as a console tag.
+   */
+  protected function print(string $text): void {
+    $this->output()->write($this->printable($text), FALSE, OutputInterface::OUTPUT_RAW);
+  }
+
+  /**
+   * Replaces characters that change how a terminal shows the text around them.
+   *
+   * @return string
+   *   The text with each control character other than a line break or a tab,
+   *   and each bidirectional control, as U+FFFD.
+   */
+  protected function printable(string $text): string {
+    return (string) preg_replace('/\r(?!\n)|[^\P{Cc}\r\n\t]|[\x{061C}\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', "\u{FFFD}", mb_scrub($text, 'UTF-8'));
   }
 
   /**

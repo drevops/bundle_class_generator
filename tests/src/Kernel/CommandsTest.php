@@ -465,6 +465,44 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
   }
 
   /**
+   * Tests untrusted text is printed without terminal controls or tags.
+   *
+   * @param string $value
+   *   The scheme the manifest names.
+   * @param string $expected
+   *   The value the output shows.
+   */
+  #[DataProvider('dataProviderPrintedText')]
+  public function testPrintedText(string $value, string $expected): void {
+    $manifest = $this->moduleDirectory() . '/' . Manifest::FILENAME;
+    $original = (string) file_get_contents($manifest);
+    file_put_contents($manifest, str_replace('scheme: concept_trait', 'scheme: ' . json_encode($value), $original));
+
+    try {
+      $this->assertSame(1, $this->command()->validate('bcg_test_generated', ['format' => 'table']));
+      $this->assertStringContainsString('The plan names scheme "' . $expected . '".', $this->buffer->fetch());
+
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage('The plan names scheme "' . $expected . '".');
+      $this->command()->status('bcg_test_generated', ['all' => FALSE, 'format' => 'table']);
+    }
+    finally {
+      file_put_contents($manifest, $original);
+    }
+  }
+
+  /**
+   * Data provider for testPrintedText.
+   */
+  public static function dataProviderPrintedText(): \Iterator {
+    yield 'escape sequence' => ["x\e[2Ky", "x\u{FFFD}[2Ky"];
+    yield 'carriage return' => ["x\ry", "x\u{FFFD}y"];
+    yield 'C1 control and bidi override' => ["x\u{009B}2K\u{202E}y", "x\u{FFFD}2K\u{FFFD}y"];
+    yield 'console tag' => ['<info>x</info>', '<info>x</info>'];
+    yield 'line breaks, tab and non-ASCII text' => ["é\r\n\tx\n", "é\r\n\tx\n"];
+  }
+
+  /**
    * Tests listing the schemes.
    */
   public function testSchemes(): void {
@@ -534,6 +572,20 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
     $this->assertSame(0, $command->diagram(['format' => 'ascii', 'output' => $file] + $options));
     $this->assertStringContainsString('Drupal\bcg_test_generated\Entity\Node\Story (node.bcg_story)', (string) file_get_contents($file));
     $this->buffer->fetch();
+
+    // The site directory is virtual, so a link needs a directory on disk.
+    $directory = $this->root . '/sites/simpletest/bcg-diagram-link-' . getmypid();
+
+    try {
+      (new Filesystem())->dumpFile($directory . '/target.txt', 'outside');
+      symlink($directory . '/target.txt', $directory . '/diagram.txt');
+      $this->assertSame(1, $command->diagram(['output' => $directory . '/diagram.txt'] + $options));
+      $this->assertStringContainsString('/diagram.txt is a symbolic link, so nothing was written.', $this->buffer->fetch());
+      $this->assertSame('outside', file_get_contents($directory . '/target.txt'));
+    }
+    finally {
+      (new Filesystem())->remove($directory);
+    }
 
     // A file cannot be written below a path that is itself a file.
     $this->assertSame(1, $command->diagram(['output' => $file . '/diagram.txt'] + $options));
