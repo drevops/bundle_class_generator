@@ -73,7 +73,7 @@ final readonly class PlanDrafter {
       'bundle_prefixes' => $naming->bundlePrefixes,
       'concepts' => $concepts,
       'method_names' => $method_names,
-      'bundles' => $this->classNames($registry, array_keys($fields), $naming),
+      'bundles' => $this->classNames($registry, array_keys($fields), $naming, $concepts),
       'exclude' => [...$exclude, ...array_values(array_diff($unsupported, $exclude))],
     ];
   }
@@ -380,16 +380,25 @@ final readonly class PlanDrafter {
    *   The entity types to draft.
    * @param \Drupal\bundle_class_generator\Plan\Layer $naming
    *   The layer that derives class names.
+   * @param array<string, array<string, mixed>> $concepts
+   *   The drafted concepts in their plan array form, keyed by name.
    *
    * @return array<string, array{class: string}>
    *   The class names that differ from the derived ones, keyed by bundle key.
    */
-  protected function classNames(FieldRegistry $registry, array $entity_type_ids, Layer $naming): array {
+  protected function classNames(FieldRegistry $registry, array $entity_type_ids, Layer $naming, array $concepts): array {
     $bundles = [];
 
     foreach ($entity_type_ids as $entity_type_id) {
       $namespace = $registry->entityType($entity_type_id)->namespace;
       $taken = array_map(strtolower(...), ['Abstract' . $namespace, $namespace . 'Interface']);
+
+      // A drafted concept's trait and interface share the namespace.
+      foreach ($concepts as $name => $concept) {
+        if ($concept['scope'] === $entity_type_id) {
+          array_push($taken, strtolower($name . 'FieldTrait'), strtolower($name . 'FieldInterface'));
+        }
+      }
 
       foreach ($registry->bundles($entity_type_id) as $bundle) {
         // No suffix makes a class name valid for a bundle name that is not

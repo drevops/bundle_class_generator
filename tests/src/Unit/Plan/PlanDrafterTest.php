@@ -252,6 +252,19 @@ class PlanDrafterTest extends UnitTestCase {
       ],
     ];
 
+    yield 'class names a concept generates' => [
+      self::registry($node, [self::field('node.field_subtitle', 'string', ['article', 'subtitle_field_interface', 'subtitle_field_trait'])]),
+      [],
+      [],
+      [
+        'concepts' => ['Subtitle' => ['scope' => 'node', 'methods' => ['Subtitle' => ['node' => 'field_subtitle']]]],
+        'bundles' => [
+          'node.subtitle_field_interface' => ['class' => 'SubtitleFieldInterfaceBundle'],
+          'node.subtitle_field_trait' => ['class' => 'SubtitleFieldTraitBundle'],
+        ],
+      ],
+    ];
+
     yield 'entity types without fields are left out' => [
       self::registry([self::nodeType(), self::paragraphType()], [self::field('node.field_summary', 'string', ['article'])], ['paragraph.hero']),
       ['entity_types' => ['paragraph', 'node']],

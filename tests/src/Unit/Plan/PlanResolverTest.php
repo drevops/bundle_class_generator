@@ -232,6 +232,21 @@ class PlanResolverTest extends UnitTestCase {
       'node.bcg_node_interface gets the class NodeInterface, which layer ct generates for entity type node. Give the bundle another "class" under "bundles" in layer ct.',
     ];
 
+    $subtitle = ['concepts' => ['Subtitle' => self::concept('Subtitle', 'node', ['Subtitle' => ['node' => 'field_n_subtitle']])]];
+    $subtitle_registry = self::registry([self::nodeType()], [self::field('node.field_n_subtitle', 'string', ['article', 'subtitle_field_interface', 'subtitle_field_trait'])]);
+
+    yield 'bundle class named like a concept trait' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']], $subtitle)]),
+      ['ct' => $subtitle_registry],
+      'node.subtitle_field_trait gets the class SubtitleFieldTrait, which concept Subtitle generates for entity type node. Give the bundle another "class" under "bundles" in layer ct.',
+    ];
+
+    yield 'bundle class named like a concept interface' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => ['field_n_']], $subtitle)]),
+      ['ct' => $subtitle_registry],
+      'node.subtitle_field_interface gets the class SubtitleFieldInterface, which concept Subtitle generates for entity type node. Give the bundle another "class" under "bundles" in layer ct.',
+    ];
+
     yield 'hand-written traits declaring the same method' => [
       new Plan('concept_trait', [self::upstreamLayer(['traits' => ['node.event' => [CaptionTrait::class, ImageCaptionTrait::class]]])]),
       ['ct' => $upstream],

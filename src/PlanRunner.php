@@ -239,7 +239,7 @@ final readonly class PlanRunner {
    *   of the site, and the 'exclude' patterns.
    * @param bool $force
    *   Whether to replace a manifest the module already has, including one
-   *   that is invalid. A manifest that loads keeps its record.
+   *   that is invalid. A manifest whose checksum matches keeps its record.
    *
    * @return array{file: \Drupal\bundle_class_generator\Generator\FileResult, errors: list<string>}
    *   The manifest file, ready to apply, and the problems resolving the chain

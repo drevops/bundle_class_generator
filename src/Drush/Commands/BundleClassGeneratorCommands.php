@@ -153,7 +153,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
   #[CLI\Option(name: 'source-dir', description: 'Read fields from this config directory, relative to the Drupal root, instead of the active site.')]
   #[CLI\Option(name: 'entity-types', description: 'The entity types, comma separated, in the order the generated docblocks list them. Defaults to the block_content, media, node and paragraph entity types that carry fields.')]
   #[CLI\Option(name: 'exclude', description: 'Fields that get no accessor, comma separated. Accepts wildcards.')]
-  #[CLI\Option(name: 'force', description: 'Replace the manifest the module already has, even one that does not load. A manifest that loads keeps its record of generated files.')]
+  #[CLI\Option(name: 'force', description: 'Replace the manifest the module already has, even one that does not load. A manifest whose checksum matches keeps its record of generated files.')]
   #[CLI\Usage(name: 'drush bcg:plan site_entity', description: 'Draft the plan of site_entity from the fields of the active site.')]
   #[CLI\Usage(name: 'drush bcg:plan base_entity --source-dir=themes/contrib/civictheme/config/install --entity-types=node,paragraph', description: 'Draft the plan of an upstream layer from the fields a theme ships.')]
   #[CLI\Usage(name: 'drush bcg:plan site_entity --force', description: 'Replace the plan of site_entity with a new draft.')]

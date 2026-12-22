@@ -84,9 +84,9 @@ The draft follows these rules:
 - A field whose type no accessor reads goes into `exclude`, and so does a field whose name isn't a machine name. A name that a supported field on another entity type uses stays out of `exclude`, so `bcg:validate` reports the unsupported field.
 - A field a lower layer owns gets no accessor.
 - A method name that another accessor of the entity type, a lower layer or the core entity class already uses gets the suffix `Field`, then a number. A concept name a lower layer or another concept uses gets the entity type, then a number.
-- A class name that PHP refuses, or that matches the entity type's generated base class or interface, gets the suffix `Bundle`, then a number.
+- A class name that PHP refuses, or that matches the entity type's generated base class, interface or concept trait or interface, gets the suffix `Bundle`, then a number.
 
-Without `--entity-types`, the draft covers the `block_content`, `media`, `node` and `paragraph` entity types that carry fields. When the draft doesn't resolve, the command still writes it, lists the problems and exits with code 1. Add `--force` to replace an existing manifest with a new draft; a manifest that loads keeps its record of generated files.
+Without `--entity-types`, the draft covers the `block_content`, `media`, `node` and `paragraph` entity types that carry fields. When the draft doesn't resolve, the command still writes it, lists the problems and exits with code 1. Add `--force` to replace an existing manifest with a new draft. A manifest whose checksum matches its `files` section keeps its record of generated files, and one whose checksum doesn't match starts with an empty record.
 
 To create the manifest of a module that already holds bundle classes, rebuild its plan from the code. The options carry what the code can't show:
 
