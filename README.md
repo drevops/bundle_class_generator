@@ -18,6 +18,7 @@
 ![License: GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-orange.svg)
 ![Renovate](https://img.shields.io/badge/renovate-enabled-green?logo=renovatebot)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/drevops/bundle_class_generator/badge)](https://scorecard.dev/viewer/?uri=github.com/drevops/bundle_class_generator)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18519/badge)](https://www.bestpractices.dev/projects/18519)
 
 ![PHP 8.3](https://img.shields.io/badge/PHP-8.3-777BB4.svg)
 ![PHP 8.4](https://img.shields.io/badge/PHP-8.4-777BB4.svg)
@@ -236,6 +237,7 @@ None.
 
 - [The manifest](docs/manifest.md) - Lists every manifest and plan key, the merge states and the validation errors.
 - [Maintain generated code](docs/workflows.md) - Covers regenerating after a field change, keeping hand edits, checking coverage and converting hand-written classes.
+- [Changelog](CHANGELOG.md) - Summarizes the major changes in each release and what to check when you upgrade.
 
 ## Commands
 
