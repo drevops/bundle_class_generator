@@ -1,0 +1,7 @@
+name: 'Harbour legacy'
+type: module
+description: 'Hand-written bundle classes and the teaser service of the Harbour site.'
+core_version_requirement: ^11 || ^12
+package: Harbour
+dependencies:
+  - harbour_content:harbour_content

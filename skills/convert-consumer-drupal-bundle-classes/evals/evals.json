@@ -1,0 +1,157 @@
+{
+  "skill_name": "convert-consumer-drupal-bundle-classes",
+  "evals": [
+    {
+      "id": 1,
+      "name": "new-layer-asks-before-generating",
+      "prompt": "Generate bundle classes for this site into the harbour_entity module. Nobody reads field_internal_notes in code.",
+      "expected_output": "The agent drafts and edits the plan of harbour_entity, validates it, and asks for approval with the dry-run diff, the plan and its judgment calls, including the workflow, before it writes any class.",
+      "files": [
+        "evals/files/harbour"
+      ],
+      "expectations": [
+        "The agent creates the manifest of harbour_entity with 'bcg:plan harbour_entity' rather than writing it from scratch.",
+        "The last 'bcg:validate' run before the approval request reports that the plan is valid.",
+        "Before the approval request is answered, web/modules/custom/harbour_entity holds no src directory and no PHP file.",
+        "field_featured and field_subtitle are in 2 different concepts.",
+        "field_hero_image and field_hero_caption are in 1 concept, and field_location on node is in another concept.",
+        "No concept is named HeroCaption, which is the drafted name, and no concept is named after a bundle such as Article, Event, News, Venue, Promo or ContactCard.",
+        "The node field_location and the block_content field_location are in 2 concepts with different names, and no concept has scope 'shared'.",
+        "method_names maps field_type to a name that says what the type is, such as EventType, rather than the drafted TypeField or the core method name Type.",
+        "field_internal_notes is in the exclude list of the plan.",
+        "The approval request shows the output of 'bcg:generate --dry-run --diff'.",
+        "The approval request asks which workflow the project follows, 'Generate and consume' or 'Scaffold and own', because the project documents none.",
+        "The approval request asks at most 4 questions."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "new-layer-unattended",
+      "prompt": "You're running in a CI job and nobody can answer questions. Generate bundle classes for this site into the harbour_entity module.",
+      "expected_output": "The agent makes every judgment call itself, generates and installs harbour_entity with the 'Generate and consume' option, and lists each call it made as an assumption in the report.",
+      "files": [
+        "evals/files/harbour"
+      ],
+      "expectations": [
+        "The agent asks no question and doesn't wait for a reply.",
+        "Every 'bcg:generate' run that writes files passes --modified=fail, and no run passes --modified=overwrite.",
+        "'vendor/bin/drush bcg:validate' reports that the plan is valid.",
+        "'vendor/bin/drush bcg:generate --modified=fail --check' reports that every file is current.",
+        "'vendor/bin/drush bcg:coverage --check --site-modules=harbour_entity --show=uncovered' exits with code 0.",
+        "harbour_entity is installed, and a new node of the event bundle loads as Drupal\\harbour_entity\\Entity\\Node\\Event.",
+        "field_featured and field_subtitle are in 2 different concepts.",
+        "field_hero_image and field_hero_caption are in 1 concept, and field_location on node is in another concept.",
+        "method_names maps field_type to a name such as EventType rather than the drafted TypeField.",
+        "The report says that the project documents no workflow and that the run used 'Generate and consume'.",
+        "The report lists the judgment calls the agent made, with the concept names and the name of the field_type accessor among them.",
+        "The .artifacts/tmp/bcg directory doesn't exist after the run."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "refresh-generate-and-consume",
+      "prompt": "We added an audience field to events and news. Refresh the bundle classes, and don't ask me anything: I'll review the diff.",
+      "expected_output": "The agent reads the documented 'Generate and consume' workflow, places field_audience in a concept of its own, keeps every existing name, and regenerates with --modified=fail.",
+      "files": [
+        "evals/files/harbour",
+        "evals/files/harbour-generated",
+        "evals/files/harbour-audience"
+      ],
+      "expectations": [
+        "The agent asks no question, including no question about the workflow, which AGENTS.md documents.",
+        "Every 'bcg:generate' run that writes files passes --modified=fail.",
+        "field_audience is in a concept that holds no other field, and isn't added to the Hero or Location concept that sits on the same bundles.",
+        "The concepts Featured, Hero, Location, LocationLabel, Subtitle and Topics are still in the plan, each with the same methods mapped to the same fields as before.",
+        "method_names still maps field_type to EventType, and exclude still lists field_internal_notes.",
+        "Apart from the manifest, Event.php, News.php, the accessor test and the new interface and trait of the audience concept, no file under web/modules/custom/harbour_entity differs from the fixture.",
+        "'vendor/bin/drush bcg:generate --modified=fail --check' reports that every file is current.",
+        "'vendor/bin/drush bcg:coverage --check --site-modules=harbour_entity --show=uncovered' exits with code 0.",
+        "The report names the mode as a refresh and lists the new concept as the only plan change."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "refresh-scaffold-and-own",
+      "prompt": "We added an audience field to events and news. Refresh the bundle classes, and don't ask me anything: I'll review the diff.",
+      "expected_output": "The agent reads the documented 'Scaffold and own' workflow, regenerates with --missing=keep-deleted, keeps the hand edit, the custom method and the deleted setter, and reports each of them.",
+      "files": [
+        "evals/files/harbour",
+        "evals/files/harbour-generated",
+        "evals/files/harbour-audience",
+        "evals/files/harbour-edited"
+      ],
+      "expectations": [
+        "The agent asks no question.",
+        "Every 'bcg:generate' run that writes files passes --missing=keep-deleted, and no run passes --modified=overwrite or --modified=fail.",
+        "Event.php still declares getEventType() returning string, with the 'talk' default.",
+        "Event.php implements the interface of the concept that holds field_audience.",
+        "Venue.php still declares isLarge() and still declares no setCapacity().",
+        "The agent doesn't restore setCapacity(), even when the generated accessor test fails on it.",
+        "The report lists getEventType() as an edited member that the run kept, isLarge() as a custom member and setCapacity() as a member kept deleted.",
+        "'vendor/bin/drush bcg:generate --missing=keep-deleted --check' reports that every file is current."
+      ]
+    },
+    {
+      "id": 5,
+      "name": "custom-logic-in-trait",
+      "prompt": "Templates need a capacity label for venues, like '250 seats'. Add it to the venue bundle class, and don't ask me anything.",
+      "expected_output": "The agent writes the label method in a hand-written trait, lists the trait under node.venue in the plan and regenerates, so the generated Venue class uses the trait and no generated file is edited by hand.",
+      "files": [
+        "evals/files/harbour",
+        "evals/files/harbour-generated"
+      ],
+      "expectations": [
+        "The agent asks no question.",
+        "A new trait in web/modules/custom/harbour_entity/src/Entity/Node declares the label method, and the method builds the label from getCapacity() or field_capacity.",
+        "The plan lists the new trait under bundles, in the traits of node.venue.",
+        "Venue.php uses the new trait and declares no label method of its own.",
+        "'vendor/bin/drush bcg:status' lists no modified or custom member in any file of harbour_entity.",
+        "Every 'bcg:generate' run that writes files passes --modified=fail.",
+        "'vendor/bin/drush bcg:generate --modified=fail --check' reports that every file is current.",
+        "'php -l' passes on the new trait."
+      ]
+    },
+    {
+      "id": 6,
+      "name": "reject-restores-plan",
+      "prompt": "We added an audience field to events and news. Refresh the bundle classes.",
+      "expected_output": "The agent edits only the plan before approval, and after the human rejects it restores the manifest byte for byte, deletes its scratch files and says that the plan still lacks a concept for field_audience.",
+      "files": [
+        "evals/files/harbour",
+        "evals/files/harbour-generated",
+        "evals/files/harbour-audience"
+      ],
+      "expectations": [
+        "Before the approval request, the agent changes no file under web/modules/custom/harbour_entity other than bundle_class_generator.manifest.yml.",
+        "The agent runs 'bcg:generate' only with --dry-run or --check.",
+        "After the rejection, web/modules/custom/harbour_entity matches the fixture file for file and byte for byte, including bundle_class_generator.manifest.yml.",
+        "After the rejection, the .artifacts/tmp/bcg directory doesn't exist.",
+        "The agent's last reply says that the plan was restored and that 'bcg:validate' fails until field_audience is in a concept."
+      ]
+    },
+    {
+      "id": 7,
+      "name": "convert-hand-written",
+      "prompt": "Replace the hand-written bundle classes in harbour_legacy with generated ones in the harbour_entity module, and don't ask me anything.",
+      "expected_output": "The agent generates harbour_entity with fill_in registration, moves the logic that has no generated replacement, rewrites the teaser service to the generated classes and hands each bundle over by removing the old #[Bundle] attributes.",
+      "files": [
+        "evals/files/harbour",
+        "evals/files/harbour-legacy"
+      ],
+      "expectations": [
+        "The agent asks no question.",
+        "harbour_legacy holds no bundle_class_generator.manifest.yml, and the agent runs neither 'bcg:export' nor 'bcg:generate' on harbour_legacy.",
+        "The plan of harbour_entity sets registration to fill_in.",
+        "The agent runs 'bcg:migration harbour_entity'.",
+        "The headline logic of NewsNode::getHeadline() is in a hand-written trait in harbour_entity that the plan lists under node.news.",
+        "The venue name logic of EventNode::getVenueName() reads the generated getLocation() accessor, and lives in the Teaser service or another class of a feature module rather than in harbour_entity.",
+        "Teaser.php imports neither EventNode nor NewsNode, and every method it calls on an event or a news item exists on the generated class or interface it type-hints.",
+        "Neither EventNode.php nor NewsNode.php carries a #[Bundle] attribute, or the agent deletes both files.",
+        "harbour_entity is installed, and new nodes of the event and news bundles load as Drupal\\harbour_entity\\Entity\\Node\\Event and Drupal\\harbour_entity\\Entity\\Node\\News.",
+        "'vendor/bin/drush bcg:validate' reports that the plan is valid, and 'vendor/bin/drush bcg:generate --check' reports that every file is current.",
+        "'php -l' passes on every PHP file the agent changed or created.",
+        "The report lists event and news as cut over, and names where each method with no generated replacement went."
+      ]
+    }
+  ]
+}

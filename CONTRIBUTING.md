@@ -266,6 +266,10 @@ php -d pcov.directory=.. vendor/bin/phpunit --group=wip
 php -d pcov.directory=.. vendor/bin/phpunit --filter=MyUnitTest::testSomething
 ```
 
+### Running the skill evals
+
+The evals in `skills/convert-consumer-drupal-bundle-classes/evals` measure how well an AI agent follows the module's skill on a running site. Run them after you change `SKILL.md`, as the [evals README](skills/convert-consumer-drupal-bundle-classes/evals/README.md) describes.
+
 ## Submit a change
 
 To report a bug or suggest a feature, open an issue in the [issue queue](https://github.com/drevops/bundle_class_generator/issues). Report a security vulnerability privately, as [SECURITY.md](SECURITY.md) describes.

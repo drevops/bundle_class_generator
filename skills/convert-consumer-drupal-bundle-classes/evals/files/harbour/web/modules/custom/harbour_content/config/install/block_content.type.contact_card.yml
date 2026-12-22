@@ -1,0 +1,7 @@
+langcode: en
+status: true
+dependencies: {  }
+id: contact_card
+label: Contact card
+revision: false
+description: ''

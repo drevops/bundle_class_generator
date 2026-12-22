@@ -1,0 +1,3 @@
+services:
+  harbour_legacy.teaser:
+    class: Drupal\harbour_legacy\Teaser

@@ -1,0 +1,8 @@
+name: 'Harbour audience'
+type: module
+description: 'Adds the audience field to events and news.'
+core_version_requirement: ^11 || ^12
+package: Harbour
+dependencies:
+  - drupal:options
+  - harbour_content:harbour_content

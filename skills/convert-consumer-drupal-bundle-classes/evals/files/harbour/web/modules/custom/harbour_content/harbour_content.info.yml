@@ -1,0 +1,13 @@
+name: 'Harbour content model'
+type: module
+description: 'Content types, block types and fields of the Harbour site.'
+core_version_requirement: ^11 || ^12
+package: Harbour
+dependencies:
+  - drupal:block_content
+  - drupal:datetime_range
+  - drupal:image
+  - drupal:link
+  - drupal:node
+  - drupal:options
+  - drupal:taxonomy
