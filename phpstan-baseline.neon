@@ -1,6 +1,30 @@
 parameters:
 	ignoreErrors:
 		-
+			message: '#^Trying to mock an undefined method getFieldItems\(\) on class Drupal\\Core\\Entity\\ContentEntityBase\.$#'
+			identifier: phpunit.mockMethod
+			count: 2
+			path: skills/convert-consumer-drupal-bundle-classes/evals/files/harbour-generated/web/modules/custom/harbour_entity/tests/src/Unit/HarbourEntityFieldAccessorTest.php
+
+		-
+			message: '#^Trying to mock an undefined method getFieldLinks\(\) on class Drupal\\Core\\Entity\\ContentEntityBase\.$#'
+			identifier: phpunit.mockMethod
+			count: 1
+			path: skills/convert-consumer-drupal-bundle-classes/evals/files/harbour-generated/web/modules/custom/harbour_entity/tests/src/Unit/HarbourEntityFieldAccessorTest.php
+
+		-
+			message: '#^Trying to mock an undefined method getFieldReferencedEntities\(\) on class Drupal\\Core\\Entity\\ContentEntityBase\.$#'
+			identifier: phpunit.mockMethod
+			count: 1
+			path: skills/convert-consumer-drupal-bundle-classes/evals/files/harbour-generated/web/modules/custom/harbour_entity/tests/src/Unit/HarbourEntityFieldAccessorTest.php
+
+		-
+			message: '#^Trying to mock an undefined method getFieldReferencedEntity\(\) on class Drupal\\Core\\Entity\\ContentEntityBase\.$#'
+			identifier: phpunit.mockMethod
+			count: 1
+			path: skills/convert-consumer-drupal-bundle-classes/evals/files/harbour-generated/web/modules/custom/harbour_entity/tests/src/Unit/HarbourEntityFieldAccessorTest.php
+
+		-
 			message: '#^Trait Drupal\\Tests\\bundle_class_generator\\Unit\\Fixtures\\BodyContractTrait is used zero times and is not analysed\.$#'
 			identifier: trait.unused
 			count: 1

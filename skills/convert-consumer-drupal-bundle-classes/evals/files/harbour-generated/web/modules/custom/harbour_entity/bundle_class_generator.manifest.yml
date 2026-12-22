@@ -1,0 +1,282 @@
+format: 1
+generated_at: '2026-12-22T04:47:48Z'
+plan:
+  scheme: concept_trait
+  source: site
+  registration: attribute
+  entity_types:
+    block_content:
+      prefixes:
+        - field_
+    node:
+      prefixes:
+        - field_
+  concepts:
+    Featured:
+      scope: node
+      methods:
+        Featured:
+          node: field_featured
+    Hero:
+      scope: node
+      methods:
+        HeroImage:
+          node: field_hero_image
+        HeroCaption:
+          node: field_hero_caption
+    Location:
+      scope: node
+      methods:
+        Location:
+          node: field_location
+    LocationLabel:
+      scope: block_content
+      methods:
+        Location:
+          block_content: field_location
+    Subtitle:
+      scope: node
+      methods:
+        Subtitle:
+          node: field_subtitle
+    Topics:
+      scope: node
+      methods:
+        Topics:
+          node: field_topics
+  method_names:
+    field_type: EventType
+  exclude:
+    - field_internal_notes
+files:
+  src/Entity/BlockContent/ContactCard.php:
+    hash: e3036397ac5db7d9
+    members:
+      'import Drupal\Core\Entity\Attribute\Bundle': ebb23c4834e314c0
+      doc: 848d3e8423172607
+      attributes: 614f8043716e6536
+      declaration: d50e9ddff1d88efc
+      'implements LocationLabelFieldInterface': 1a84b92f0679e767
+      'trait LocationLabelFieldTrait': 9af6bc43c9735dfa
+      'const BUNDLE': fd31c97a7a7f9ab3
+  src/Entity/BlockContent/LocationLabelFieldInterface.php:
+    hash: 3acaad34d1d1ea73
+    members:
+      doc: 309d0ab47f370fe4
+      declaration: c6a2e43b198e235b
+      'method getLocation': 941130b60853cbf0
+      'method setLocation': 15dab5506d0d830d
+  src/Entity/BlockContent/LocationLabelFieldTrait.php:
+    hash: 722661bc4b63286f
+    members:
+      doc: d62842d691965236
+      declaration: 735e4c9e244eea6f
+      'method getLocation': 7dba45df4a7f7c47
+      'method setLocation': 774f5010e52e4bf5
+  src/Entity/BlockContent/Promo.php:
+    hash: 609bea09a16bbff4
+    members:
+      'import Drupal\Core\Entity\Attribute\Bundle': ebb23c4834e314c0
+      'import Drupal\link\LinkItemInterface': 3d7d1894d7a67e91
+      doc: 00b279ea0aec2872
+      attributes: 614f8043716e6536
+      declaration: 016ed577efcef435
+      'implements LocationLabelFieldInterface': 1a84b92f0679e767
+      'trait LocationLabelFieldTrait': 9af6bc43c9735dfa
+      'const BUNDLE': dc8730e92478b4f2
+      'method getLink': d3cefd605b6ce287
+      'method setLink': 61272b62669d762c
+  src/Entity/Node/Article.php:
+    hash: 78252ba7a52cdebc
+    members:
+      'import Drupal\Core\Entity\Attribute\Bundle': ebb23c4834e314c0
+      doc: 382b641d202fc414
+      attributes: 5b6a3f01882c5f7b
+      declaration: 5d5ad725841e2809
+      'implements FeaturedFieldInterface': d03818e84d7c4cab
+      'implements SubtitleFieldInterface': e59976b4f81e1617
+      'implements TopicsFieldInterface': 12d336c94ebe85e6
+      'trait FeaturedFieldTrait': f82acec73adcf36c
+      'trait SubtitleFieldTrait': 64b5bf1a713f4c15
+      'trait TopicsFieldTrait': bce162abd32c29c2
+      'const BUNDLE': 64b17f7d62f95b66
+  src/Entity/Node/Event.php:
+    hash: e703febcada562aa
+    members:
+      'import Drupal\Core\Entity\Attribute\Bundle': ebb23c4834e314c0
+      'import Drupal\datetime_range\Plugin\Field\FieldType\DateRangeItem': 62347f626d57ec2c
+      doc: 6761d42852063f56
+      attributes: 5b6a3f01882c5f7b
+      declaration: 0c1a6ac909cde19c
+      'implements FeaturedFieldInterface': d03818e84d7c4cab
+      'implements HeroFieldInterface': 7d250500221cea07
+      'implements LocationFieldInterface': d6ee5681dbc6708e
+      'implements SubtitleFieldInterface': e59976b4f81e1617
+      'trait FeaturedFieldTrait': f82acec73adcf36c
+      'trait HeroFieldTrait': 1caab89100d4d4e9
+      'trait LocationFieldTrait': 839d5a6bd5733afb
+      'trait SubtitleFieldTrait': 64b5bf1a713f4c15
+      'const BUNDLE': 2077c2b31b47782d
+      'method getEventDates': 3c2895c37172a428
+      'method setEventDates': a450561e0a330f42
+      'method getEventType': aa8b71b13cf3af8f
+      'method setEventType': c4085c31db703f46
+  src/Entity/Node/FeaturedFieldInterface.php:
+    hash: d7c0eb9ce9670762
+    members:
+      doc: 87a6c4b331d894c9
+      declaration: ad3d193ffffc820c
+      'method getFeatured': f8871189df981223
+      'method setFeatured': b641c3737f48ae09
+  src/Entity/Node/FeaturedFieldTrait.php:
+    hash: 266a81866aecd8b1
+    members:
+      doc: 2efb24fd1fca6d2b
+      declaration: 51737c1ff29fbb2d
+      'method getFeatured': 319b34f7534568ec
+      'method setFeatured': 0b7bd3fe0bd841aa
+  src/Entity/Node/HeroFieldInterface.php:
+    hash: 97e2ed1003dee776
+    members:
+      'import Drupal\file\FileInterface': b1370be7a8391530
+      'import Drupal\image\Plugin\Field\FieldType\ImageItem': 50e9953fac80861e
+      doc: 14cad82726404b34
+      declaration: 44c5c736ec35f600
+      'method getHeroImage': 2f32b354d8f41776
+      'method setHeroImage': da442b97708ae2a2
+      'method getHeroCaption': db798e039af0514e
+      'method setHeroCaption': 038ac0458709f0aa
+  src/Entity/Node/HeroFieldTrait.php:
+    hash: 97f61b14de42205c
+    members:
+      'import Drupal\file\FileInterface': b1370be7a8391530
+      'import Drupal\image\Plugin\Field\FieldType\ImageItem': 50e9953fac80861e
+      doc: eb0028222960d5b3
+      declaration: 4b09e0b3920ddd42
+      'method getHeroImage': 4fcb723eb44031f4
+      'method setHeroImage': b4948eda9e27d453
+      'method getHeroCaption': 3f9cf138342319b5
+      'method setHeroCaption': 1ca279c3240fac38
+  src/Entity/Node/LocationFieldInterface.php:
+    hash: 4d84722b2a257aa7
+    members:
+      'import Drupal\node\NodeInterface as UpstreamNodeInterface': 2296ab95105abe8e
+      doc: 913ff400123ad4c4
+      declaration: a850bd8948030225
+      'method getLocation': b21f72d221a0308a
+      'method setLocation': 4fdd10f3d3fa33c8
+  src/Entity/Node/LocationFieldTrait.php:
+    hash: 8fc0606ae4c5436d
+    members:
+      'import Drupal\node\NodeInterface as UpstreamNodeInterface': 2296ab95105abe8e
+      doc: 6fbd4f71b85a8bc0
+      declaration: 2611cd6bebe7beab
+      'method getLocation': 74e980f85e8d0f5f
+      'method setLocation': ced6d17e775239f2
+  src/Entity/Node/News.php:
+    hash: f59886821756e44b
+    members:
+      'import Drupal\Core\Entity\Attribute\Bundle': ebb23c4834e314c0
+      doc: 025fb2b47e537ff8
+      attributes: 5b6a3f01882c5f7b
+      declaration: ff9bbdd54222b934
+      'implements FeaturedFieldInterface': d03818e84d7c4cab
+      'implements HeroFieldInterface': 7d250500221cea07
+      'implements LocationFieldInterface': d6ee5681dbc6708e
+      'implements SubtitleFieldInterface': e59976b4f81e1617
+      'implements TopicsFieldInterface': 12d336c94ebe85e6
+      'trait FeaturedFieldTrait': f82acec73adcf36c
+      'trait HeroFieldTrait': 1caab89100d4d4e9
+      'trait LocationFieldTrait': 839d5a6bd5733afb
+      'trait SubtitleFieldTrait': 64b5bf1a713f4c15
+      'trait TopicsFieldTrait': bce162abd32c29c2
+      'const BUNDLE': d7bc7a7467d3e660
+  src/Entity/Node/SubtitleFieldInterface.php:
+    hash: 369d02526952b13c
+    members:
+      doc: 60c26feece9f719a
+      declaration: 59daca8a42c0030f
+      'method getSubtitle': c493195f4ada785a
+      'method setSubtitle': c0dc5dad76c5323e
+  src/Entity/Node/SubtitleFieldTrait.php:
+    hash: f26e062545b53f20
+    members:
+      doc: a122c9c6492c0218
+      declaration: 8906182d64014d8e
+      'method getSubtitle': 19f65835e6c9d8bd
+      'method setSubtitle': 9432a3ea54864179
+  src/Entity/Node/TopicsFieldInterface.php:
+    hash: a7ae6459404d6bcb
+    members:
+      doc: db8a4e55f0780ce0
+      declaration: 4e6d8a5ed31412f0
+      'method getTopics': ea71d88cdbf68d4c
+      'method setTopics': f1583ccb6ecb5fda
+  src/Entity/Node/TopicsFieldTrait.php:
+    hash: 257fdb154c3a3280
+    members:
+      'import Drupal\taxonomy\TermInterface': a8acc3efac8e16c5
+      doc: 3faacdfb37655bb7
+      declaration: ea1ea0b84fd1fab9
+      'method getTopics': e2a45ac68b33f9b2
+      'method setTopics': 32333d6ea6950dc8
+  src/Entity/Node/Venue.php:
+    hash: 9ef4b17a26d6c742
+    members:
+      'import Drupal\Core\Entity\Attribute\Bundle': ebb23c4834e314c0
+      doc: 501e4ba0a73d49cd
+      attributes: 5b6a3f01882c5f7b
+      declaration: 3ad931f9a38d37d3
+      'const BUNDLE': bf570c692d6f9e48
+      'method getAddress': 859a0402979eca33
+      'method setAddress': 84a7d7dfe245e325
+      'method getCapacity': f9b4985e6058a15c
+      'method setCapacity': 5eeb58a85feceecd
+  tests/src/Unit/HarbourEntityFieldAccessorTest.php:
+    hash: 79231f55e700ca54
+    members:
+      'import Drupal\Core\Entity\EntityInterface': 595435ab794547e6
+      'import Drupal\Core\Field\FieldItemListInterface': d23bd836a5387739
+      'import Drupal\datetime_range\Plugin\Field\FieldType\DateRangeItem': 62347f626d57ec2c
+      'import Drupal\file\FileInterface': b1370be7a8391530
+      'import Drupal\harbour_entity\Entity\BlockContent\ContactCard as BlockContentContactCard': d4bfa65d754d4b1d
+      'import Drupal\harbour_entity\Entity\BlockContent\Promo as BlockContentPromo': faa1993383fe4ced
+      'import Drupal\harbour_entity\Entity\Node\Article as NodeArticle': ba9a3bbf44dc499b
+      'import Drupal\harbour_entity\Entity\Node\Event as NodeEvent': eafadd8150060399
+      'import Drupal\harbour_entity\Entity\Node\Venue as NodeVenue': 8a9848d50cdff2ea
+      'import Drupal\image\Plugin\Field\FieldType\ImageItem': 50e9953fac80861e
+      'import Drupal\link\LinkItemInterface': 3d7d1894d7a67e91
+      'import Drupal\node\NodeInterface': e5abe700f42a92dd
+      'import Drupal\taxonomy\TermInterface': a8acc3efac8e16c5
+      'import Drupal\Tests\UnitTestCase': 40cb01e7626daf28
+      'import PHPUnit\Framework\Attributes\CoversClass': bf3e8e8e471c1d5a
+      'import PHPUnit\Framework\Attributes\DataProvider': 1d99b12c7732d110
+      'import PHPUnit\Framework\Attributes\Group': cb2dbe14b65418cc
+      'import PHPUnit\Framework\MockObject\MockObject': 362e0bf35b8ca9f8
+      doc: 9484a3991e72b42c
+      attributes: 7e1c3c590844e625
+      declaration: efc7331a4dac0666
+      'method testValueGetter': ccda0039dc0ca9bb
+      'method dataProviderValueGetter': 62952902156af8d2
+      'method testLinkGetter': b898b18798a34704
+      'method dataProviderLinkGetter': 49c0b912d723b2c6
+      'method testDateRangeGetter': b44e2d224400aa24
+      'method dataProviderDateRangeGetter': 5520db3f205ff379
+      'method testDateRangeSetterRejectsMissingEnd': a2047358418beb25
+      'method dataProviderDateRangeSetterRejectsMissingEnd': bbb203909cd557b1
+      'method testImageGetter': 0fe633b26552c234
+      'method dataProviderImageGetter': b3ddf2b1ebb45fcb
+      'method testImageSetter': 002203a172741e1d
+      'method dataProviderImageSetter': 6b7a34f7c344a244
+      'method testEntityGetter': 63836d150de625b4
+      'method dataProviderEntityGetter': da2f339aa4cf7fc2
+      'method testEntitySetter': d944fb6b96fd84c7
+      'method dataProviderEntitySetter': 9eff7ef34d846958
+      'method testEntitiesGetter': a02e5b17810a82a5
+      'method dataProviderEntitiesGetter': b23e445a1f1191c9
+      'method testEntitiesSetter': f626558b23aeb9f9
+      'method dataProviderEntitiesSetter': a1c75c53c20f80d0
+      'method testSetter': cbf9c117450382b0
+      'method dataProviderSetter': aed308f8af924cda
+      'method mockEntity': ec6f28e341f912dd
+checksum: adb9c1857d3a2a51

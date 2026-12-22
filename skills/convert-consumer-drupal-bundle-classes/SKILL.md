@@ -1,70 +1,99 @@
 ---
 name: convert-consumer-drupal-bundle-classes
-description: Use when a Drupal site needs bundle classes generated, refreshed after an upstream or site field change, or converted from hand-written classes - on "generate bundle classes", "regenerate the entity layer", "refresh bundle classes after a theme or profile upgrade", "convert bundle classes", "check field coverage". Drives the bundle_class_generator Drush commands and makes the judgment calls on how fields group into concept interfaces; the commands make none.
+description: Use when a Drupal site needs bundle classes generated, refreshed after an upstream or site field change, converted from hand-written classes, or extended with custom logic - on "generate bundle classes", "regenerate the entity layer", "refresh bundle classes after a theme or profile upgrade", "convert bundle classes", "add a method to the event bundle class", "check field coverage", or any work on a bundle_class_generator.manifest.yml. Drives the bundle_class_generator Drush commands and makes the judgment calls on how fields group into concept interfaces; the commands make none.
 ---
 
 # Convert bundle classes
 
 Decide how fields group into concept interfaces, then let `bundle_class_generator` write the code. This skill makes the judgment calls. The Drush commands render, validate, merge and report, and decide nothing. Read `docs/manifest.md` and `docs/workflows.md` in the `bundle_class_generator` module first: they hold the manifest format, the merge states, the workflows and the validation errors.
 
-Every Bash call is 1 simple command. Run Drush through the project's own wrapper, such as `ahoy drush` or `ddev drush`, wherever this skill shows `drush`. Scratch files go under `.artifacts/tmp/bcg/`.
+Every Bash call is 1 simple command. Run Drush through the project's own wrapper, such as `ahoy drush`, `ddev drush` or `vendor/bin/drush`, wherever this skill shows `drush`. Scratch files go under `.artifacts/tmp/bcg/`.
 
 ## Inputs
 
-- Modules: the layer modules, such as `base_entity,yoursite_entity`. Each layer module holds a `bundle_class_generator.manifest.yml` in its root. The plan lives in its `plan` section, and the generator owns every other key.
-- Workflow: how the project treats generated code, as `docs/workflows.md` in the `bundle_class_generator` module describes. Use the project's documented choice. When it has none, ask the human in Phase 3.
+- Modules: the layer modules, such as `base_entity,yoursite_entity`. A layer module holds a `bundle_class_generator.manifest.yml` in its root. The plan lives in its `plan` section, and the generator owns every other key.
+- Workflow: how the project treats generated code, as `docs/workflows.md` in the `bundle_class_generator` module describes. Look for it in the project's `AGENTS.md`, `CLAUDE.md`, `README.md` and `docs/`.
   - Generate and consume: run every `bcg:generate` with `--modified=fail`.
   - Scaffold and own: run every `bcg:generate` with `--missing=keep-deleted`.
-- Mode, detected in Phase 1:
-  - `new`: the target module holds no generated code yet.
-  - `refresh`: a manifest exists and fields, the plan or the templates changed.
-  - `convert`: hand-written bundle classes still claim bundles.
+  - When the project documents none, ask the human in Phase 3. An unattended run picks it as "Unattended runs" describes.
+- Mode, detected in Phase 1.
 
-## Phase 1: Discover (3 agents in parallel)
+## Unattended runs
 
-Before Phase 1, copy every existing manifest to `.artifacts/tmp/bcg/original/<module>.manifest.yml`, and record in `.artifacts/tmp/bcg/original/created.txt` each manifest the skill creates. The copies hold any edits the developer had not committed.
+A run is unattended when nobody can answer: the request says not to ask, the run is in CI, or the agent has no way to put a question to a human. An unattended run follows every phase, with these changes:
 
-Spawn these agents in 1 message. Each writes its result to `.artifacts/tmp/bcg/`.
+- Make each judgment call yourself, picking the option you would recommend, and record it as an assumption for the report.
+- Without a documented workflow, use "Generate and consume" when `bcg:status` lists no `modified`, `conflict`, `obsolete-modified`, `custom` or `missing` member. Any of those states means someone edited the generated code, so use "Scaffold and own".
+- Phase 3 asks nothing and takes the plan as approved.
+- Never pass `--modified=overwrite`. Report each `conflict` and `modified` member for a human to resolve.
 
-1. **Registry agent.** Runs `drush bcg:fields --groups --format=json` for the site, and `drush bcg:fields --source=dir --dir=<source_dir> --groups --format=json` for each layer whose plan reads a directory. Writes `registry-<module>.json`.
-2. **Code agent.** Runs `drush bcg:coverage --format=json`, `drush bcg:diagram --methods` and `drush bcg:status --format=json`. Writes `coverage.json`, `diagram.txt` and `status.json`. Lists every class that claims a bundle and that no manifest's `files` section records, and every `modified`, `conflict` and `custom` member.
-3. **Plan agent.** Copies the `plan` section of each existing manifest to `current-<module>.plan.yml`. For a module with bundle classes and no manifest, it runs `drush bcg:export <module>` with `--source-dir`, `--entity-types`, `--exclude` and `--manual` as the code requires. For a new module, it runs `drush bcg:plan <module>` with `--source-dir`, `--entity-types` and `--exclude` as the layer requires. When `bcg:plan` finds no field to draft because lower layers own every field, it writes a manifest that holds only `format: 1` and a `plan` section listing the entity types. Either way it records the manifest in `created.txt`.
+## Phase 1: Discover
 
-Detect the mode from the code agent's result.
+Run these steps yourself, in order. Each command takes seconds.
 
-## Phase 2: Plan (1 agent, strongest model)
+1. Copy every existing manifest to `.artifacts/tmp/bcg/original/<module>.manifest.yml`. The copies hold any edits the developer had not committed. Record in `.artifacts/tmp/bcg/original/created.txt` each module, manifest and trait this run creates before approval.
+2. Run `drush bcg:coverage --format=json` and write it to `coverage.json`. The `class` of each row names the class each bundle loads as.
+3. Detect the mode:
 
-Give 1 agent the registries, the coverage, the diagram, the status and the current plans. It edits the `plan` section of each manifest in place by these rules, and leaves the other keys alone. A drafted plan groups fields by the bundles they sit on and names each concept after its first field. The agent renames concepts, merges or splits groups and adds exclusions:
+    | Mode | When |
+    |---|---|
+    | `extend` | The request adds logic, such as a method that formats a field, to a layer that has a manifest |
+    | `refresh` | The target module has a manifest |
+    | `adopt` | The target module holds bundle classes in the generated structure, with an `Abstract<EntityType>` base, `FieldTrait` and `<Concept>FieldTrait` traits, and no manifest |
+    | `convert` | A module without a manifest holds hand-written classes that claim bundles, in any other structure |
+    | `new` | The target module holds no bundle classes and no manifest |
+
+    In `convert` mode, the target is a module without hand-written classes. Create it with an info file when it doesn't exist, and record it in `created.txt`. Ask the human for its name, or name it `<site>_entity` in an unattended run.
+
+4. Run `drush bcg:fields --groups --format=json` and write it to `registry-site.json`. For each layer whose plan reads a directory, run `drush bcg:fields --source=dir --dir=<source_dir> --groups --format=json` and write `registry-<module>.json`.
+5. Run `drush bcg:diagram --methods` and write it to `diagram.txt`.
+6. Run `drush bcg:validate`. In `refresh` mode, its errors list what the field change forces.
+7. When `bcg:validate` passes, run `drush bcg:status --format=json` and write it to `status.json`. `bcg:status` stops on a plan that doesn't resolve, so in that case it runs in Phase 3. A checksum that doesn't match `files` is the exception: run `bcg:status` now and review every `modified` file it lists. No plan edit fixes that error, and the Phase 4 `bcg:generate` writes a fresh record.
+8. Get the plan to edit:
+    - `refresh` and `extend`: copy the `plan` section of each manifest to `current-<module>.plan.yml`.
+    - `adopt`: run `drush bcg:export <module>` with `--source-dir`, `--entity-types`, `--exclude` and `--manual` as the code requires.
+    - `new` and `convert`: run `drush bcg:plan <module>` with `--source-dir`, `--entity-types` and `--exclude` as the layer requires. When lower layers own every field, the command writes a manifest that holds only `format: 1` and a `plan` section listing the entity types.
+
+    Record each manifest that `bcg:export` or `bcg:plan` creates in `created.txt`.
+
+## Phase 2: Plan
+
+Edit the `plan` section of each manifest in place, and leave the other keys alone. Do it in the main session, because Phase 3 needs the reasoning behind each call. When the session runs on a smaller model, hand this phase to 1 subagent on the strongest model available, with the files Phase 1 wrote.
+
+`bcg:plan` drafts by bundles alone. It groups the fields that sit on exactly the same bundles into 1 concept, and names each concept after its first method. Review every drafted concept against these rules:
 
 - A field more than 1 bundle carries belongs to a concept. A field 1 bundle carries becomes a plain method.
-- Fields that always sit on the same bundles and mean 1 thing share a concept, such as the banner's type, theme, background, featured image and blend mode.
-- A concept spans entity types only when the storage types and targets match. A location that is a paragraph reference on nodes and text on paragraphs is 2 concepts, or 2 plain methods.
-- Concept names are nouns, never bundle names. Interfaces are `<Concept>FieldInterface`.
-- A method that would replace a core entity method gets another name, such as `SummaryText`, because `Paragraph::getSummary()` exists.
+- Fields share a concept only when they sit on the same bundles and mean 1 thing, such as a banner's type, theme, background, featured image and blend mode. Split a drafted group whose fields only happen to share bundles, such as a subtitle and a featured flag.
+- A concept spans entity types only when the storage types and targets match. A location that is a node reference on nodes and text on block content is 2 concepts, each with its own name.
+- Concept names are nouns that name every field of the concept, never bundle names. Rename a drafted name that names only 1 of its fields, such as `HeroCaption` for a hero image and caption, to `Hero`. Interfaces are `<Concept>FieldInterface`.
+- A method that would replace a core entity method gets a name that says what it reads. The draft adds the suffix `Field`, such as `TypeField` for `field_type`, so rename it in `method_names`, such as `field_type: EventType`. `Paragraph::getSummary()` exists, so a paragraph summary becomes `SummaryText`.
 - A field belongs to the lowest layer whose source ships it. A site bundle cloned from an upstream bundle composes the upstream concepts instead of copying them.
-- Logic that is not a plain getter or setter goes into a hand-written trait listed under the bundle's single `<entity_type>.<bundle>` key, such as `bundles: { node.project: { traits: [ProjectStatusLabelTrait] } }`, never into generated code.
+- Logic that is not a plain getter or setter goes into a hand-written trait listed under the bundle's `<entity_type>.<bundle>` key, such as `bundles: { node.project: { traits: [ProjectStatusLabelTrait] } }`, never into generated code. A short trait name resolves to the namespace `<plan namespace>\<EntityType>`, such as `Drupal\yoursite_entity\Entity\Node`. Create the trait before you validate, and record it in `created.txt`.
 - A field that needs no accessor goes into the layer's `exclude` list.
-- In `refresh` mode, change only what the fields force. Keep every existing concept and method name.
+- In `refresh` mode, change only what the fields force, and keep every existing concept and method name. A new field joins an existing concept only when it means the same thing as that concept's fields. Otherwise it gets a concept of its own, even on the same bundles.
+- In `extend` mode, add only the trait and its entry under `bundles`.
 
-The agent runs `drush bcg:validate` and fixes every error. It returns a plan diff against the copies in `.artifacts/tmp/bcg/original/`, with the whole plan of each manifest listed in `created.txt` shown as an addition, and the judgment calls: names, borderline groupings and fields it couldn't place.
+Run `drush bcg:validate` and fix every error apart from a checksum mismatch. Then diff each plan against its copy in `.artifacts/tmp/bcg/original/`, showing the whole plan of each manifest in `created.txt` as an addition. List the judgment calls: names, borderline groupings, exclusions and fields you couldn't place.
 
-## Phase 3: Approve (the human)
+## Phase 3: Approve
 
-Show the human:
+Run `drush bcg:status --format=json` now if Phase 1 couldn't. Show the human:
 
 - the changes, from `drush bcg:generate --dry-run --diff` with the workflow's option;
 - every `conflict` and `modified` member from `drush bcg:status`, and what the workflow's option does with it;
 - the plan diff;
-- the judgment calls, as 1 `AskUserQuestion` call with up to 4 questions, including the workflow when the project documents none.
+- the judgment calls, as 1 `AskUserQuestion` call with up to 4 questions, including the workflow when the project documents none. An agent without that tool asks the same questions in its reply.
 
-Apply the answers, validate again and repeat until the human approves. Only the `plan` sections change before approval. On rejection, copy each manifest back from `.artifacts/tmp/bcg/original/`, and delete only the manifests listed in `created.txt`.
+Apply the answers, validate again and repeat until the human approves. Only the `plan` sections and new hand-written traits change before approval.
+
+On rejection, copy each manifest back from `.artifacts/tmp/bcg/original/`, delete only the modules, manifests and traits listed in `created.txt`, then delete `.artifacts/tmp/bcg/`. Tell the human which plans still fail `bcg:validate`, and stop.
 
 ## Phase 4: Generate
 
-In `convert` mode, the target module must be a new module that holds no hand-written bundle classes. Generating into a module that still holds them merges into their files before Phase 5 can read them. Create the module with its info file and a manifest whose plan sets `registration: fill_in` first, and stop if a plan targets a module that holds hand-written classes.
+In `convert` mode, the plan of the target module sets `registration: fill_in`. Generating into a module that still holds hand-written classes merges into their files before Phase 5 can read them, so stop if a plan targets such a module.
 
 1. Run `drush bcg:generate` with the workflow's option. On an upgrade the human approved, add `--modified=overwrite`.
-2. For a target module that is not installed yet, run `drush pm:install -y <module>`, then `drush cex -y`. Its fill-in hook registers nothing until the module is installed.
+2. When the target module isn't installed, run `drush pm:install -y <module>`. Drupal reads neither the `#[Bundle]` attributes nor the fill-in hook of a module that isn't installed. When the project keeps its configuration in code, which shows as a `core.extension.yml` in the config sync directory, export it with `drush cex -y`. Otherwise export nothing, because a first export writes the whole active configuration.
 3. Run `drush cr`.
 4. Run `drush bcg:generate --check` with the workflow's option, and confirm it reports every file current.
 
@@ -72,20 +101,31 @@ In `convert` mode, the target module must be a new module that holds no hand-wri
 
 Run `drush bcg:migration <module> --format=json` and split the result by entity type. Each agent, for its entity type:
 
-1. Moves logic with no generated replacement into the feature module that uses it, or into a hand-written trait when it reads only the entity's own fields.
+1. Moves logic with no generated replacement. Logic that reads only the entity's own fields and label goes into a hand-written trait of the target module. Logic that reads a referenced entity goes into the feature module that uses it, such as the service that calls it.
 2. Rewrites call sites to the generated accessors and the concept interfaces.
 3. Adds each new hand-written trait to the plan, runs `drush bcg:generate` with the workflow's option and `drush cr`, and confirms the generated class exposes every method the old class's callers use.
-4. Removes the old class's registration, 1 bundle at a time, so the generated class takes over.
+4. Removes the old class's `#[Bundle]` attribute or registration, 1 bundle at a time, and runs `drush cr`, so the generated class takes over.
 5. Runs the project's lint and unit tests on the files it touched. It stops and reports instead of guessing when a method's meaning is unclear.
 
-## Phase 6: Verify (1 agent)
+## Phase 6: Verify
 
 - `drush bcg:validate` passes.
 - `drush bcg:coverage --check --site-modules=<site modules> --show=uncovered` passes.
 - `drush bcg:generate --check` with the workflow's option passes.
-- The project's lint, unit and kernel tests pass.
-- Key pages render the same as before. Compare the main content of a sample of nodes per bundle.
+- Each bundle loads as the class the plan names, such as `drush php:eval "echo get_class(\Drupal\node\Entity\Node::create(['type' => 'event']));"`.
+- The project's lint, unit and kernel tests pass. The generated accessor test still calls a member that `--missing=keep-deleted` kept deleted. Delete that test case by hand, leave the member deleted and report the edit. The default `--modified=keep` keeps the edit, and later runs report its provider as `conflict` when the plan adds accessors to it.
+- In `convert` mode, key pages render the same as before. Compare the main content of a sample of nodes per bundle.
 
 ## Phase 7: Report
 
-Report the plan diff, the files generated, the members kept by the workflow's option, the coverage per module and per bundle, any bundles not yet cut over and the judgment calls the human made. Delete `.artifacts/tmp/bcg/`.
+Report:
+
+- the mode, and the workflow with where it came from: the project's documentation, the human or an unattended default;
+- the plan diff and the files generated;
+- the members kept by the workflow's option, by state: `modified`, `conflict`, `custom` and `missing`;
+- the coverage per module and per bundle;
+- in `convert` mode, the bundles cut over, the bundles not yet cut over and where each method with no generated replacement went;
+- the judgment calls, with the human's answer or, in an unattended run, the option you picked;
+- when the project documents no workflow, a suggestion to record the one this run used.
+
+Delete `.artifacts/tmp/bcg/`.

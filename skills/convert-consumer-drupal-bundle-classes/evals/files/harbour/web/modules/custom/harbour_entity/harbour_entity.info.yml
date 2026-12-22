@@ -1,0 +1,7 @@
+name: 'Harbour entity'
+type: module
+description: 'Bundle classes of the Harbour site.'
+core_version_requirement: ^11 || ^12
+package: Harbour
+dependencies:
+  - harbour_content:harbour_content
