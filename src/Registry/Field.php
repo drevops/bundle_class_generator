@@ -15,6 +15,16 @@ final readonly class Field {
   public string $label;
 
   /**
+   * The field storage type, cleaned.
+   */
+  public string $type;
+
+  /**
+   * The entity type a reference field points at, cleaned, or NULL.
+   */
+  public ?string $targetType;
+
+  /**
    * Constructs the description.
    *
    * @param string $entityType
@@ -38,13 +48,15 @@ final readonly class Field {
     public string $entityType,
     public string $name,
     string $label,
-    public string $type,
+    string $type,
     public int $cardinality,
-    public ?string $targetType,
+    ?string $targetType,
     public ?string $targetInterface,
     public array $bundles,
   ) {
     $this->label = Label::clean($label);
+    $this->type = Label::clean($type);
+    $this->targetType = $targetType === NULL ? NULL : Label::clean($targetType);
   }
 
   /**
