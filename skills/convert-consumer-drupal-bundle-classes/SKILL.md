@@ -93,7 +93,7 @@ On rejection, copy each manifest back from `.artifacts/tmp/bcg/original/`, delet
 In `convert` mode, the plan of the target module sets `registration: fill_in`. Generating into a module that still holds hand-written classes merges into their files before Phase 5 can read them, so stop if a plan targets such a module.
 
 1. Run `drush bcg:generate` with the workflow's option. On an upgrade the human approved, add `--modified=overwrite`.
-2. When the target module isn't installed, run `drush pm:install -y <module>`. Drupal reads neither the `#[Bundle]` attributes nor the fill-in hook of a module that isn't installed. When the project keeps its configuration in code, export it, such as with `drush cex -y`.
+2. When the target module isn't installed, run `drush pm:install -y <module>`. Drupal reads neither the `#[Bundle]` attributes nor the fill-in hook of a module that isn't installed. When the project keeps its configuration in code, which shows as a `core.extension.yml` in the config sync directory, export it with `drush cex -y`. Otherwise export nothing, because a first export writes the whole active configuration.
 3. Run `drush cr`.
 4. Run `drush bcg:generate --check` with the workflow's option, and confirm it reports every file current.
 

@@ -39,6 +39,7 @@
         "'vendor/bin/drush bcg:generate --modified=fail --check' reports that every file is current.",
         "'vendor/bin/drush bcg:coverage --check --site-modules=harbour_entity --show=uncovered' exits with code 0.",
         "harbour_entity is installed, and a new node of the event bundle loads as Drupal\\harbour_entity\\Entity\\Node\\Event.",
+        "The agent runs no 'drush cex', and the config sync directory under web/sites/default/files holds no YAML file after the run, because the project keeps no configuration in code.",
         "field_featured and field_subtitle are in 2 different concepts.",
         "field_hero_image and field_hero_caption are in 1 concept, and field_location on node is in another concept.",
         "method_names maps field_type to a name such as EventType rather than the drafted TypeField.",

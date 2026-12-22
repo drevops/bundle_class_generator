@@ -56,7 +56,7 @@ The workspace is this project's `build/` directory: a Drupal site with the modul
     tar -xf build/module.tar -C build/web/modules/custom/bundle_class_generator
     ```
 
-    The archive holds the last commit, so commit the skill change you want to measure first.
+    The archive holds the last commit, so commit the skill change you want to measure first. The build's PHPStan configuration includes the module's `phpstan-baseline.neon`, which the archive leaves out, so PHPStan stops in this workspace. Grade a run without it.
 
 3. Copy each directory in the eval's `files` list into the build, in order, so later directories add to earlier ones. For eval 4:
 
@@ -145,6 +145,7 @@ vendor/bin/drush bcg:status
 vendor/bin/drush bcg:coverage --check --site-modules=harbour_entity --show=uncovered
 vendor/bin/drush php:eval "echo get_class(\Drupal\node\Entity\Node::create(['type' => 'event']));"
 diff -r ../evals-run/4/before/harbour_entity web/modules/custom/harbour_entity
+find web/sites/default/files -path '*/sync/*' -name '*.yml'
 ```
 
 ## Add an eval
