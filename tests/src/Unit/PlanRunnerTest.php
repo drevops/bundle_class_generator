@@ -19,6 +19,7 @@ use Drupal\Component\Serialization\Yaml;
 use Drupal\Core\Extension\ModuleExtensionList;
 use Drupal\Tests\bundle_class_generator\Unit\Fixtures\TestExtension;
 use Drupal\Tests\bundle_class_generator\Unit\Traits\PlanFixtureTrait;
+use Drupal\taxonomy\TermInterface;
 use Drupal\Tests\UnitTestCase;
 use org\bovigo\vfs\vfsStream;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -105,14 +106,18 @@ class PlanRunnerTest extends UnitTestCase {
    */
   public function testDraft(): void {
     // Prepare.
+    $topics = self::field('node.field_topics', 'entity_reference', ['article'], -1, TermInterface::class);
     $upstream = self::registry([self::nodeType()], [
       self::field('node.field_subtitle', 'string', ['article', 'event']),
       self::field('node.field_teaser', 'string', ['article']),
+      $topics,
     ]);
     $site = self::registry([self::nodeType()], [
       self::field('node.field_subtitle', 'string', ['article', 'event']),
       self::field('node.field_teaser', 'string', ['article']),
+      $topics,
       self::field('node.teaser', 'string', ['event']),
+      self::field('node.topic_ids', 'string', ['event']),
       self::field('node.field_venue', 'string', ['event']),
     ]);
     $source = $this->createMock(FieldSourceInterface::class);
@@ -132,7 +137,7 @@ class PlanRunnerTest extends UnitTestCase {
     $plan = $manifest['plan'];
     $this->assertSame(['node' => []], $plan['entity_types']);
     $this->assertSame([], $plan['concepts'] ?? [], 'Fields the upstream layer owns get no concept.');
-    $this->assertSame(['teaser' => 'TeaserField'], $plan['method_names'], 'A method the upstream layer generates is not reused.');
+    $this->assertSame(['teaser' => 'TeaserField', 'topic_ids' => 'TopicIdsField'], $plan['method_names'], 'A method or ID getter the upstream layer generates is not reused.');
   }
 
   /**
@@ -182,7 +187,7 @@ class PlanRunnerTest extends UnitTestCase {
   protected function draftProject(bool $site_manifest): array {
     $files = [];
     $manifest = static fn(array $plan): string => Yaml::encode(['format' => 1, 'generated_at' => '2026-01-01T00:00:00Z', 'plan' => $plan, 'files' => $files, 'checksum' => ManifestRepository::checksum($files)]);
-    $upstream_plan = ['scheme' => 'concept_trait', 'source' => 'site', 'entity_types' => ['node' => ['prefixes' => ['field_']]], 'concepts' => ['Subtitle' => ['scope' => 'node', 'methods' => ['Subtitle' => ['node' => 'field_subtitle']]]]];
+    $upstream_plan = ['scheme' => 'concept_trait', 'source' => 'site', 'entity_types' => ['node' => ['prefixes' => ['field_']]], 'concepts' => ['Subtitle' => ['scope' => 'node', 'methods' => ['Subtitle' => ['node' => 'field_subtitle']]]], 'id_getters' => ['field_topics' => 'TopicIds']];
     $site = ['site.info.yml' => ''];
 
     if ($site_manifest) {

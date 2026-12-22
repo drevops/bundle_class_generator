@@ -341,6 +341,10 @@ final readonly class PlanRunner {
         foreach ($registries[$layer->module]->fields($entity_type_id) as $field) {
           $owned[] = $field->key();
           $methods[$entity_type_id][] = Naming::methodName($layer, $entity_type_id, $field->name);
+
+          if (isset($layer->idGetters[$field->name])) {
+            $methods[$entity_type_id][] = $layer->idGetters[$field->name];
+          }
         }
       }
 
