@@ -13,11 +13,11 @@ use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\taxonomy\Entity\Vocabulary;
 use Drupal\Tests\BrowserTestBase;
+use Drupal\Tests\bundle_class_generator\Traits\LinterTrait;
 use Drush\TestTraits\DrushTestTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
-use Symfony\Component\Process\Process;
 
 /**
  * Runs the Drush commands from a plan to working bundle classes.
@@ -33,6 +33,7 @@ use Symfony\Component\Process\Process;
 class DrushCommandsTest extends BrowserTestBase {
 
   use DrushTestTrait;
+  use LinterTrait;
 
   /**
    * The fixture config directory, relative to the Drupal root.
@@ -182,7 +183,7 @@ class DrushCommandsTest extends BrowserTestBase {
     $this->drush('php:eval', ['$node = ' . Node::class . '::create(["type" => "event", "title" => "Launch"]); $node->setSubtitle("Q3")->setVenue("Town hall")->save(); $loaded = ' . Node::class . '::load($node->id()); print get_class($loaded) . "|" . ($loaded instanceof \Drupal\yoursite_entity\Entity\Node\SubtitleFieldInterface ? $loaded->getSubtitle() : "") . "|" . $loaded->getVenue();']);
     $this->assertSame('Drupal\yoursite_entity\Entity\Node\Event|Q3|Town hall', $this->getOutput());
 
-    $this->assertGeneratedCodePassesLinters();
+    $this->assertPassesLinters(dirname($this->moduleDirectory));
   }
 
   /**
@@ -223,7 +224,7 @@ class DrushCommandsTest extends BrowserTestBase {
     $this->assertStringNotContainsString('#[Bundle(', (string) file_get_contents($this->moduleDirectory . '/src/Entity/Node/Story.php'));
     $this->assertStringNotContainsString('Featured', (string) file_get_contents($this->moduleDirectory . '/src/Entity/Node/Story.php'), 'An excluded field gets no accessor.');
 
-    $this->assertGeneratedCodePassesLinters();
+    $this->assertPassesLinters(dirname($this->moduleDirectory));
   }
 
   /**
@@ -258,7 +259,7 @@ class DrushCommandsTest extends BrowserTestBase {
     $this->assertGeneratedCode('src/Entity/Node/SharedBoolFieldTrait.php', ['public function getSharedEntitiesIds(): array {']);
     $this->assertGeneratedCode('src/Entity/Node/Event.php', ['public function getOwnEntitiesIds(): array {']);
 
-    $this->assertGeneratedCodePassesLinters();
+    $this->assertPassesLinters(dirname($this->moduleDirectory));
   }
 
   /**
@@ -284,7 +285,7 @@ class DrushCommandsTest extends BrowserTestBase {
     $this->assertStringContainsString('class BcgEvent extends YoursiteEntityEvent', $content);
     $this->assertStringContainsString('public function getRating(): ?int {', $content);
 
-    $this->assertGeneratedCodePassesLinters();
+    $this->assertPassesLinters(dirname($this->moduleDirectory));
   }
 
   /**
@@ -307,38 +308,6 @@ class DrushCommandsTest extends BrowserTestBase {
     foreach ($bundles as $bundle) {
       FieldConfig::create(['field_name' => $field_name, 'entity_type' => 'node', 'bundle' => $bundle, 'label' => ucfirst(substr($field_name, 6))])->save();
     }
-  }
-
-  /**
-   * Asserts that the generated modules pass PHPCS and PHPStan.
-   *
-   * The linters run in the build directory with the configuration files that
-   * lint this module. The path argument replaces only the configured paths.
-   */
-  protected function assertGeneratedCodePassesLinters(): void {
-    $build_directory = dirname($this->root);
-    $modules_directory = dirname($this->moduleDirectory);
-    $commands = [
-      'phpcs.xml' => ['vendor/bin/phpcs', '--standard=phpcs.xml', '--no-colors', $modules_directory],
-      'phpstan.neon' => ['vendor/bin/phpstan', 'analyze', '--configuration=phpstan.neon', '--no-progress', '--no-ansi', $modules_directory],
-    ];
-    $processes = [];
-
-    foreach ($commands as $config => $command) {
-      $this->assertFileExists($build_directory . '/' . $config);
-      $processes[$command[0]] = new Process($command, $build_directory, NULL, NULL, 300);
-      $processes[$command[0]]->start();
-    }
-
-    $reports = [];
-
-    foreach ($processes as $name => $process) {
-      if ($process->wait() !== 0) {
-        $reports[] = sprintf("%s exits with code %d:\n%s\n%s", $name, $process->getExitCode(), $process->getOutput(), $process->getErrorOutput());
-      }
-    }
-
-    $this->assertEmpty($reports, "The generated code fails a linter:\n" . implode("\n", $reports));
   }
 
   /**

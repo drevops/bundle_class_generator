@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\bcg_linter;
+
+/**
+ * Counts items.
+ */
+class Counter {
+
+  /**
+   * Gets the count.
+   */
+  public function getCount(): int {
+    return 1;
+  }
+
+}
