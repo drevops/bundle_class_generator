@@ -200,6 +200,8 @@ ahoy test-functional              # Run Functional tests
 ahoy test-functional-javascript   # Run FunctionalJavascript tests
 ```
 
+The Functional tests also run PHPCS and PHPStan on the code they generate, with the configuration files in `build`. When a linter reports an error there, fix the template in `templates/`.
+
 ### Running FunctionalJavascript tests
 
 FunctionalJavascript tests drive a real browser through WebDriver. By default, they use the Google Chrome installed on your machine, with a matching `chromedriver` that the first run downloads.

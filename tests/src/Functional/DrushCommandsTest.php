@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bundle_class_generator\Functional;
 
+use Drupal\bundle_class_generator\Accessor\AccessorKinds;
 use Drupal\bundle_class_generator\Drush\Commands\BundleClassGeneratorCommands;
 use Drupal\Component\Serialization\Yaml;
 use Drupal\field\Entity\FieldConfig;
@@ -16,6 +17,7 @@ use Drush\TestTraits\DrushTestTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\Process\Process;
 
 /**
  * Runs the Drush commands from a plan to working bundle classes.
@@ -53,6 +55,24 @@ class DrushCommandsTest extends BrowserTestBase {
   ];
 
   /**
+   * The type, storage settings and cardinality of a field per accessor kind.
+   */
+  protected const array KIND_FIELDS = [
+    'bool' => ['boolean', [], 1],
+    'date' => ['datetime', [], 1],
+    'daterange' => ['daterange', [], 1],
+    'entities' => ['entity_reference', ['target_type' => 'taxonomy_term'], -1],
+    'entity' => ['entity_reference', ['target_type' => 'user'], 1],
+    'image' => ['image', [], 1],
+    'int' => ['integer', [], 1],
+    'link' => ['link', [], 1],
+    'links' => ['link', [], -1],
+    'string' => ['string', [], 1],
+    'strings' => ['string', [], -1],
+    'text' => ['text_long', [], 1],
+  ];
+
+  /**
    * {@inheritdoc}
    */
   protected $defaultTheme = 'stark';
@@ -60,7 +80,7 @@ class DrushCommandsTest extends BrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  protected static $modules = ['node', 'field', 'text', 'taxonomy', 'bundle_class_generator'];
+  protected static $modules = ['node', 'field', 'text', 'taxonomy', 'datetime_range', 'link', 'image', 'bundle_class_generator'];
 
   /**
    * The absolute directory of the module that receives the classes.
@@ -84,11 +104,7 @@ class DrushCommandsTest extends BrowserTestBase {
     ];
 
     foreach ($fields as $field_name => [$type, $settings, $bundles]) {
-      FieldStorageConfig::create(['field_name' => $field_name, 'entity_type' => 'node', 'type' => $type, 'settings' => $settings, 'cardinality' => $type === 'entity_reference' ? -1 : 1])->save();
-
-      foreach ($bundles as $bundle) {
-        FieldConfig::create(['field_name' => $field_name, 'entity_type' => 'node', 'bundle' => $bundle, 'label' => ucfirst(substr($field_name, 6))])->save();
-      }
+      $this->createNodeField($field_name, $type, $settings, $type === 'entity_reference' ? -1 : 1, $bundles);
     }
 
     // A module in the site directory is discovered by this test site only.
@@ -165,6 +181,8 @@ class DrushCommandsTest extends BrowserTestBase {
     // Read and write fields through the generated methods, as README.md does.
     $this->drush('php:eval', ['$node = ' . Node::class . '::create(["type" => "event", "title" => "Launch"]); $node->setSubtitle("Q3")->setVenue("Town hall")->save(); $loaded = ' . Node::class . '::load($node->id()); print get_class($loaded) . "|" . ($loaded instanceof \Drupal\yoursite_entity\Entity\Node\SubtitleFieldInterface ? $loaded->getSubtitle() : "") . "|" . $loaded->getVenue();']);
     $this->assertSame('Drupal\yoursite_entity\Entity\Node\Event|Q3|Town hall', $this->getOutput());
+
+    $this->assertGeneratedCodePassesLinters();
   }
 
   /**
@@ -204,6 +222,123 @@ class DrushCommandsTest extends BrowserTestBase {
     $this->assertGeneratedCode('src/Hook/EntityBundleInfoAlterHook.php', ['final class EntityBundleInfoAlterHook {', "#[Hook('entity_bundle_info_alter')]", 'Event::class,', 'Story::class,']);
     $this->assertStringNotContainsString('#[Bundle(', (string) file_get_contents($this->moduleDirectory . '/src/Entity/Node/Story.php'));
     $this->assertStringNotContainsString('Featured', (string) file_get_contents($this->moduleDirectory . '/src/Entity/Node/Story.php'), 'An excluded field gets no accessor.');
+
+    $this->assertGeneratedCodePassesLinters();
+  }
+
+  /**
+   * Tests that the code of every accessor kind passes PHPCS and PHPStan.
+   *
+   * Both bundles share 1 field of each kind, which a concept interface and
+   * trait read. 'event' has 1 more field of each kind, which its class reads.
+   */
+  public function testEveryAccessorKindPassesLinters(): void {
+    $this->assertEqualsCanonicalizing(AccessorKinds::KINDS, array_keys(self::KIND_FIELDS), 'Every accessor kind has a field.');
+
+    foreach (self::KIND_FIELDS as $kind => [$type, $settings, $cardinality]) {
+      $this->createNodeField('field_shared_' . $kind, $type, $settings, $cardinality, ['article', 'event']);
+      $this->createNodeField('field_own_' . $kind, $type, $settings, $cardinality, ['event']);
+    }
+
+    $this->drush('bcg:plan', ['yoursite_entity']);
+
+    $manifest_file = $this->moduleDirectory . '/bundle_class_generator.manifest.yml';
+    $manifest = Yaml::decode((string) file_get_contents($manifest_file));
+    $manifest['plan']['id_getters'] = ['field_shared_entities' => 'SharedEntitiesIds', 'field_own_entities' => 'OwnEntitiesIds'];
+    file_put_contents($manifest_file, Yaml::encode($manifest));
+
+    $this->drush('bcg:generate', ['yoursite_entity']);
+
+    foreach (array_keys(self::KIND_FIELDS) as $kind) {
+      $this->assertGeneratedCode('src/Entity/Node/SharedBoolFieldInterface.php', ['public function getShared' . ucfirst($kind) . '(']);
+      $this->assertGeneratedCode('src/Entity/Node/SharedBoolFieldTrait.php', ['public function getShared' . ucfirst($kind) . '(']);
+      $this->assertGeneratedCode('src/Entity/Node/Event.php', ['public function getOwn' . ucfirst($kind) . '(']);
+    }
+
+    $this->assertGeneratedCode('src/Entity/Node/SharedBoolFieldTrait.php', ['public function getSharedEntitiesIds(): array {']);
+    $this->assertGeneratedCode('src/Entity/Node/Event.php', ['public function getOwnEntitiesIds(): array {']);
+
+    $this->assertGeneratedCodePassesLinters();
+  }
+
+  /**
+   * Tests that a class extending a lower layer's class passes the linters.
+   */
+  public function testOverrideClassPassesLinters(): void {
+    $this->drush('bcg:plan', ['yoursite_entity'], ['source-dir' => self::FIXTURE_DIR, 'entity-types' => 'node']);
+    $this->drush('bcg:generate', ['yoursite_entity']);
+
+    NodeType::create(['type' => 'bcg_event', 'name' => 'Event'])->save();
+    $this->createNodeField('field_rating', 'integer', [], 1, ['bcg_event']);
+
+    $upper_directory = dirname($this->moduleDirectory) . '/upper_entity';
+    mkdir($upper_directory);
+    file_put_contents($upper_directory . '/upper_entity.info.yml', "name: Upper entity\ntype: module\ncore_version_requirement: ^11 || ^12\ndependencies:\n  - yoursite_entity:yoursite_entity\n");
+    $this->drush('cache:rebuild');
+
+    $this->drush('bcg:plan', ['upper_entity']);
+    $this->drush('bcg:generate', ['upper_entity']);
+
+    $content = (string) file_get_contents($upper_directory . '/src/Entity/Node/BcgEvent.php');
+    $this->assertStringContainsString('use Drupal\yoursite_entity\Entity\Node\Event as YoursiteEntityEvent;', $content);
+    $this->assertStringContainsString('class BcgEvent extends YoursiteEntityEvent', $content);
+    $this->assertStringContainsString('public function getRating(): ?int {', $content);
+
+    $this->assertGeneratedCodePassesLinters();
+  }
+
+  /**
+   * Creates a node field and adds it to bundles.
+   *
+   * @param string $field_name
+   *   The field name.
+   * @param string $type
+   *   The field type.
+   * @param array<string, mixed> $settings
+   *   The storage settings.
+   * @param int $cardinality
+   *   The number of values, or -1 for unlimited.
+   * @param list<string> $bundles
+   *   The bundles that carry the field.
+   */
+  protected function createNodeField(string $field_name, string $type, array $settings, int $cardinality, array $bundles): void {
+    FieldStorageConfig::create(['field_name' => $field_name, 'entity_type' => 'node', 'type' => $type, 'settings' => $settings, 'cardinality' => $cardinality])->save();
+
+    foreach ($bundles as $bundle) {
+      FieldConfig::create(['field_name' => $field_name, 'entity_type' => 'node', 'bundle' => $bundle, 'label' => ucfirst(substr($field_name, 6))])->save();
+    }
+  }
+
+  /**
+   * Asserts that the generated modules pass PHPCS and PHPStan.
+   *
+   * The linters run in the build directory with the configuration files that
+   * lint this module. The path argument replaces only the configured paths.
+   */
+  protected function assertGeneratedCodePassesLinters(): void {
+    $build_directory = dirname($this->root);
+    $modules_directory = dirname($this->moduleDirectory);
+    $commands = [
+      'phpcs.xml' => ['vendor/bin/phpcs', '--standard=phpcs.xml', '--no-colors', $modules_directory],
+      'phpstan.neon' => ['vendor/bin/phpstan', 'analyse', '--configuration=phpstan.neon', '--no-progress', '--no-ansi', $modules_directory],
+    ];
+    $processes = [];
+
+    foreach ($commands as $config => $command) {
+      $this->assertFileExists($build_directory . '/' . $config);
+      $processes[$command[0]] = new Process($command, $build_directory, NULL, NULL, 300);
+      $processes[$command[0]]->start();
+    }
+
+    $reports = [];
+
+    foreach ($processes as $name => $process) {
+      if ($process->wait() !== 0) {
+        $reports[] = sprintf("%s exits with code %d:\n%s\n%s", $name, $process->getExitCode(), $process->getOutput(), $process->getErrorOutput());
+      }
+    }
+
+    $this->assertEmpty($reports, "The generated code fails a linter:\n" . implode("\n", $reports));
   }
 
   /**
