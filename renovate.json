@@ -26,9 +26,9 @@
             "groupSlug": "all"
         },
         {
-            "matchFileNames": [".github/workflows/assign-author.yml", ".github/workflows/audit.yml", ".github/workflows/deploy.yml", ".github/workflows/draft-release-notes.yml"],
-            "groupName": "privileged workflow actions",
-            "groupSlug": "privileged",
+            "matchFileNames": [".github/workflows/deploy.yml", ".github/workflows/draft-release-notes.yml"],
+            "groupName": "deploy workflow actions",
+            "groupSlug": "deploy",
             "automerge": false
         }
     ],
