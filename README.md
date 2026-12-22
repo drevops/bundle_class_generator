@@ -29,7 +29,112 @@
 
 ---
 
-**Bundle Class Generator** writes the bundle classes of your Drupal entities, so custom code reads a field through a typed method such as `$node->getSubtitle()` in place of `$node->get('field_subtitle')`. A bundle class is the PHP class an entity bundle loads as. The module generates these classes, interfaces and traits from a plan, keeps them in step with your fields and merges your edits to the generated code. It's for Drupal developers who maintain bundle classes on a site, or across a theme and the sites built on it.
+**Bundle Class Generator** reads the content model of your Drupal site from its configuration and generates bundle classes, with shared traits and interfaces for the fields that several bundles carry.
+
+A bundle class is the PHP class an entity bundle loads as.
+
+Custom code then reads a field through a typed method such as `$node->getSubtitle()` in place of `$node->get('field_subtitle')`.
+
+The generator keeps the classes in step with your fields and merges your edits to the generated code.
+
+It's for Drupal developers who maintain bundle classes on a site, or across a theme and the sites built on it.
+
+## Use case
+
+Take a site whose `article` and `event` content types both carry `field_subtitle`. Only `article` carries `field_tags`, and only `event` carries `field_venue`.
+
+### Without bundle classes
+
+Code reads each field by its machine name and unwraps the value itself:
+
+```php
+$node = Node::load($nid);
+
+if ($node->hasField('field_subtitle') && !$node->get('field_subtitle')->isEmpty()) {
+  $subtitle = $node->get('field_subtitle')->value;
+}
+
+if ($node->bundle() === 'event') {
+  $node->set('field_venue', 'Town hall')->save();
+}
+```
+
+Field and bundle names are plain strings, so a typo fails only at runtime.
+
+### With hand-written bundle classes
+
+A bundle class gives each bundle typed methods, such as `Article::getSubtitle()` and `Event::setVenue()`:
+
+```php
+if ($node instanceof Article || $node instanceof Event) {
+  $subtitle = $node->getSubtitle();
+}
+
+if ($node instanceof Event) {
+  $node->setVenue('Town hall')->save();
+}
+```
+
+Each class declares its own copy of `getSubtitle()`, and the 2 classes share only their parent, core's `Node`. Code that reads the subtitle lists every class that carries `field_subtitle`. A third bundle with that field needs a third copy of the method and a change to every such check.
+
+### With Bundle Class Generator
+
+The generator puts the methods of a shared field in an interface and a trait, together called a concept. With `field_subtitle` grouped into a `Subtitle` concept, `drush bcg:diagram` draws the generated classes:
+
+```text
+Drupal\site_entity\Entity\Node\Article (node.article)
+|-- extends Drupal\site_entity\Entity\Node\AbstractNode
+|-- implements
+|   |-- Drupal\site_entity\Entity\Node\NodeInterface
+|   `-- Drupal\site_entity\Entity\Node\SubtitleFieldInterface
+`-- uses traits from site_entity
+    |-- Drupal\site_entity\Entity\Node\SubtitleFieldTrait
+    |-- Drupal\site_entity\Entity\BundleGuardTrait
+    `-- Drupal\site_entity\Entity\FieldTrait
+
+Drupal\site_entity\Entity\Node\Event (node.event)
+|-- extends Drupal\site_entity\Entity\Node\AbstractNode
+|-- implements
+|   |-- Drupal\site_entity\Entity\Node\NodeInterface
+|   `-- Drupal\site_entity\Entity\Node\SubtitleFieldInterface
+`-- uses traits from site_entity
+    |-- Drupal\site_entity\Entity\Node\SubtitleFieldTrait
+    |-- Drupal\site_entity\Entity\BundleGuardTrait
+    `-- Drupal\site_entity\Entity\FieldTrait
+```
+
+`AbstractNode` extends core's `Node` class. `SubtitleFieldTrait` adds `getSubtitle()` and `setSubtitle()` to both classes. `Article` adds `getTags()` and `setTags()`, and `Event` adds `getVenue()` and `setVenue()`.
+
+Code that reads the subtitle checks 1 interface, which every bundle with `field_subtitle` implements:
+
+```php
+use Drupal\node\Entity\Node;
+use Drupal\site_entity\Entity\Node\Event;
+use Drupal\site_entity\Entity\Node\SubtitleFieldInterface;
+
+$node = Node::load($nid);
+
+if ($node instanceof SubtitleFieldInterface) {
+  $subtitle = $node->getSubtitle();
+}
+
+if ($node instanceof Event) {
+  $node->setVenue('Town hall')->save();
+}
+```
+
+A new bundle with `field_subtitle` implements `SubtitleFieldInterface` after the next `drush bcg:generate`, so this code covers it as is.
+
+### Why use this module
+
+Every project that uses the generator organizes its bundle classes the same way:
+
+- A `<Concept>FieldInterface` and a `<Concept>FieldTrait` for each group of shared fields
+- An abstract base class per entity type, such as `AbstractNode`
+- Method names built from field names
+- 1 directory per entity type under `src/Entity/`
+
+A developer who moves between projects finds the same structure in each. Running `drush bcg:generate --check` in CI keeps that structure in step with the fields as they change.
 
 ## Features
 
@@ -39,7 +144,7 @@
 - **Layered modules** - Lets a site module extend the classes an upstream module generates, and each field belongs to the most upstream layer that ships it.
 - **Member-level merges** - Keeps your hand edits and custom methods on every run, and replaces only unedited generated code.
 - **Coverage and diagrams** - Reports field coverage, draws the class hierarchy as ASCII or Mermaid and compares hand-written classes with generated ones.
-- **No runtime dependency** - Writes code that never references the generator, so you can enable the module in local environments only.
+- **Development-only module** - Writes self-contained code, so you can enable the module in local environments only.
 
 ## Installation
 
@@ -50,41 +155,18 @@ drush pm:install bundle_class_generator
 
 ## Post-installation
 
-1. Create `bundle_class_generator.manifest.yml` in the root of the module that receives the generated classes. To generate classes for the node bundles of a module called `site_entity`, give it this content:
+1. Ask your AI agent to generate the bundle classes with the skill that ships with the module. Name the module that receives the classes, such as `site_entity`:
 
-    ```yaml
-    format: 1
-    plan:
-      scheme: concept_trait
-      source: site
-      entity_types:
-        node:
-          prefixes:
-            - field_
+    ```text
+    Generate bundle classes for the node bundles into the site_entity module.
+    Follow web/modules/contrib/bundle_class_generator/skills/convert-consumer-drupal-bundle-classes/SKILL.md.
     ```
 
-    The manifest holds the module's plan, and the module holding it is a layer. `source: site` reads the fields from the active configuration. The generator strips `field_` from field names to build method names, so `field_subtitle` becomes `getSubtitle()`.
+    The agent reads your fields with `drush bcg:fields --groups` and writes the plan into `bundle_class_generator.manifest.yml` in the root of `site_entity`. It groups the fields that several bundles share into concepts and runs `drush bcg:validate` until the plan passes.
 
-2. Check the plan against the fields. Each error names the field, the concept and the fix:
+2. Review the changes the agent shows you, and answer its questions about concept names and borderline groupings. After you approve, the agent writes the classes with `drush bcg:generate` and rebuilds the caches.
 
-    ```bash
-    drush bcg:validate
-    ```
-
-3. Preview the files the run would write:
-
-    ```bash
-    drush bcg:generate --dry-run --diff
-    ```
-
-4. Write the files into the layer module, then rebuild the caches so Drupal discovers the new classes:
-
-    ```bash
-    drush bcg:generate
-    drush cr
-    ```
-
-5. Confirm that the code matches the manifest:
+3. Confirm that the code matches the manifest:
 
     ```bash
     drush bcg:generate --check
@@ -92,7 +174,7 @@ drush pm:install bundle_class_generator
 
     The command prints `All ... files are current.` and exits with code 0. It exits with code 2 when a file or manifest would change.
 
-Bundle Class Generator has no settings page and no permissions: its Drush commands are its only interface. `bcg:validate` reports an error for each field that 2 or more bundles carry until the field belongs to a concept or sits in `exclude`. [The manifest](docs/manifest.md) lists the keys that set concepts, method names and exclusions. Its `source_dir` key names a config directory, such as a theme's `config/install`. The `skills/convert-consumer-drupal-bundle-classes` directory holds an AI agent skill that runs these workflows and makes the grouping decisions.
+A module with a manifest is called a layer. To edit its plan yourself, see [The manifest](docs/manifest.md), which lists the keys that set concepts, method names, exclusions and how a layer registers its classes. `bcg:validate` reports an error for each field that 2 or more bundles carry until the field belongs to a concept or sits in `exclude`.
 
 ### How the generated code fits together
 
@@ -101,31 +183,32 @@ The generator decides how to read a field by how many bundles carry it:
 - A field that 2 or more bundles carry belongs to a concept. `<Concept>FieldInterface` declares the getters and setters, and `<Concept>FieldTrait` implements them for 1 entity type. A bundle that carries every field of a concept implements its interface and uses its trait.
 - A field that only 1 bundle carries gets a plain getter and setter on that bundle's class.
 
-Code that reads a shared field checks the interface, which matches every bundle that carries the field:
+For the [use case](#use-case), the agent writes this manifest, which groups `field_subtitle` into a `Subtitle` concept:
 
-```php
-if ($node instanceof SubtitleFieldInterface) {
-  $subtitle = $node->getSubtitle();
-}
+```yaml
+format: 1
+plan:
+  scheme: concept_trait
+  source: site
+  entity_types:
+    node:
+      prefixes:
+        - field_
+  concepts:
+    Subtitle:
+      scope: node
+      methods:
+        Subtitle:
+          node: field_subtitle
 ```
+
+`source: site` reads the fields from the active configuration. The generator strips the `field_` prefix from field names to build method names, so `field_subtitle` becomes `getSubtitle()`.
 
 A getter on an empty field returns `NULL` for a single value, an empty array for multiple values and `FALSE` for a boolean. A reference getter drops targets that no longer exist. A getter for a field the bundle doesn't carry returns the same empty value, and a setter for it throws an exception.
 
-Modules that depend on each other form a chain of layers, upstream first. A layer registers its classes in 1 of 2 ways, set by the `registration` key:
-
-| Value | Registers classes with | Default for |
-|---|---|---|
-| `attribute` | The core `#[Bundle]` attribute on each class | `source: site` |
-| `fill_in` | A generated `hook_entity_bundle_info_alter()` that assigns a class to a bundle no other class claims, or replaces a class it extends that has no `#[Bundle]` | `source: dir` |
-
-Core applies `#[Bundle]` attributes before alter hooks run, so a class with `#[Bundle]` always wins over a class that a `fill_in` hook assigns to the same bundle.
-
 ## Additional requirements
 
-- [Drush](https://www.drush.org) 13 or later - Runs the module's commands.
-- [Drupal Code Generator](https://github.com/Chi-teck/drupal-code-generator) - Renders the Twig templates of the generated files.
-- [PHP-Parser](https://github.com/nikic/PHP-Parser) - Reads existing classes for the merges and the reports.
-- [sebastian/diff](https://github.com/sebastianbergmann/diff) - Prints the previews of `bcg:generate --diff`.
+None.
 
 ## Recommended modules
 
@@ -154,7 +237,7 @@ Run `drush help <command>` for every option. The following table lists the comma
 |---|---|
 | `bcg:fields` | Lists every field on every bundle, from the site or a config directory. `--groups` adds the fields that share the same bundles |
 | `bcg:export` | Writes the manifest of a module, with the plan rebuilt from its code |
-| `bcg:validate` | Checks the manifests and the plan of each chain of layers against the fields, without writing files |
+| `bcg:validate` | Checks the manifests and the plan of each chain of layers against the fields |
 | `bcg:generate` | Writes the files of the plans and updates the manifests. `--check` exits with code 2 when a file or manifest would change |
 | `bcg:status` | Lists the generated files and members that differ from a fresh render, with their state |
 | `bcg:coverage` | Reports the coverage of each field per module and per bundle. `--check` exits with code 1 on a gap |
