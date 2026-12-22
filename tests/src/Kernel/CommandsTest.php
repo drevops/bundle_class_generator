@@ -132,7 +132,7 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
     $options = ['source-dir' => NULL, 'entity-types' => NULL, 'exclude' => NULL, 'force' => FALSE];
 
     try {
-      $this->assertSame(0, $command->draft('bcg_test_legacy', $options));
+      $this->assertSame(0, $command->plan('bcg_test_legacy', $options));
       $output = $this->buffer->fetch();
       $this->assertStringContainsString('Created bcg_test_legacy/bundle_class_generator.manifest.yml.', $output);
       $this->assertStringContainsString('Edit the plan to rename concepts and adjust groupings, then run "drush bcg:validate" and "drush bcg:generate".', $output);
@@ -144,16 +144,16 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
       }
 
       $repository->reset();
-      $this->assertSame(1, $command->draft('bcg_test_legacy', $options));
+      $this->assertSame(1, $command->plan('bcg_test_legacy', $options));
       $this->assertStringContainsString('[error] Module bcg_test_legacy already has a bundle_class_generator.manifest.yml. Edit its plan section, or add --force to replace it with a new draft.', $this->buffer->fetch());
 
-      $this->assertSame(0, $command->draft('bcg_test_legacy', ['source-dir' => self::FIXTURE_DIR, 'entity-types' => 'node', 'exclude' => 'field_bcg_featured', 'force' => TRUE] + $options));
+      $this->assertSame(0, $command->plan('bcg_test_legacy', ['source-dir' => self::FIXTURE_DIR, 'entity-types' => 'node', 'exclude' => 'field_bcg_featured', 'force' => TRUE] + $options));
       $this->assertStringContainsString('Updated bcg_test_legacy/bundle_class_generator.manifest.yml.', $this->buffer->fetch());
       $this->assertStringContainsString('source_dir: ' . self::FIXTURE_DIR, (string) file_get_contents($legacy));
       $this->assertStringContainsString('- field_bcg_featured', (string) file_get_contents($legacy));
 
       $repository->reset();
-      $this->assertSame(0, $command->draft('bcg_test_generated', ['source-dir' => self::FIXTURE_DIR, 'force' => TRUE] + $options));
+      $this->assertSame(0, $command->plan('bcg_test_generated', ['source-dir' => self::FIXTURE_DIR, 'force' => TRUE] + $options));
       $this->assertStringContainsString('src/Entity/Node/Story.php:', (string) file_get_contents($generated), 'Replacing a manifest that loads keeps its record of generated files.');
       $this->assertStringContainsString("generated_at: '2026-01-01T00:00:00Z'", (string) file_get_contents($generated), 'Replacing a manifest keeps the date of its last generation.');
 
@@ -161,7 +161,7 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
       unlink($legacy);
       mkdir($legacy);
       $repository->reset();
-      $this->assertSame(1, $command->draft('bcg_test_legacy', $options));
+      $this->assertSame(1, $command->plan('bcg_test_legacy', $options));
       $this->assertStringContainsString('[error] ', $this->buffer->fetch());
     }
     finally {
@@ -175,7 +175,7 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
       }
     }
 
-    $this->assertSame(1, $command->draft('bcg_test_missing', $options));
+    $this->assertSame(1, $command->plan('bcg_test_missing', $options));
     $this->assertStringContainsString('[error] Module bcg_test_missing does not exist.', $this->buffer->fetch());
   }
 
@@ -187,7 +187,7 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
     $legacy = $this->legacyManifest();
 
     try {
-      $this->assertSame(1, $this->command()->draft('bcg_test_legacy', ['source-dir' => NULL, 'entity-types' => 'node', 'exclude' => NULL, 'force' => FALSE]));
+      $this->assertSame(1, $this->command()->plan('bcg_test_legacy', ['source-dir' => NULL, 'entity-types' => 'node', 'exclude' => NULL, 'force' => FALSE]));
       $output = $this->buffer->fetch();
       $this->assertStringContainsString('Created bcg_test_legacy/bundle_class_generator.manifest.yml.', $output);
       $this->assertStringContainsString('Edit the plan until "drush bcg:validate" passes:', $output);

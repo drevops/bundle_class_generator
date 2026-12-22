@@ -158,7 +158,7 @@ drush pm:install bundle_class_generator
 1. Write a draft plan into the module that receives the classes, such as `site_entity`:
 
     ```bash
-    drush bcg:draft site_entity
+    drush bcg:plan site_entity
     ```
 
     The command reads your fields and writes `bundle_class_generator.manifest.yml` in the root of `site_entity`. Each group of fields that sit on the same 2 or more bundles becomes a concept named after its first field, and every other field gets a plain method.
@@ -189,7 +189,7 @@ The generator decides how to read a field by how many bundles carry it:
 - A field that 2 or more bundles carry belongs to a concept. `<Concept>FieldInterface` declares the getters and setters, and `<Concept>FieldTrait` implements them for 1 entity type. A bundle that carries every field of a concept implements its interface and uses its trait.
 - A field that only 1 bundle carries gets a plain getter and setter on that bundle's class.
 
-For the [use case](#use-case), `drush bcg:draft site_entity` writes this plan, which groups `field_subtitle` into a `Subtitle` concept:
+For the [use case](#use-case), `drush bcg:plan site_entity` writes this plan, which groups `field_subtitle` into a `Subtitle` concept:
 
 ```yaml
 plan:
@@ -242,7 +242,7 @@ Run `drush help <command>` for every option. The following table lists the comma
 | Command | Does |
 |---|---|
 | `bcg:fields` | Lists every field on every bundle, from the site or a config directory. `--groups` adds the fields that share the same bundles |
-| `bcg:draft` | Writes the manifest of a module, with a draft plan read from the fields |
+| `bcg:plan` | Writes the manifest of a module, with a draft plan read from the fields |
 | `bcg:export` | Writes the manifest of a module, with the plan rebuilt from its code |
 | `bcg:validate` | Checks the manifests and the plan of each chain of layers against the fields |
 | `bcg:generate` | Writes the files of the plans and updates the manifests. `--check` exits with code 2 when a file or manifest would change |

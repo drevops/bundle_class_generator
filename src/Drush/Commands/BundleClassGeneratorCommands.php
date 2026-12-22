@@ -148,16 +148,16 @@ final class BundleClassGeneratorCommands extends DrushCommands {
   /**
    * Write a module's manifest with a draft plan read from the fields.
    */
-  #[CLI\Command(name: 'bundle-class-generator:draft', aliases: ['bcg:draft'])]
+  #[CLI\Command(name: 'bundle-class-generator:plan', aliases: ['bcg:plan'])]
   #[CLI\Argument(name: 'module', description: 'The module that receives the generated code.')]
   #[CLI\Option(name: 'source-dir', description: 'Read fields from this config directory, relative to the Drupal root, instead of the active site.')]
   #[CLI\Option(name: 'entity-types', description: 'The entity types, comma separated, in the order the generated docblocks list them. Defaults to the block_content, media, node and paragraph entity types that carry fields.')]
   #[CLI\Option(name: 'exclude', description: 'Fields that get no accessor, comma separated. Accepts wildcards.')]
   #[CLI\Option(name: 'force', description: 'Replace the manifest the module already has, even one that does not load. A manifest that loads keeps its record of generated files.')]
-  #[CLI\Usage(name: 'drush bcg:draft site_entity', description: 'Draft the plan of site_entity from the fields of the active site.')]
-  #[CLI\Usage(name: 'drush bcg:draft base_entity --source-dir=themes/contrib/civictheme/config/install --entity-types=node,paragraph', description: 'Draft the plan of an upstream layer from the fields a theme ships.')]
-  #[CLI\Usage(name: 'drush bcg:draft site_entity --force', description: 'Replace the plan of site_entity with a new draft.')]
-  public function draft(
+  #[CLI\Usage(name: 'drush bcg:plan site_entity', description: 'Draft the plan of site_entity from the fields of the active site.')]
+  #[CLI\Usage(name: 'drush bcg:plan base_entity --source-dir=themes/contrib/civictheme/config/install --entity-types=node,paragraph', description: 'Draft the plan of an upstream layer from the fields a theme ships.')]
+  #[CLI\Usage(name: 'drush bcg:plan site_entity --force', description: 'Replace the plan of site_entity with a new draft.')]
+  public function plan(
     string $module,
     array $options = [
       'source-dir' => NULL,

@@ -51,7 +51,7 @@ class PlanRunnerTest extends UnitTestCase {
    * Data provider for testValidateWithoutManifests.
    */
   public static function dataProviderValidateWithoutManifests(): \Iterator {
-    yield 'every chain' => [[], 'No module has a bundle_class_generator.manifest.yml. Run "drush bcg:draft MODULE" to create one, or "drush bcg:export MODULE" for a module that holds bundle classes.'];
+    yield 'every chain' => [[], 'No module has a bundle_class_generator.manifest.yml. Run "drush bcg:plan MODULE" to create one, or "drush bcg:export MODULE" for a module that holds bundle classes.'];
     yield 'a named module' => [['site_entity'], 'Module site_entity has no bundle_class_generator.manifest.yml.'];
   }
 
@@ -61,7 +61,7 @@ class PlanRunnerTest extends UnitTestCase {
   public function testCompareWithoutManifests(): void {
     // Assert.
     $this->expectException(PlanException::class);
-    $this->expectExceptionMessage('No module has a bundle_class_generator.manifest.yml. Run "drush bcg:draft MODULE" to create one, or "drush bcg:export MODULE" for a module that holds bundle classes.');
+    $this->expectExceptionMessage('No module has a bundle_class_generator.manifest.yml. Run "drush bcg:plan MODULE" to create one, or "drush bcg:export MODULE" for a module that holds bundle classes.');
 
     // Act.
     $this->createRunner()->compare();

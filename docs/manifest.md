@@ -14,7 +14,7 @@ The following table lists the top-level keys:
 |---|---|---|
 | `format` | The manifest format version, `1` | The generator |
 | `generated_at` | When the record last changed, in UTC. A run that changes nothing leaves it as it is | The generator |
-| `plan` | The layer's plan, described in [Plan keys](#plan-keys) | You, an AI agent, `bcg:draft` or `bcg:export` |
+| `plan` | The layer's plan, described in [Plan keys](#plan-keys) | You, an AI agent, `bcg:plan` or `bcg:export` |
 | `files` | A hash of each generated file and of each of its members | The generator |
 | `checksum` | A hash of `files`, so an edit by hand or a broken merge shows up | The generator |
 
@@ -72,7 +72,7 @@ The generator assigns concepts to bundles on its own. A bundle that carries ever
 To create the manifest of a module that holds no bundle classes yet, draft its plan from the fields, then edit the draft:
 
 ```bash
-drush bcg:draft site_entity --exclude=field_n_metatags
+drush bcg:plan site_entity --exclude=field_n_metatags
 ```
 
 The draft follows these rules:

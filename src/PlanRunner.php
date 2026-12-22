@@ -136,7 +136,7 @@ final readonly class PlanRunner {
     $chains = array_values(array_filter($this->manifestRepository->chains(), static fn(array $chain): bool => $modules === [] || array_intersect($modules, array_keys($chain)) !== []));
 
     if ($chains === []) {
-      throw new PlanException([sprintf('No module has a %s. Run "drush bcg:draft MODULE" to create one, or "drush bcg:export MODULE" for a module that holds bundle classes.', Manifest::FILENAME)]);
+      throw new PlanException([sprintf('No module has a %s. Run "drush bcg:plan MODULE" to create one, or "drush bcg:export MODULE" for a module that holds bundle classes.', Manifest::FILENAME)]);
     }
 
     return $chains;
@@ -386,7 +386,7 @@ final readonly class PlanRunner {
     $manifests = $this->manifests();
 
     if ($manifests === []) {
-      throw new PlanException([sprintf('No module has a %s. Run "drush bcg:draft MODULE" to create one, or "drush bcg:export MODULE" for a module that holds bundle classes.', Manifest::FILENAME)]);
+      throw new PlanException([sprintf('No module has a %s. Run "drush bcg:plan MODULE" to create one, or "drush bcg:export MODULE" for a module that holds bundle classes.', Manifest::FILENAME)]);
     }
 
     $modules = $modules === [] ? array_keys($manifests) : $modules;

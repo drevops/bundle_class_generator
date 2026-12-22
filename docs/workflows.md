@@ -79,7 +79,7 @@ To move a site from hand-written classes to generated ones:
 2. Create a new module with an info file, then draft its plan:
 
     ```bash
-    drush bcg:draft base_entity
+    drush bcg:plan base_entity
     ```
 
     Set `registration: fill_in` in the drafted plan.
