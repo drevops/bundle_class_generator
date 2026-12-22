@@ -14,7 +14,7 @@ The following table lists the top-level keys:
 |---|---|---|
 | `format` | The manifest format version, `1` | The generator |
 | `generated_at` | When the record last changed, in UTC. A run that changes nothing leaves it as it is | The generator |
-| `plan` | The layer's plan, described in [Plan keys](#plan-keys) | You, an AI agent or `bcg:export` |
+| `plan` | The layer's plan, described in [Plan keys](#plan-keys) | You, an AI agent, `bcg:draft` or `bcg:export` |
 | `files` | A hash of each generated file and of each of its members | The generator |
 | `checksum` | A hash of `files`, so an edit by hand or a broken merge shows up | The generator |
 
@@ -68,6 +68,25 @@ plan:
 ```
 
 The generator assigns concepts to bundles on its own. A bundle that carries every field of a concept from any layer implements that concept's interface and uses its trait. Each field belongs to the most upstream layer whose source ships it.
+
+To create the manifest of a module that holds no bundle classes yet, draft its plan from the fields, then edit the draft:
+
+```bash
+drush bcg:draft site_entity --exclude=field_n_metatags
+```
+
+The draft follows these rules:
+
+- Each group of fields that sit on exactly the same 2 or more bundles of an entity type becomes a concept. Its `scope` is that entity type, and its name is its first method.
+- Every other field gets a plain method.
+- The field prefixes of an entity type are the longest prefix that ends in `_` and that every field name shares. With 1 field, the prefix is `field_` when the field name starts with it.
+- The bundle prefixes are the longest prefix that ends in `_` and that every bundle name shares, when there are 2 or more bundles.
+- A field whose type no accessor reads goes into `exclude`, and so does a field whose name isn't a machine name.
+- A field a lower layer owns gets no accessor.
+- A method name that another accessor of the entity type, a lower layer or the core entity class already uses gets the suffix `Field`, then a number. A concept name a lower layer or another concept uses gets the entity type, then a number.
+- A class name that PHP refuses, or that matches the entity type's generated base class or interface, gets the suffix `Bundle`, then a number.
+
+Without `--entity-types`, the draft covers the `block_content`, `media`, `node` and `paragraph` entity types that carry fields. When the draft doesn't resolve, the command still writes it, lists the problems and exits with code 1. Add `--force` to replace an existing manifest with a new draft; a manifest that loads keeps its record of generated files.
 
 To create the manifest of a module that already holds bundle classes, rebuild its plan from the code. The options carry what the code can't show:
 
