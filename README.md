@@ -260,9 +260,11 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for local development, building the site,
 
 Bundle Class Generator reads labels, machine names and plan values from the site's configuration, a config directory and each manifest, then writes PHP files from them:
 
-- Labels go into generated comments on 1 line. The generator turns each run of whitespace and control characters into 1 space and splits every `*/`, so a label can't close a comment.
+- Labels go into generated comments on 1 line. The generator turns each run of whitespace and control characters into 1 space and splits every `*/`, so a label can't close a comment. It also adds a space after each `@`, so Drupal can't read a label as a plugin annotation.
 - Class names, namespaces, method names and field names must be valid PHP names, and class names can't be reserved words. `bcg:validate` and `bcg:generate` report an error for any other name and write nothing.
-- The generator refuses to read, write or delete through a symbolic link below the layer module's directory.
+- The generator refuses to read, write or delete through a symbolic link below the layer module's directory. It also refuses a linked config file and a linked `--output` file.
+- Manifests and config directories are read as plain YAML. A tag such as `!php/const` is an error.
+- Terminal output replaces control characters, so a value from a manifest can't rewrite the text around it.
 
 Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes.
 

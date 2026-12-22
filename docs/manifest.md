@@ -29,7 +29,7 @@ The following table lists the keys of `plan`:
 | `scheme` | The class structure. `concept_trait` is the only one | `concept_trait` |
 | `namespace` | The root namespace of the generated code | `Drupal\<module>\Entity` |
 | `source` | Where fields are read from: `site` for the active configuration, or `dir` for a config directory | `site` |
-| `source_dir` | The config directory, relative to the Drupal root. Required when `source` is `dir` | None |
+| `source_dir` | The config directory, relative to the Drupal root or absolute. Required when `source` is `dir`. Holds only letters, digits, `_`, `.`, `/` and `-` | None |
 | `registration` | `attribute` for `#[Bundle]` on each class, or `fill_in` for a generated `EntityBundleInfoAlterHook`. The hook assigns a class to a bundle no other class claims, or in place of a class it extends that has no `#[Bundle]`. Core applies `#[Bundle]` before alter hooks run, so a `#[Bundle]` class wins over a class the hook assigns to the same bundle | `fill_in` when `source` is `dir`, otherwise `attribute` |
 | `entity_types` | The entity types the layer covers, in the order the generated docblocks list them. Each entity type lists the field `prefixes` stripped from method names, such as `field_n_` | None |
 | `bundle_prefixes` | Bundle prefixes stripped from class names, such as `mytheme_` | None |
@@ -116,7 +116,7 @@ A file without a record is compared with the render alone: an identical file is 
 
 A few cases merge differently:
 
-- A file that holds code outside its class, such as a function or a second statement, merges as 1 whole file under the same options.
+- A file that holds code outside its class, such as a function or a second statement, merges as 1 whole file under the same options. So does a file with 2 members of the same name, such as 2 uses of 1 trait.
 - A member renamed only in letter case, such as `getA()` to `geta()`, counts as `modified`, because PHP treats both names as 1 method.
 - A member that `--obsolete=keep` or `--modified=keep` leaves on disk keeps its recorded hash, so a later run still classes it as `obsolete` or `obsolete-modified`.
 - When the kept imports and the rendered imports bind 1 short name to 2 classes, the run stops under every `--modified` value. Alias or remove the custom import.
@@ -148,6 +148,8 @@ The following table lists the `bcg:generate` options that change the default act
 - 2 bundles of 1 entity type get the same class name, such as after `bundle_prefixes` strips their prefixes. A bundle's class name can also match a generated base class or entity interface, such as `AbstractNode`. Set another `class` under `bundles`.
 - A concept maps a method to an entity type that the layer doesn't list under `entity_types`. Add the entity type, or remove the mapping.
 - A plan value has the wrong shape: a concept `description` or `scope` that isn't a string, `traits` that isn't a list, or `method_names` or `id_getters` that isn't a map of names. Write it in the form the [Plan keys](#plan-keys) table shows.
-- The `files` section records a path outside the module directory. Remove the entry, then regenerate.
+- The `files` section records a path outside the module directory, or a path that isn't a `.php` file under `src/` or `tests/src/Unit/`. Remove the entry, then regenerate.
+- The manifest, a generated file or a file in the config directory is a symbolic link. Replace it with a real file.
+- The `source_dir` holds a character outside letters, digits, `_`, `.`, `/` and `-`. Rename the directory.
 
 `bcg:validate` reports the errors of every chain of layers in 1 run. It also reports a checksum that doesn't match `files` as an error. To recover, run `drush bcg:status` and review every `modified` file it lists, then run `drush bcg:generate` to write a fresh record.
