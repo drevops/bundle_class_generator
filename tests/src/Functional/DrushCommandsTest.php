@@ -8,12 +8,14 @@ use Drupal\bundle_class_generator\Drush\Commands\BundleClassGeneratorCommands;
 use Drupal\Component\Serialization\Yaml;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
 use Drupal\taxonomy\Entity\Vocabulary;
 use Drupal\Tests\BrowserTestBase;
 use Drush\TestTraits\DrushTestTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Runs the Drush commands from a plan to working bundle classes.
@@ -25,6 +27,7 @@ use PHPUnit\Framework\Attributes\Group;
  */
 #[CoversClass(BundleClassGeneratorCommands::class)]
 #[Group('bundle_class_generator')]
+#[RunTestsInSeparateProcesses]
 class DrushCommandsTest extends BrowserTestBase {
 
   use DrushTestTrait;
@@ -160,7 +163,7 @@ class DrushCommandsTest extends BrowserTestBase {
     ]), $this->getOutput());
 
     // Read and write fields through the generated methods, as README.md does.
-    $this->drush('php:eval', ['$node = \Drupal\node\Entity\Node::create(["type" => "event", "title" => "Launch"]); $node->setSubtitle("Q3")->setVenue("Town hall")->save(); $loaded = \Drupal\node\Entity\Node::load($node->id()); print get_class($loaded) . "|" . ($loaded instanceof \Drupal\site_entity\Entity\Node\SubtitleFieldInterface ? $loaded->getSubtitle() : "") . "|" . $loaded->getVenue();']);
+    $this->drush('php:eval', ['$node = ' . Node::class . '::create(["type" => "event", "title" => "Launch"]); $node->setSubtitle("Q3")->setVenue("Town hall")->save(); $loaded = ' . Node::class . '::load($node->id()); print get_class($loaded) . "|" . ($loaded instanceof \Drupal\site_entity\Entity\Node\SubtitleFieldInterface ? $loaded->getSubtitle() : "") . "|" . $loaded->getVenue();']);
     $this->assertSame('Drupal\site_entity\Entity\Node\Event|Q3|Town hall', $this->getOutput());
   }
 
