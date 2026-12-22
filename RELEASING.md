@@ -10,7 +10,7 @@ A release starts from a version tag that a maintainer pushes from the default br
 |---|---|---|---|
 | `Draft release notes` | `draft-release-notes.yml` | Every push to the default branch, which its `push` filter must include | Keeps a draft release with notes for the merged pull requests |
 | `Test` | `test.yml` | The pushed tag | Lints and tests the tagged commit |
-| `Deploy` | `deploy.yml` | `Test` passing on the tag | Waits for a reviewer of the `release` environment to approve it, and reads the deploy secrets from that environment. Then checks that the tag is a version on the default branch or a major branch and pushes the tag to the `DEPLOY_REMOTE` repository, such as Drupal.org |
+| `Deploy` | `deploy.yml` | `Test` passing on the tag | Checks that the tag is a version, then waits for a reviewer of the `release` environment to approve it, and reads the deploy secrets from that environment. Then checks that the tag is on the default branch or a major branch and pushes the tag to the `DEPLOY_REMOTE` repository, such as Drupal.org |
 
 A version tag is 3 numbers with an optional suffix, such as `1.2.3` or `1.2.3-rc.1`, with no `v`. A release attaches no files. With immutable releases on, a published release and its tag can't change, so a fix ships as a new version.
 

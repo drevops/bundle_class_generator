@@ -10,10 +10,10 @@ on:
 permissions: {}
 
 jobs:
-  deploy:
-    name: Deploy to remote
+  check-ref:
+    name: Check the ref
 
-    # The checkout below names the commit that triggered the run. Only a push
+    # The deploy job checks out the commit that triggered the run. Only a push
     # to this repository carries a commit meant for deployment; a pull
     # request, fork or not, does not.
     if: >-
@@ -22,18 +22,40 @@ jobs:
       && github.event.workflow_run.head_repository.full_name == github.repository }}
     runs-on: ubuntu-26.04
 
+    outputs:
+      environment: ${{ steps.ref.outputs.environment }}
+
+    steps:
+      # The deploy job runs code of the tested commit next to the deploy
+      # secrets, so the ref name is checked in a job that has neither.
+      - name: Pick the environment
+        id: ref
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          if [ "${HEAD_BRANCH}" = "${DEFAULT_BRANCH}" ] || [[ "${HEAD_BRANCH}" =~ ^[0-9]+\.x$ ]]; then
+            echo 'environment=canary' >> "${GITHUB_OUTPUT}"
+          elif [[ "${HEAD_BRANCH}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo 'environment=release' >> "${GITHUB_OUTPUT}"
+          else
+            echo "::error::'${HEAD_BRANCH}' is not the default branch, a major branch, such as 1.x, or a version, such as 1.2.3 or 1.2.3-rc.1, so it is not deployed."
+            exit 1
+          fi
+
+  deploy:
+    name: Deploy to remote
+    needs: check-ref
+    runs-on: ubuntu-26.04
+
     # A version tag deploys through the 'release' environment, so it waits for
     # its required reviewers. The default branch and the '.x' branches deploy
     # through 'canary', which has none. Both environments hold the deploy
     # secrets and allow only the default branch and the major branches, so a
     # pull request job can't read them. A 'workflow_run' job always has the
-    # default branch as its ref, so the expression picks the environment from
-    # the tested ref. A version tag with a suffix holds a '-', so a tag such
-    # as '1.2.3-rc.x' still takes 'release'.
-    environment: >-
-      ${{ github.event.workflow_run.head_branch != github.event.repository.default_branch
-      && !(endsWith(github.event.workflow_run.head_branch, '.x') && !contains(github.event.workflow_run.head_branch, '-'))
-      && 'release' || 'canary' }}
+    # default branch as its ref, so 'check-ref' picks the environment from the
+    # tested ref.
+    environment: ${{ needs.check-ref.outputs.environment }}
 
     # Runs of a branch deploy 1 at a time, so no other run can push between
     # the tip check of a run and its push.
@@ -144,6 +166,12 @@ jobs:
             # tag is behind its tip, so only the tag is deployed.
             DEPLOY_BRANCH='' DEPLOY_TAG="${HEAD_BRANCH}" vendor/bin/eddy-deploy
             exit 0
+          fi
+
+          # A branch can have a version as its name.
+          if [ "${HEAD_BRANCH}" != "${DEFAULT_BRANCH}" ] && [[ ! "${HEAD_BRANCH}" =~ ^[0-9]+\.x$ ]]; then
+            echo "::error::Branch '${HEAD_BRANCH}' is not the default branch '${DEFAULT_BRANCH}' or a major branch, such as 1.x, so it is not deployed."
+            exit 1
           fi
 
           # Runs finish out of order and can be re-run, so deploying a commit
