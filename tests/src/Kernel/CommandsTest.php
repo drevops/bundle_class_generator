@@ -155,6 +155,7 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
       $repository->reset();
       $this->assertSame(0, $command->draft('bcg_test_generated', ['source-dir' => self::FIXTURE_DIR, 'force' => TRUE] + $options));
       $this->assertStringContainsString('src/Entity/Node/Story.php:', (string) file_get_contents($generated), 'Replacing a manifest that loads keeps its record of generated files.');
+      $this->assertStringContainsString("generated_at: '2026-01-01T00:00:00Z'", (string) file_get_contents($generated), 'Replacing a manifest keeps the date of its last generation.');
 
       // A directory in place of the manifest cannot be written as a file.
       unlink($legacy);
@@ -168,6 +169,9 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
 
       if (is_dir($legacy)) {
         rmdir($legacy);
+      }
+      elseif (is_file($legacy)) {
+        unlink($legacy);
       }
     }
 
