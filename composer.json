@@ -1,8 +1,8 @@
 {
     "name": "drupal/bundle_class_generator",
     "description": "Generates bundle classes, interfaces and traits for Drupal entities.",
-    "type": "drupal-module",
     "license": "GPL-2.0-or-later",
+    "type": "drupal-module",
     "authors": [
         {
             "name": "Alex Skrypnyk",
