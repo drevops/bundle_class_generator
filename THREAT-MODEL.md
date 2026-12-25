@@ -97,7 +97,7 @@ GitHub Actions test every push and pull request to `1.x`. A deploy workflow mirr
 ### S5 CI and deployment
 - paths: `.github/workflows/*.yml`, `.github/release-drafter.yml`, `renovate.json`
 - reached by: P3, P4, P6
-- input: pull request code, pushes to `1.x` and the other `N.x` branches, tags and the `workflow_run` event of a completed `Test` run. A push to any `N.x` branch reaches the deploy job and deploys through `canary`, which has no required reviewers.
+- input: pull request code, pushes to `1.x` and the other `N.x` branches, tags, manual runs of `audit.yml` and the `workflow_run` event of a completed `Test` run. A push to any `N.x` branch reaches the deploy job and deploys through `canary`, which has no required reviewers.
 - invariants:
   - I17 Every workflow starts from `permissions: {}`, and each job grants only what it needs. Every checkout sets `persist-credentials: false`. Enforced: `.github/workflows/*.yml`.
   - I18 The deploy job runs only after a successful `Test` run that a `push` to this repository triggered, so a pull request never deploys. Enforced: `.github/workflows/deploy.yml` `jobs.deploy.if`.
