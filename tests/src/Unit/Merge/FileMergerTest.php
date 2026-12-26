@@ -319,11 +319,11 @@ class FileMergerTest extends UnitTestCase {
       ['method getA' => MemberState::MODIFIED],
     ];
 
-    $recased = self::build(['members' => [self::method('GETA', 'a')]]);
+    $uppercase = self::build(['members' => [self::method('GETA', 'a')]]);
 
-    yield 'method recased by the render, obsolete kept' => [$recased, $base, $base, $keep_obsolete, MemberState::STALE, $recased, ['method GETA' => MemberState::STALE]];
-    yield 'method recased by the render, obsolete deleted' => [$recased, $base, $base, $keep, MemberState::STALE, $recased, ['method GETA' => MemberState::STALE]];
-    yield 'edited method recased by the render, kept once' => [$recased, $edited, $base, $keep, MemberState::CONFLICT, $edited, ['method GETA' => MemberState::CONFLICT]];
+    yield 'method uppercase in the render, obsolete kept' => [$uppercase, $base, $base, $keep_obsolete, MemberState::STALE, $uppercase, ['method GETA' => MemberState::STALE]];
+    yield 'method uppercase in the render, obsolete deleted' => [$uppercase, $base, $base, $keep, MemberState::STALE, $uppercase, ['method GETA' => MemberState::STALE]];
+    yield 'edited method uppercase in the render, kept once' => [$uppercase, $edited, $base, $keep, MemberState::CONFLICT, $edited, ['method GETA' => MemberState::CONFLICT]];
 
     yield 'interface renamed in another case, kept' => [
       $base,
