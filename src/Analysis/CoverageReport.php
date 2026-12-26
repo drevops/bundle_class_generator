@@ -15,6 +15,16 @@ use Drupal\bundle_class_generator\Registry\FieldRegistry;
  */
 final readonly class CoverageReport {
 
+  /**
+   * Shows the rows of every status.
+   */
+  public const string SHOW_ALL = 'all';
+
+  /**
+   * The values that select the rows to show.
+   */
+  public const array SHOW = [self::SHOW_ALL, CoverageResult::COVERED, CoverageResult::UNCOVERED, CoverageResult::EXCLUDED, CoverageResult::STALE];
+
   public function __construct(
     protected ClassInspector $classInspector,
     protected ManifestRepository $manifestRepository,
@@ -88,9 +98,10 @@ final readonly class CoverageReport {
    * @param list<string> $modules
    *   Modules to keep in the per-module section, or an empty list for all.
    * @param string $show
-   *   Rows to keep in the combined section: 'all' or a status.
+   *   Rows to keep in the combined section: 'all' or a status. The text
+   *   formats print the per-module section only when covered rows are kept.
    */
-  public function render(CoverageResult $result, string $format, array $modules = [], string $show = 'all'): string {
+  public function render(CoverageResult $result, string $format, array $modules = [], string $show = self::SHOW_ALL): string {
     $per_module = [];
 
     foreach ($result->rows as $row) {
@@ -112,7 +123,7 @@ final readonly class CoverageReport {
     }
 
     unset($fields);
-    $rows = array_values(array_filter($result->rows, static fn(array $row): bool => $show === 'all' || $row['status'] === $show));
+    $rows = array_values(array_filter($result->rows, static fn(array $row): bool => $show === self::SHOW_ALL || $row['status'] === $show));
     $totals = $result->totals();
 
     if ($format === 'json') {
@@ -122,6 +133,32 @@ final readonly class CoverageReport {
     }
 
     $markdown = $format === 'markdown';
+    $output = '';
+
+    if (in_array($show, [self::SHOW_ALL, CoverageResult::COVERED], TRUE)) {
+      $output .= $this->renderModules($per_module, $markdown);
+    }
+
+    $output .= $markdown ? "## Coverage per bundle\n\n" : "Coverage per bundle\n\n";
+    $output .= $rows === [] ? sprintf("No %s.\n", $show === self::SHOW_ALL ? 'fields' : $show . ' fields') : $this->renderRows($rows, $markdown);
+    $output .= "\n" . implode(', ', array_map(static fn(string $status, int $count): string => sprintf('%d %s', $count, $status), array_keys($totals), $totals)) . ".\n";
+
+    foreach ($result->failures() as $failure) {
+      $output .= '[error] ' . $failure . "\n";
+    }
+
+    return $output;
+  }
+
+  /**
+   * Renders the covered fields of each module.
+   *
+   * @param array<string, array<string, list<string>>> $per_module
+   *   The bundles that carry each covered field, keyed by module and field.
+   * @param bool $markdown
+   *   Whether to render Markdown.
+   */
+  protected function renderModules(array $per_module, bool $markdown): string {
     $output = $markdown ? "## Coverage per module\n\n" : "Coverage per module\n\n";
 
     foreach ($per_module as $module => $fields) {
@@ -135,8 +172,19 @@ final readonly class CoverageReport {
       $output .= TextTable::render(['Field', 'Bundles'], $table, $markdown) . "\n";
     }
 
-    $output .= $markdown ? "## Coverage per bundle\n\n" : "Coverage per bundle\n\n";
-    $output .= TextTable::render(['Bundle', 'Class', 'Field', 'Status', 'Accessors', 'Modules'], array_map(static fn(array $row): array => [
+    return $output;
+  }
+
+  /**
+   * Renders the table of coverage rows.
+   *
+   * @param list<array{entity_type: string, bundle: string, class: string, field: string, status: string, accessors: list<string>, modules: list<string>}> $rows
+   *   The rows.
+   * @param bool $markdown
+   *   Whether to render Markdown.
+   */
+  protected function renderRows(array $rows, bool $markdown): string {
+    return TextTable::render(['Bundle', 'Class', 'Field', 'Status', 'Accessors', 'Modules'], array_map(static fn(array $row): array => [
       $row['entity_type'] . '.' . $row['bundle'],
       $row['class'] === '' ? '(none)' : $row['class'],
       $row['field'],
@@ -144,13 +192,6 @@ final readonly class CoverageReport {
       implode(', ', $row['accessors']),
       implode(', ', $row['modules']),
     ], $rows), $markdown);
-    $output .= "\n" . implode(', ', array_map(static fn(string $status, int $count): string => sprintf('%d %s', $count, $status), array_keys($totals), $totals)) . ".\n";
-
-    foreach ($result->failures() as $failure) {
-      $output .= '[error] ' . $failure . "\n";
-    }
-
-    return $output;
   }
 
   /**
