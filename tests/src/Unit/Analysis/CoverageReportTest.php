@@ -202,7 +202,7 @@ class CoverageReportTest extends UnitTestCase {
    *   The bundles to report on.
    * @param string $show
    *   The rows to keep.
-   * @param string $expected
+   * @param non-empty-string $expected
    *   The start of the output.
    */
   #[DataProvider('dataProviderRenderShow')]
