@@ -108,7 +108,9 @@ final readonly class FileMerger {
    *   The policy.
    */
   protected function mergeMembers(string $state, Members $new, Members $old, array $recorded, MergePolicy $policy): Merged {
-    $old = $this->alignKeys($old, array_keys($new->ranges + $recorded));
+    $recorded = $this->alignKeys($recorded, array_keys($new->ranges));
+    $ranges = $this->alignKeys($old->ranges, array_keys($new->ranges + $recorded));
+    $old = new Members($old->code, $ranges, $old->importsAt, $old->implementsAt, $old->hasImplements, $old->implementsSeparator, $old->bodyEnd);
     $render_hashes = $new->hashes();
     $disk_hashes = $old->hashes();
     $states = [];
@@ -186,38 +188,36 @@ final readonly class FileMerger {
   }
 
   /**
-   * Renames disk members to the render or record key they match in PHP.
+   * Renames members to the keys they match in PHP.
    *
-   * @param \Drupal\bundle_class_generator\Merge\Members $old
-   *   The file on disk.
+   * @param array<string, T> $members
+   *   The members, keyed by member key.
    * @param list<string> $keys
-   *   The member keys of the render and the record.
+   *   The member keys to match, the preferred spelling first.
    *
-   * @return \Drupal\bundle_class_generator\Merge\Members
+   * @return array<string, T>
    *   The members, with each key spelled as in $keys where the 2 differ only
    *   in the case of a name PHP matches without regard to case.
+   *
+   * @template T
    */
-  protected function alignKeys(Members $old, array $keys): Members {
+  protected function alignKeys(array $members, array $keys): array {
     $canonical = [];
 
     foreach ($keys as $key) {
       if (array_filter(self::CASE_INSENSITIVE, static fn(string $prefix): bool => str_starts_with($key, $prefix)) !== []) {
-        $canonical[strtolower($key)] = $key;
+        $canonical[strtolower($key)] ??= $key;
       }
     }
 
-    $ranges = [];
+    $aligned = [];
 
-    foreach ($old->ranges as $key => $range) {
-      $aligned = $canonical[strtolower($key)] ?? $key;
-      $ranges[isset($old->ranges[$aligned]) ? $key : $aligned] = $range;
+    foreach ($members as $key => $member) {
+      $match = $canonical[strtolower($key)] ?? $key;
+      $aligned[isset($members[$match]) ? $key : $match] = $member;
     }
 
-    if ($ranges === $old->ranges) {
-      return $old;
-    }
-
-    return new Members($old->code, $ranges, $old->importsAt, $old->implementsAt, $old->hasImplements, $old->implementsSeparator, $old->bodyEnd);
+    return $aligned;
   }
 
   /**
