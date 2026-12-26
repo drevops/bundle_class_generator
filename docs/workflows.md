@@ -55,6 +55,8 @@ To list every file and member that isn't current:
 drush bcg:status
 ```
 
+An edited or outdated file gets 1 row per changed member. A file that is new, missing or obsolete gets 1 row, and so does a file that merges as a whole.
+
 ## Check field coverage
 
 `bcg:coverage` resolves the class each bundle loads as and parses each method for the field names it reads on `$this`. A read through a referenced entity covers nothing. It lists the accessor and module that cover each field, and reports 2 kinds of problem:
@@ -67,6 +69,8 @@ Before you commit a field or bundle change, run the report with `--check`. It ex
 ```bash
 drush bcg:coverage --check --site-modules=yoursite_entity --show=uncovered
 ```
+
+`--show=uncovered` limits the table to the uncovered fields. When every field is covered or excluded, the command prints `No uncovered fields.` and the totals.
 
 ## Replace hand-written bundle classes
 

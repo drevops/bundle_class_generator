@@ -1,5 +1,5 @@
 format: 1
-generated_at: '2026-12-22T04:47:48Z'
+generated_at: '2026-12-26T21:26:27Z'
 plan:
   scheme: concept_trait
   source: site
@@ -49,6 +49,24 @@ plan:
   exclude:
     - field_internal_notes
 files:
+  src/Entity/BlockContent/AbstractBlockContent.php:
+    hash: 4214f8fcf157da0a
+    members:
+      'import Drupal\block_content\Entity\BlockContent': bafa0b7ecc73121e
+      'import Drupal\harbour_entity\Entity\BundleGuardTrait': 56f3ed28a50f2fd9
+      'import Drupal\harbour_entity\Entity\FieldTrait': d372ede9d6bb5882
+      doc: e4ff54df7e6883c7
+      declaration: d05c160bb46a4391
+      'implements BlockContentInterface': 00d1b7555e68fb3b
+      'trait BundleGuardTrait': b8409bfb25258c21
+      'trait FieldTrait': a91ab6248f3d9c4c
+      'const BUNDLE': 8f7e9c81cf56e1e5
+  src/Entity/BlockContent/BlockContentInterface.php:
+    hash: 8e2ae3e59a3020fc
+    members:
+      'import Drupal\block_content\BlockContentInterface as UpstreamBlockContentInterface': 3b81c25b688fff15
+      doc: 7cd51683587cee46
+      declaration: 693dbc9b1e9bc606
   src/Entity/BlockContent/ContactCard.php:
     hash: e3036397ac5db7d9
     members:
@@ -86,6 +104,45 @@ files:
       'const BUNDLE': dc8730e92478b4f2
       'method getLink': d3cefd605b6ce287
       'method setLink': 61272b62669d762c
+  src/Entity/BundleGuardTrait.php:
+    hash: 09d954ca71591fb7
+    members:
+      doc: 48387a3cd8b3db9c
+      declaration: da084f928eb2652f
+      'method __construct': 6e5d97425b675b5c
+  src/Entity/FieldTrait.php:
+    hash: 9224693cab472350
+    members:
+      'import Drupal\Core\Datetime\DrupalDateTime': e56f17a3336eb6e1
+      'import Drupal\Core\Entity\EntityInterface': 595435ab794547e6
+      'import Drupal\Core\Field\EntityReferenceFieldItemListInterface': c0d9babcc2f21589
+      'import Drupal\Core\Field\FieldItemListInterface': d23bd836a5387739
+      'import Drupal\datetime\Plugin\Field\FieldType\DateTimeItemInterface': e37e478b4af0f899
+      'import Drupal\link\LinkItemInterface': 3d7d1894d7a67e91
+      doc: 0f0985fdbdf8286b
+      declaration: 2516e15cf013d0a6
+      'method getFieldItems': 4cee470440d3fc89
+      'method getFieldString': aca77763ba5121f4
+      'method getFieldStrings': d052a0170d886473
+      'method getFieldInteger': 2a65532bc26cdd32
+      'method getFieldBoolean': d92840403be61d0f
+      'method getFieldDate': fece0400e224314b
+      'method getFieldTargetIds': f554f16bcd519e21
+      'method getFieldLinks': f01ca59aaccc2e64
+      'method getFieldReferencedEntities': 566bf2f344351b26
+      'method getFieldReferencedEntity': 9c96e4ecc4fd18ff
+  src/Entity/Node/AbstractNode.php:
+    hash: d121e2453d90b51c
+    members:
+      'import Drupal\harbour_entity\Entity\BundleGuardTrait': 56f3ed28a50f2fd9
+      'import Drupal\harbour_entity\Entity\FieldTrait': d372ede9d6bb5882
+      'import Drupal\node\Entity\Node': 40880d318a80d0dd
+      doc: 0d362415c2b21b11
+      declaration: fd2c9f0c431bf42b
+      'implements NodeInterface': 636b4a6606e4fd8b
+      'trait BundleGuardTrait': b8409bfb25258c21
+      'trait FieldTrait': a91ab6248f3d9c4c
+      'const BUNDLE': 8f7e9c81cf56e1e5
   src/Entity/Node/Article.php:
     hash: 78252ba7a52cdebc
     members:
@@ -191,6 +248,12 @@ files:
       'trait SubtitleFieldTrait': 64b5bf1a713f4c15
       'trait TopicsFieldTrait': bce162abd32c29c2
       'const BUNDLE': d7bc7a7467d3e660
+  src/Entity/Node/NodeInterface.php:
+    hash: 5871271c9b847506
+    members:
+      'import Drupal\node\NodeInterface as UpstreamNodeInterface': 2296ab95105abe8e
+      doc: 5915372793b228de
+      declaration: 05a8a20e37a72e18
   src/Entity/Node/SubtitleFieldInterface.php:
     hash: 369d02526952b13c
     members:
@@ -279,4 +342,4 @@ files:
       'method testSetter': cbf9c117450382b0
       'method dataProviderSetter': aed308f8af924cda
       'method mockEntity': 90b42ddc559ab4b4
-checksum: 01e90a577ea01053
+checksum: a2fbe02e6301162a

@@ -47,7 +47,6 @@ class GeneratorTest extends UnitTestCase {
           'Same.php' => 'same',
           'Empty.php' => '',
           'Different.php' => 'old',
-          'Scaffold.php' => 'hand-edited',
           'Stale.php' => self::OLD,
           'Hand.php' => "<?php\n\n/**\n * Hand-written.\n */\n",
           'Notes.txt' => self::OLD,
@@ -97,8 +96,6 @@ class GeneratorTest extends UnitTestCase {
     yield 'unchanged' => [new GeneratedFile('ct', 'src/Same.php', 'file.twig', ['value' => 'same']), FileResult::UNCHANGED, 'same', 'same'];
     yield 'different without a record is kept' => [new GeneratedFile('ct', 'src/Different.php', 'file.twig', ['value' => 'new']), FileResult::UNCHANGED, 'old', 'old'];
     yield 'empty without a record is kept' => [new GeneratedFile('ct', 'src/Empty.php', 'file.twig', ['value' => 'new']), FileResult::UNCHANGED, '', ''];
-    yield 'scaffold present is preserved' => [new GeneratedFile('ct', 'src/Scaffold.php', 'file.twig', ['value' => 'new'], TRUE), FileResult::PRESERVED, 'hand-edited', 'hand-edited'];
-    yield 'scaffold missing is created' => [new GeneratedFile('site', 'src/Scaffold.php', 'file.twig', ['value' => 'new'], TRUE), FileResult::CREATED, '', 'new'];
     yield 'template from the root directory' => [new GeneratedFile('site', 'src/Root.php', 'root.twig', ['value' => 'value']), FileResult::CREATED, '', 'root value'];
   }
 
@@ -289,7 +286,6 @@ class GeneratorTest extends UnitTestCase {
       self::fileResult('ct', 'src/Different.php', FileResult::UPDATED, 'old', 'updated'),
       self::fileResult('ct', 'src/Stale.php', FileResult::DELETED, self::OLD, ''),
       self::fileResult('ct', 'src/Same.php', FileResult::UNCHANGED, 'stale', 'ignored'),
-      self::fileResult('ct', 'src/Scaffold.php', FileResult::PRESERVED, 'stale', 'ignored'),
     ];
 
     // Act.
@@ -300,7 +296,6 @@ class GeneratorTest extends UnitTestCase {
     $this->assertSame('updated', file_get_contents(vfsStream::url('root/ct/src/Different.php')));
     $this->assertFileDoesNotExist(vfsStream::url('root/ct/src/Stale.php'));
     $this->assertSame('same', file_get_contents(vfsStream::url('root/ct/src/Same.php')));
-    $this->assertSame('hand-edited', file_get_contents(vfsStream::url('root/ct/src/Scaffold.php')));
   }
 
   /**

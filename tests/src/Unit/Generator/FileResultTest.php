@@ -43,7 +43,6 @@ class FileResultTest extends UnitTestCase {
     yield 'updated' => [FileResult::UPDATED, TRUE];
     yield 'deleted' => [FileResult::DELETED, TRUE];
     yield 'unchanged' => [FileResult::UNCHANGED, FALSE];
-    yield 'preserved' => [FileResult::PRESERVED, FALSE];
   }
 
 }

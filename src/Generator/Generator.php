@@ -6,7 +6,6 @@ namespace Drupal\bundle_class_generator\Generator;
 
 use Drupal\bundle_class_generator\Merge\FileMerger;
 use Drupal\bundle_class_generator\Merge\MemberSplitter;
-use Drupal\bundle_class_generator\Merge\MemberState;
 use Drupal\bundle_class_generator\Merge\Members;
 use Drupal\bundle_class_generator\Merge\Merged;
 use Drupal\bundle_class_generator\Merge\MergePolicy;
@@ -81,19 +80,7 @@ final readonly class Generator {
       LinkGuard::check($directory, $file->path);
       $produced[$file->module][$file->path] = TRUE;
       $old = is_file($absolute) ? $this->filesystem->readFile($absolute) : NULL;
-
-      if ($file->scaffold && $old !== NULL) {
-        $results[] = new FileResult($file->module, $file->path, $absolute, FileResult::PRESERVED, $old, $old);
-        continue;
-      }
-
       $new = $this->render($renderer, $file);
-
-      if ($file->scaffold) {
-        $results[] = new FileResult($file->module, $file->path, $absolute, FileResult::CREATED, '', $new, MemberState::NEW);
-        continue;
-      }
-
       $previous = $records[$file->module][$file->path] ?? NULL;
       $merged = $this->fileMerger->merge($new, $old, $previous, $policy);
       $results[] = $this->result($file->module, $file->path, $absolute, $old, $merged, $this->keepObsolete($this->record($new), $merged->content, $previous));

@@ -116,13 +116,11 @@ A file without a record is compared with the render alone: an identical file is 
 
 A few cases merge differently:
 
-- A file that holds code outside its class, such as a function or a second statement, merges as 1 whole file under the same options. So does a file with 2 members of the same name, such as 2 uses of 1 trait.
+- A file that holds code outside its class, such as a function or a second statement, merges as 1 whole file under the same options. So does a file with a grouped import, or with 2 members of the same name, such as 2 uses of 1 trait.
 - A member renamed only in letter case, such as `getA()` to `geta()`, counts as `modified`, because PHP treats both names as 1 method.
 - A member that `--obsolete=keep` or `--modified=keep` leaves on disk keeps its recorded hash, so a later run still classes it as `obsolete` or `obsolete-modified`.
 - When the kept imports and the rendered imports bind 1 short name to 2 classes, the run stops under every `--modified` value. Alias or remove the custom import.
 - A failed read of an existing file stops the run before it writes anything.
-
-The scaffold files `FieldTrait`, `BundleGuardTrait`, each entity interface and each abstract base class are written once and never rewritten. To pick up a template change in a scaffold file, delete the file and regenerate.
 
 The following table lists the `bcg:generate` options that change the default actions:
 

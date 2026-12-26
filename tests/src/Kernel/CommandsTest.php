@@ -6,6 +6,7 @@ namespace Drupal\Tests\bundle_class_generator\Kernel;
 
 use Drupal\bundle_class_generator\Drush\Commands\BundleClassGeneratorCommands;
 use Drupal\bundle_class_generator\Manifest\Manifest;
+use Drupal\bundle_class_generator\Manifest\ManifestRepository;
 use Drupal\bundle_class_generator\PlanRunner;
 use Drupal\Component\Serialization\Yaml;
 use Drupal\field\Entity\FieldConfig;
@@ -335,7 +336,7 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
       $this->assertContains('src/Entity/Node/Story.php:modified:method getFeatured:modified', $states);
       $this->assertContains('src/Entity/Node/Story.php:modified:method label:custom', $states);
       $this->assertContains('src/Entity/Node/Event.php:missing::', $states);
-      $this->assertContains('src/Entity/Node/AbstractNode.php:scaffold::', $states);
+      $this->assertContains('src/Entity/Node/AbstractNode.php:current::', $states);
 
       $this->assertSame(0, $command->generate('bcg_test_generated', ['modified' => 'overwrite'] + $options));
       $this->assertStringContainsString('created bcg_test_generated/src/Entity/Node/Event.php', $this->buffer->fetch());
@@ -346,6 +347,54 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
       file_put_contents($story, $originals['story']);
       file_put_contents($event, $originals['event']);
       file_put_contents($manifest, $originals['manifest']);
+    }
+  }
+
+  /**
+   * Tests an outdated base file is reported and updated around custom code.
+   */
+  public function testOutdatedBaseFile(): void {
+    $command = $this->command();
+    $repository = $this->container->get('bundle_class_generator.manifest_repository');
+    $trait = $this->moduleDirectory() . '/src/Entity/FieldTrait.php';
+    $manifest = $this->moduleDirectory() . '/' . Manifest::FILENAME;
+    $original = (string) file_get_contents($trait);
+    $original_manifest = (string) file_get_contents($manifest);
+    $options = ['modified' => 'fail', 'missing' => 'restore', 'obsolete' => 'delete', 'dry-run' => FALSE, 'diff' => FALSE, 'check' => TRUE, 'destination' => NULL, 'templates' => NULL, 'no-tests' => TRUE];
+    $outdated = str_replace('function getFieldBoolean(', 'function getFieldBooleanOld(', $original, $count);
+    $this->assertSame(1, $count);
+    $status = static fn(): array => array_map(static fn(array $row): string => implode(':', [$row['path'], $row['state'], $row['member'], $row['member_state']]), $command->status('bcg_test_generated', ['all' => FALSE, 'format' => 'table'])->getArrayCopy());
+
+    try {
+      // Record the outdated file, as a run of an earlier template would.
+      $data = Yaml::decode($original_manifest);
+      $data['files']['src/Entity/FieldTrait.php'] = $this->container->get(PlanRunner::class)->generator()->record($outdated);
+      $data['checksum'] = ManifestRepository::checksum($data['files']);
+      file_put_contents($trait, $outdated);
+      file_put_contents($manifest, Yaml::encode($data));
+      $repository->reset();
+
+      $this->assertEqualsCanonicalizing([
+        'src/Entity/FieldTrait.php:stale:method getFieldBoolean:new',
+        'src/Entity/FieldTrait.php:stale:method getFieldBooleanOld:obsolete',
+        'tests/src/Unit/BcgTestGeneratedFieldAccessorTest.php:new::',
+      ], $status());
+      $this->assertSame(BundleClassGeneratorCommands::EXIT_OUTDATED, $command->generate('bcg_test_generated', $options));
+      $this->assertStringContainsString('updated bcg_test_generated/src/Entity/FieldTrait.php', $this->buffer->fetch());
+
+      // A custom method in the outdated file survives the update.
+      $custom = "  /**\n   * Gets the custom value.\n   */\n  protected function getCustom(): string {\n    return '[TEST] Custom';\n  }\n\n}\n";
+      file_put_contents($trait, substr($outdated, 0, (int) strrpos($outdated, '}')) . $custom);
+      $this->assertContains('src/Entity/FieldTrait.php:conflict:method getCustom:custom', $status());
+      $this->assertSame(0, $command->generate('bcg_test_generated', ['check' => FALSE] + $options));
+      $updated = (string) file_get_contents($trait);
+      $this->assertStringContainsString('function getCustom()', $updated);
+      $this->assertStringContainsString('function getFieldBoolean(', $updated);
+      $this->assertStringNotContainsString('getFieldBooleanOld', $updated);
+    }
+    finally {
+      file_put_contents($trait, $original);
+      file_put_contents($manifest, $original_manifest);
     }
   }
 
@@ -522,6 +571,11 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
 
     $this->assertSame(0, $command->coverage(['source' => 'dir', 'dir' => self::FIXTURE_DIR, 'format' => 'markdown'] + $options), 'The literal field names in generated bodies are found.');
     $this->assertStringContainsString('## Coverage per bundle', $this->buffer->fetch());
+
+    $this->assertSame(0, $command->coverage(['show' => 'uncovered'] + $options));
+    $this->assertSame("Coverage per bundle\n\nNo uncovered fields.\n\n4 covered, 0 uncovered, 0 excluded, 0 stale.\n", $this->buffer->fetch());
+    $this->assertSame(1, $command->coverage(['show' => 'missing'] + $options));
+    $this->assertStringContainsString('[error] --show is "missing". Use all, covered, uncovered, excluded, stale.', $this->buffer->fetch());
 
     FieldStorageConfig::create(['field_name' => 'field_bcg_extra', 'entity_type' => 'node', 'type' => 'string'])->save();
     FieldConfig::create(['field_name' => 'field_bcg_extra', 'entity_type' => 'node', 'bundle' => 'bcg_story', 'label' => '[TEST] Extra'])->save();

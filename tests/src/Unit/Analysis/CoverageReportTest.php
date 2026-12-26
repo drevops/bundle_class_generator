@@ -153,7 +153,6 @@ class CoverageReportTest extends UnitTestCase {
     $output = $report->render($result, 'markdown', $modules, $show);
 
     // Assert.
-    $this->assertStringStartsWith("## Coverage per module\n\n", $output);
     $this->assertStringContainsString("## Coverage per bundle\n\n| Bundle | Class | Field | Status | Accessors | Modules |\n|---|---|---|---|---|---|\n", $output);
     $this->assertStringContainsString("\n5 covered, 1 uncovered, 3 excluded, 2 stale.\n", $output);
 
@@ -174,7 +173,7 @@ class CoverageReportTest extends UnitTestCase {
       [],
       'all',
       [
-        "### bcg_fixture_site\n\n| Field | Bundles |\n|---|---|\n| node.field_fxs_label | fx_story |\n",
+        "## Coverage per module\n\n### bcg_fixture_site\n\n| Field | Bundles |\n|---|---|\n| node.field_fxs_label | fx_story |\n",
         "### bcg_fixture_upstream\n\n",
         '| node.fx_plain | (none) | field_fx_body | excluded |  |  |',
         '| field_fx_hero | covered |',
@@ -191,9 +190,45 @@ class CoverageReportTest extends UnitTestCase {
     yield 'stale rows only' => [
       [],
       CoverageResult::STALE,
-      ['| field_fx_title_text | stale |', '| field_fxs_reading_time | stale |', '### bcg_fixture_upstream'],
-      ['| field_fx_hero | covered |', '| field_fx_body | excluded |'],
+      ['| field_fx_title_text | stale |', '| field_fxs_reading_time | stale |'],
+      ['## Coverage per module', '### ', '| field_fx_hero | covered |', '| field_fx_body | excluded |'],
     ];
+  }
+
+  /**
+   * Tests the sections of a text table filtered by status.
+   *
+   * @param list<string> $bundles
+   *   The bundles to report on.
+   * @param string $show
+   *   The rows to keep.
+   * @param non-empty-string $expected
+   *   The start of the output.
+   */
+  #[DataProvider('dataProviderRenderShow')]
+  public function testRenderShow(array $bundles, string $show, string $expected): void {
+    // Prepare.
+    $report = $this->createReport();
+    $result = $report->build($this->createRegistry(), $bundles, [], []);
+
+    // Act.
+    $output = $report->render($result, 'table', [], $show);
+
+    // Assert.
+    $this->assertStringStartsWith($expected, $output);
+  }
+
+  /**
+   * Data provider for testRenderShow.
+   */
+  public static function dataProviderRenderShow(): \Iterator {
+    $totals = "\n1 covered, 0 uncovered, 0 excluded, 0 stale.\n";
+
+    yield 'uncovered rows' => [[], CoverageResult::UNCOVERED, "Coverage per bundle\n\nBundle"];
+    yield 'no uncovered rows' => [['fx_home'], CoverageResult::UNCOVERED, "Coverage per bundle\n\nNo uncovered fields.\n" . $totals];
+    yield 'no stale rows' => [['fx_home'], CoverageResult::STALE, "Coverage per bundle\n\nNo stale fields.\n" . $totals];
+    yield 'covered rows' => [['fx_home'], CoverageResult::COVERED, "Coverage per module\n\nbcg_fixture_upstream\n"];
+    yield 'no rows' => [['fx_missing'], CoverageReport::SHOW_ALL, "Coverage per module\n\nCoverage per bundle\n\nNo fields.\n"];
   }
 
   /**

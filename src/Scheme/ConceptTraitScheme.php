@@ -234,11 +234,11 @@ final class ConceptTraitScheme implements HierarchySchemeInterface {
           DateTimeItemInterface::class,
           LinkItemInterface::class,
         ],
-      ], TRUE),
+      ]),
       new GeneratedFile($layer->module, self::path($layer->module, $root, 'BundleGuardTrait'), 'scaffold/bundle-guard-trait.php.twig', [
         'namespace' => $root,
         'imports' => [],
-      ], TRUE),
+      ]),
     ];
 
     foreach ($scaffolds as $entity_type) {
@@ -253,7 +253,7 @@ final class ConceptTraitScheme implements HierarchySchemeInterface {
         'label' => $entity_type->label,
         'name' => $interface,
         'core_interface' => $core_interface,
-      ], TRUE);
+      ]);
 
       $imports = new Imports($namespace, $reserved[$namespace] ?? []);
       $imports->name($root . '\\BundleGuardTrait');
@@ -267,7 +267,7 @@ final class ConceptTraitScheme implements HierarchySchemeInterface {
         'name' => 'Abstract' . $entity_type->namespace,
         'core_class' => $core_class,
         'interface' => $interface,
-      ], TRUE);
+      ]);
     }
 
     return $files;
