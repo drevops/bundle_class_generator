@@ -122,8 +122,6 @@ A few cases merge differently:
 - When the kept imports and the rendered imports bind 1 short name to 2 classes, the run stops under every `--modified` value. Alias or remove the custom import.
 - A failed read of an existing file stops the run before it writes anything.
 
-The scaffold files `FieldTrait`, `BundleGuardTrait`, each entity interface and each abstract base class are written once and never rewritten. To pick up a template change in a scaffold file, delete the file and regenerate.
-
 The following table lists the `bcg:generate` options that change the default actions:
 
 | Option | Applies to | Values | Default |

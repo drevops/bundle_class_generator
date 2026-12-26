@@ -85,7 +85,12 @@ class FileMergerTest extends UnitTestCase {
 
     yield 'current' => [$base, $base, $base, $keep, MemberState::CURRENT, $base];
     yield 'trailing whitespace is an edit' => [$base, str_replace('{', "{  ", $base), NULL, $keep, MemberState::MODIFIED, str_replace('getA(): string {', 'getA(): string {  ', $base), ['method getA' => MemberState::MODIFIED]];
-    yield 'stale' => [$changed, $base, $base, $keep, MemberState::STALE, $changed];
+    yield 'stale' => [$changed, $base, $base, $keep, MemberState::STALE, $changed, ['method getA' => MemberState::STALE]];
+    yield 'stale with a new member' => [$two, $base, $base, $fail, MemberState::STALE, $two, ['method getB' => MemberState::NEW]];
+    yield 'stale with an obsolete member, deleted' => [$changed, $two, $two, $keep, MemberState::STALE, $changed, ['method getA' => MemberState::STALE, 'method getB' => MemberState::OBSOLETE]];
+    yield 'stale with an obsolete member, kept' => [$base, $two, $two, $keep_obsolete, MemberState::STALE, $two, ['method getB' => MemberState::OBSOLETE]];
+    yield 'stale outside every member' => [str_replace('strict_types=1', 'strict_types=0', $base), $base, $base, $keep, MemberState::STALE, str_replace('strict_types=1', 'strict_types=0', $base)];
+    yield 'stale and unparsable' => [$base, $unparsable, $unparsable, $fail, MemberState::STALE, $base];
     yield 'new' => [$base, NULL, NULL, $keep, MemberState::NEW, $base];
     yield 'missing, restored' => [$base, NULL, $base, $keep, MemberState::MISSING, $base];
     yield 'missing, kept deleted' => [$base, NULL, $base, $keep_deleted, MemberState::MISSING, NULL];
@@ -360,6 +365,23 @@ class FileMergerTest extends UnitTestCase {
     yield 'unparsable render, kept' => [$unparsable, $base, NULL, $keep, MemberState::MODIFIED, $base];
     yield 'unparsable disk, overwritten' => [$base, $unparsable, NULL, $overwrite, MemberState::MODIFIED, $base];
     yield 'unparsable disk, failed' => [$base, $unparsable, $base, $fail, MemberState::MODIFIED, $unparsable, [], ['(file) is modified']];
+  }
+
+  /**
+   * Tests a stale file whose record lists no members takes the render.
+   */
+  public function testMergeStaleWithoutRecordedMembers(): void {
+    // Prepare.
+    $disk = self::build();
+    $render = self::build(['members' => [self::method('getA', 'changed')]]);
+
+    // Act.
+    $merged = (new FileMerger())->merge($render, $disk, ['hash' => Members::hash($disk), 'members' => []], new MergePolicy(MergePolicy::FAIL));
+
+    // Assert.
+    $this->assertSame($render, $merged->content);
+    $this->assertSame(['method getA' => MemberState::STALE], $merged->members);
+    $this->assertSame([], $merged->failures);
   }
 
   /**

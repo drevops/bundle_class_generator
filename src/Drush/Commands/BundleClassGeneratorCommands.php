@@ -400,8 +400,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
     $rows = [];
 
     foreach ($results as $result) {
-      $state = $result->status === FileResult::PRESERVED ? 'scaffold' : $result->state;
-      $base = ['module' => $result->module, 'path' => $result->path, 'state' => $state];
+      $base = ['module' => $result->module, 'path' => $result->path, 'state' => $result->state];
 
       if ($result->path === Manifest::FILENAME || ($result->state === MemberState::CURRENT && !$options['all'])) {
         continue;
@@ -438,13 +437,13 @@ final class BundleClassGeneratorCommands extends DrushCommands {
   #[CLI\Option(name: 'entity-type', description: 'Limit to these entity types, comma separated.')]
   #[CLI\Option(name: 'bundle', description: 'Limit to these bundles, comma separated.')]
   #[CLI\Option(name: 'exclude', description: 'Fields that need no accessor, comma separated. Accepts wildcards. Adds to the exclusions in the manifests.')]
-  #[CLI\Option(name: 'show', description: 'Rows to show: all, covered, uncovered or stale.')]
+  #[CLI\Option(name: 'show', description: 'Rows to show: all, covered, uncovered, excluded or stale. The per-module section lists covered fields, so only all and covered print it.')]
   #[CLI\Option(name: 'check', description: 'Exit non-zero on any uncovered field, or on a stale accessor in a module listed in --site-modules.')]
   #[CLI\Option(name: 'site-modules', description: 'Modules whose stale accessors are errors rather than warnings, comma separated.')]
   #[CLI\Option(name: 'format', description: 'Output format: table, json or markdown.')]
   #[CLI\Usage(name: 'drush bcg:coverage', description: 'Per-module coverage, then combined coverage per bundle.')]
   #[CLI\Usage(name: 'drush bcg:coverage --check --site-modules=yoursite_entity', description: 'Fail on uncovered fields or stale accessors in the site layer.')]
-  #[CLI\Usage(name: 'drush bcg:coverage --module=yoursite_entity --show=uncovered', description: 'Only gaps in fields the site layer should cover.')]
+  #[CLI\Usage(name: 'drush bcg:coverage --show=uncovered', description: 'Only the fields without an accessor.')]
   public function coverage(
     array $options = [
       'source' => 'site',
@@ -459,6 +458,12 @@ final class BundleClassGeneratorCommands extends DrushCommands {
       'format' => 'table',
     ],
   ): int {
+    $show = (string) $options['show'];
+
+    if (!in_array($show, CoverageReport::SHOW, TRUE)) {
+      return $this->failure([sprintf('--show is "%s". Use %s.', $show, implode(', ', CoverageReport::SHOW))]);
+    }
+
     $entity_types = $this->entityTypes($options['entity-type']);
     $source = $options['source'] === Layer::SOURCE_DIR ? $this->registryFactory->directorySource((string) $options['dir']) : $this->registryFactory->siteSource();
 
@@ -469,7 +474,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
       return $this->failure($exception instanceof PlanException ? $exception->errors : [$exception->getMessage()]);
     }
 
-    $this->print($this->coverageReport->render($report, (string) $options['format'], $this->list($options['module']), (string) $options['show']));
+    $this->print($this->coverageReport->render($report, (string) $options['format'], $this->list($options['module']), $show));
 
     return $options['check'] && $report->failures() !== [] ? self::EXIT_FAILURE : self::EXIT_SUCCESS;
   }

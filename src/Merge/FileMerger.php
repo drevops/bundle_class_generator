@@ -58,7 +58,7 @@ final readonly class FileMerger {
     $state = (string) MemberState::of($disk === NULL ? NULL : Members::hash($disk), $record['hash'] ?? NULL, Members::hash($render));
     $decision = $this->decide($state, $policy);
 
-    if (!MemberState::isEdit($state)) {
+    if ($state !== MemberState::STALE && !MemberState::isEdit($state)) {
       return new Merged($state, $decision === self::NONE ? NULL : $render);
     }
 
@@ -69,7 +69,11 @@ final readonly class FileMerger {
       return new Merged($state, $decision === self::RENDER ? $render : $disk, [], $decision === self::FAIL ? ['(file) is ' . $state] : []);
     }
 
-    return $this->mergeMembers($state, $new, $old, $record['members'] ?? [], $policy);
+    // A stale file matches its recorded hash, so each member on disk is the
+    // recorded one, even when the record lists no hash for it.
+    $recorded = $state === MemberState::STALE ? $old->hashes() : $record['members'] ?? [];
+
+    return $this->mergeMembers($state, $new, $old, $recorded, $policy);
   }
 
   /**

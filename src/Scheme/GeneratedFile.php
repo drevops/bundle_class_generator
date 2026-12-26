@@ -20,15 +20,12 @@ final readonly class GeneratedFile {
    *   The template, relative to the template directory.
    * @param array<string, mixed> $variables
    *   The template variables.
-   * @param bool $scaffold
-   *   Whether the file is written only when missing and never overwritten.
    */
   public function __construct(
     public string $module,
     public string $path,
     public string $template,
     public array $variables,
-    public bool $scaffold = FALSE,
   ) {}
 
 }

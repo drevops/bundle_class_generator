@@ -18,6 +18,45 @@ plan:
         Subtitle:
           node: field_bcg_subtitle
 files:
+  src/Entity/BundleGuardTrait.php:
+    hash: 88df08eca2e72a68
+    members:
+      doc: 48387a3cd8b3db9c
+      declaration: da084f928eb2652f
+      'method __construct': 6e5d97425b675b5c
+  src/Entity/FieldTrait.php:
+    hash: 58437562002e2fb9
+    members:
+      'import Drupal\Core\Datetime\DrupalDateTime': e56f17a3336eb6e1
+      'import Drupal\Core\Entity\EntityInterface': 595435ab794547e6
+      'import Drupal\Core\Field\EntityReferenceFieldItemListInterface': c0d9babcc2f21589
+      'import Drupal\Core\Field\FieldItemListInterface': d23bd836a5387739
+      'import Drupal\datetime\Plugin\Field\FieldType\DateTimeItemInterface': e37e478b4af0f899
+      'import Drupal\link\LinkItemInterface': 3d7d1894d7a67e91
+      doc: 0f0985fdbdf8286b
+      declaration: 2516e15cf013d0a6
+      'method getFieldItems': 4cee470440d3fc89
+      'method getFieldString': aca77763ba5121f4
+      'method getFieldStrings': d052a0170d886473
+      'method getFieldInteger': 2a65532bc26cdd32
+      'method getFieldBoolean': d92840403be61d0f
+      'method getFieldDate': fece0400e224314b
+      'method getFieldTargetIds': f554f16bcd519e21
+      'method getFieldLinks': f01ca59aaccc2e64
+      'method getFieldReferencedEntities': 566bf2f344351b26
+      'method getFieldReferencedEntity': 9c96e4ecc4fd18ff
+  src/Entity/Node/AbstractNode.php:
+    hash: 35eed1d0f4d7a126
+    members:
+      'import Drupal\bcg_test_generated\Entity\BundleGuardTrait': 9bda82dd10bf21eb
+      'import Drupal\bcg_test_generated\Entity\FieldTrait': 18a29fda0f49c1b5
+      'import Drupal\node\Entity\Node': 40880d318a80d0dd
+      doc: 0d362415c2b21b11
+      declaration: fd2c9f0c431bf42b
+      'implements NodeInterface': 636b4a6606e4fd8b
+      'trait BundleGuardTrait': b8409bfb25258c21
+      'trait FieldTrait': a91ab6248f3d9c4c
+      'const BUNDLE': 8f7e9c81cf56e1e5
   src/Entity/Node/Event.php:
     hash: e52d4de684d768bf
     members:
@@ -29,6 +68,12 @@ files:
       'const BUNDLE': ff9ed9745c006cb6
       'method getOrganiser': 7f7c18559cbe46de
       'method setOrganiser': 31355bda524776a0
+  src/Entity/Node/NodeInterface.php:
+    hash: 1dbf44b127bc1227
+    members:
+      'import Drupal\node\NodeInterface as UpstreamNodeInterface': 2296ab95105abe8e
+      doc: 5915372793b228de
+      declaration: 05a8a20e37a72e18
   src/Entity/Node/Story.php:
     hash: e56d0f2912050196
     members:
@@ -65,4 +110,4 @@ files:
       'const CLASSES': 066077d2f5dd0bd6
       'method alter': 7e6e9b982fde0e79
       'method overrides': 73d2cbf07bbf97ee
-checksum: ed205f9d2ba1a4fc
+checksum: 0fd310538870d943

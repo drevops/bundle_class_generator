@@ -2,6 +2,22 @@
 
 The major changes in each release and what they mean when you upgrade. [GitHub releases](https://github.com/drevops/bundle_class_generator/releases) list every merged pull request.
 
+## Unreleased
+
+### Changes
+
+- **Base files merge like every other file** - The manifest records `FieldTrait`, `BundleGuardTrait`, each entity interface and each abstract base class. `bcg:status` and `bcg:generate --check` report these files when a template changes, and a run updates them around your custom methods.
+- **Changed members of outdated files** - `bcg:status` lists each changed member of a `stale` file. `--obsolete=keep` keeps the obsolete members of a `stale` file.
+- **Shorter coverage reports** - `bcg:coverage --show=uncovered` and `--show=stale` leave out the per-module section, and print a line such as `No uncovered fields.` in place of an empty table. The command refuses an unknown `--show` value.
+
+### Upgrade from 1.0.0-alpha2
+
+The manifests of existing layers hold no record of the base files, so `drush bcg:generate --check` exits with code 2 until you regenerate and commit the manifests. A base file that differs from its template shows as `modified`, and `--modified=fail` stops on it. To bring the base files up to date:
+
+1. Run `drush bcg:status` and review each `modified` member. The generator can't tell your edit from the code of an earlier template.
+2. Preview the update with `drush bcg:generate --modified=overwrite --dry-run --diff`. It replaces every `modified` member in every layer and keeps `custom` members.
+3. Run the command again without `--dry-run --diff`, then restore the edits you want to keep.
+
 ## 1.0.0-alpha1
 
 Released on December 22, 2026. This release adds a command that drafts a plan from your fields, and tightens how the module reads manifests, config and code.

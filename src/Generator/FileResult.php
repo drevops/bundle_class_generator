@@ -27,11 +27,6 @@ final readonly class FileResult {
   public const string UNCHANGED = 'unchanged';
 
   /**
-   * The file is a scaffold that already exists, so it is kept as it is.
-   */
-  public const string PRESERVED = 'preserved';
-
-  /**
    * The file is recorded as generated but the plan no longer produces it.
    */
   public const string DELETED = 'deleted';
