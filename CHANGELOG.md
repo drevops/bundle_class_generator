@@ -15,7 +15,7 @@ The major changes in each release and what they mean when you upgrade. [GitHub r
 The manifests of existing layers hold no record of the base files, so `drush bcg:generate --check` exits with code 2 until you regenerate and commit the manifests. A base file that differs from its template shows as `modified`, and `--modified=fail` stops on it. To bring the base files up to date:
 
 1. Run `drush bcg:status` and review each `modified` member. The generator can't tell your edit from the code of an earlier template.
-2. Preview the update with `drush bcg:generate --modified=overwrite --dry-run --diff`. It replaces every `modified` member in every layer and keeps `custom` members.
+2. Preview the update with `drush bcg:generate --modified=overwrite --dry-run --diff`. It replaces every `modified` member in every layer and keeps most `custom` members. It replaces a file that [merges as a whole](docs/manifest.md#merge-states), and deletes an edited file that the plan no longer produces. Copy your own code out of those files first.
 3. Run the command again without `--dry-run --diff`, then restore the edits you want to keep.
 
 ## 1.0.0-alpha1
