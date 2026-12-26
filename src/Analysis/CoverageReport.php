@@ -23,7 +23,13 @@ final readonly class CoverageReport {
   /**
    * The values that select the rows to show.
    */
-  public const array SHOW = [self::SHOW_ALL, CoverageResult::COVERED, CoverageResult::UNCOVERED, CoverageResult::EXCLUDED, CoverageResult::STALE];
+  public const array SHOW = [
+    self::SHOW_ALL,
+    CoverageResult::COVERED,
+    CoverageResult::UNCOVERED,
+    CoverageResult::EXCLUDED,
+    CoverageResult::STALE,
+  ];
 
   public function __construct(
     protected ClassInspector $classInspector,
