@@ -16,6 +16,8 @@ These evals measure how well an agent that follows the `convert-consumer-drupal-
 
 Each fixture directory mirrors the root of a Drupal project, with the Drupal root in `web/`. Drupal's extension discovery skips directories named `files`, so the fixture modules stay invisible to a site that has Bundle Class Generator installed.
 
+Drupal.org publishes a package for each `.info.yml` file in the repository. Name the info file of a fixture module `<module>.info.yml.txt`, and rename it when you copy the fixture into a site.
+
 The following table lists the fixture directories:
 
 | Directory | Holds |
@@ -65,6 +67,12 @@ The workspace is this project's `build/` directory: a Drupal site with the modul
     cp -R skills/convert-consumer-drupal-bundle-classes/evals/files/harbour-generated/. build/
     cp -R skills/convert-consumer-drupal-bundle-classes/evals/files/harbour-audience/. build/
     cp -R skills/convert-consumer-drupal-bundle-classes/evals/files/harbour-edited/. build/
+    ```
+
+    Then remove the `.txt` suffix from the info files, so Drupal finds the modules:
+
+    ```bash
+    find build/web/modules/custom -name '*.info.yml.txt' -exec sh -c 'mv "$1" "${1%.txt}"' _ {} \;
     ```
 
 4. Install the eval's modules and rebuild the caches:
