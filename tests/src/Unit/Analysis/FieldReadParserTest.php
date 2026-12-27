@@ -110,6 +110,9 @@ class FieldReadParserTest extends UnitTestCase {
     yield 'entity access' => [self::method('return $node->access(\'view\') ? $node : NULL;'), TRUE];
     yield 'nullsafe entity access' => [self::method('return $node?->access(\'view\');'), TRUE];
     yield 'create access' => [self::method('return $handler->createAccess();'), TRUE];
+    yield 'parent access' => [self::method("return parent::access('view');"), TRUE];
+    yield 'self access' => [self::method("return self::access('view');"), TRUE];
+    yield 'static access' => [self::method("return static::access('view');"), TRUE];
     yield 'published status' => [self::method('return $node->isPublished();'), TRUE];
     yield 'field read' => [self::method('return $this->get(\'field_access\')->value;'), FALSE];
     yield 'name that starts with access' => [self::method('return $this->accessor();'), FALSE];

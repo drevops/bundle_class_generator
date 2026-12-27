@@ -320,6 +320,25 @@ class FileMergerTest extends UnitTestCase {
       str_replace('use function', "// Note.\nuse function", self::build(['imports' => ['Drupal\file\FileInterface', 'Drupal\x\A', 'function Site\Legacy\FileInterface']])),
       ['import Drupal\file\FileInterface' => MemberState::NEW, 'import Site\Legacy\FileInterface' => MemberState::CUSTOM],
     ];
+    yield 'function import with a comment on its line beside a class import of the same name' => [
+      self::build(['imports' => ['Drupal\file\FileInterface', 'Drupal\x\A']]),
+      str_replace('use function', '/* Note. */ use function', self::build(['imports' => ['Drupal\x\A', 'function Site\Legacy\FileInterface']])),
+      $base,
+      $keep,
+      MemberState::CONFLICT,
+      str_replace('use function', '/* Note. */ use function', self::build(['imports' => ['Drupal\file\FileInterface', 'Drupal\x\A', 'function Site\Legacy\FileInterface']])),
+      ['import Drupal\file\FileInterface' => MemberState::NEW, 'import Site\Legacy\FileInterface' => MemberState::CUSTOM],
+    ];
+    yield 'class import clash below a comment that reads like a function import' => [
+      self::build(['imports' => ['Drupal\file\FileInterface', 'Drupal\x\A']]),
+      str_replace('use Site', "/*\nuse function helper;\n*/\nuse Site", self::build(['imports' => ['Drupal\x\A', 'Site\Legacy\FileInterface']])),
+      $base,
+      $keep,
+      MemberState::CONFLICT,
+      str_replace('use Site', "/*\nuse function helper;\n*/\nuse Site", self::build(['imports' => ['Drupal\file\FileInterface', 'Drupal\x\A', 'Site\Legacy\FileInterface']])),
+      ['import Drupal\file\FileInterface' => MemberState::NEW, 'import Site\Legacy\FileInterface' => MemberState::CUSTOM],
+      ['imports Drupal\file\FileInterface and Site\Legacy\FileInterface both bind FileInterface'],
+    ];
     yield 'function import beside a class import of the same name' => [
       self::build(['imports' => ['Drupal\file\FileInterface', 'Drupal\x\A']]),
       self::build(['imports' => ['Drupal\x\A', 'function Site\Legacy\FileInterface']]),

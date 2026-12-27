@@ -89,6 +89,7 @@ class MigrationReportTest extends UnitTestCase {
       sprintf('getTags() checks access in %s, and getTags() in %s returns the value to every caller. Move the access check to the callers.', LegacyRestricted::class, Story::class),
       sprintf('getWriter() checks access in %s, and getAuthorName() in %s returns the value to every caller. Move the access check to the callers.', LegacyRestricted::class, Story::class),
     ], $entries[0]['collisions']);
+    $this->assertSame(["modules/custom/bcg_fixture_legacy/src/Entity/Node/LegacyStory.php:85: return \$this->shortenText(implode(', ', \$this->getTags()));"], $entries[0]['call_sites']);
   }
 
   /**

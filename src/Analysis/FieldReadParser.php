@@ -10,6 +10,7 @@ use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\NullsafeMethodCall;
 use PhpParser\Node\Expr\NullsafePropertyFetch;
 use PhpParser\Node\Expr\PropertyFetch;
+use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Scalar\String_;
@@ -83,7 +84,7 @@ final class FieldReadParser {
    *   The source of 1 or more methods, as they appear in a class body.
    */
   public function checksAccess(string $code): bool {
-    $calls = $this->nodes($code, static fn(Node $node): bool => ($node instanceof MethodCall || $node instanceof NullsafeMethodCall) && $node->name instanceof Identifier && preg_match(self::ACCESS_METHODS, $node->name->toString()) === 1);
+    $calls = $this->nodes($code, static fn(Node $node): bool => ($node instanceof MethodCall || $node instanceof NullsafeMethodCall || $node instanceof StaticCall) && $node->name instanceof Identifier && preg_match(self::ACCESS_METHODS, $node->name->toString()) === 1);
 
     return $calls !== [];
   }
