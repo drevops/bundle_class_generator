@@ -133,11 +133,17 @@ final readonly class Generator {
   /**
    * Hashes a rendered file and its members for the manifest.
    *
+   * The header is left out of the record, so a header that differs from the
+   * render of an edited file counts as modified.
+   *
    * @return array{hash: string, members: array<string, string>}
    *   The record.
    */
   public function record(string $content): array {
-    return ['hash' => Members::hash($content), 'members' => $this->memberSplitter->split($content)?->hashes() ?? []];
+    $members = $this->memberSplitter->split($content)?->hashes() ?? [];
+    unset($members[MemberSplitter::HEADER]);
+
+    return ['hash' => Members::hash($content), 'members' => $members];
   }
 
   /**

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\bundle_class_generator\Merge;
 
-use PhpParser\Comment\Doc;
 use PhpParser\Error;
 use PhpParser\Node;
 use PhpParser\Node\Const_;
@@ -16,6 +15,7 @@ use PhpParser\Node\Stmt\ClassConst;
 use PhpParser\Node\Stmt\ClassLike;
 use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\Node\Stmt\Declare_;
+use PhpParser\Node\Stmt\Enum_;
 use PhpParser\Node\Stmt\Interface_;
 use PhpParser\Node\Stmt\Namespace_;
 use PhpParser\Node\Stmt\Property;
@@ -27,12 +27,19 @@ use PhpParser\ParserFactory;
 /**
  * Splits a PHP file holding 1 class, interface or trait into members.
  *
- * A member is an import, the docblock, the attributes, the declaration, 1
- * implemented interface, or 1 statement of the body: a trait use, a constant,
- * a property or a method. Member keys stay the same while the text changes,
- * so 2 versions of a file can be compared member by member.
+ * A member is the header, an import, the docblock, the attributes, the
+ * declaration, 1 implemented interface, or 1 statement of the body: a trait
+ * use, a constant, a property or a method. The header is everything up to the
+ * namespace name, and a comment belongs to the member below it. Member keys
+ * stay the same while the text changes, so 2 versions of a file can be compared
+ * member by member.
  */
 final class MemberSplitter {
+
+  /**
+   * The key of the member holding everything up to the namespace name.
+   */
+  public const string HEADER = 'header';
 
   /**
    * Splits code into members.
@@ -40,7 +47,8 @@ final class MemberSplitter {
    * @return \Drupal\bundle_class_generator\Merge\Members|null
    *   The members, or NULL when the code does not parse, does not hold
    *   exactly 1 class, interface or trait in 1 namespace, groups imports,
-   *   holds other code outside the class, or holds 2 members with 1 key.
+   *   holds other code or a comment outside every member, or holds 2 members
+   *   with 1 key.
    */
   public function split(string $code): ?Members {
     try {
@@ -59,7 +67,7 @@ final class MemberSplitter {
     $namespace = $namespaces[0];
     $classes = array_values(array_filter($namespace->stmts, static fn(Node $node): bool => $node instanceof ClassLike));
 
-    if (count($classes) !== 1 || !$classes[0]->name instanceof Identifier) {
+    if (count($classes) !== 1 || !$classes[0]->name instanceof Identifier || $classes[0] instanceof Enum_) {
       return NULL;
     }
 
@@ -75,14 +83,14 @@ final class MemberSplitter {
     }
 
     $class = $classes[0];
-    $ranges = [];
     $name_end = $namespace->name->getEndFilePos() + 1;
+    $ranges = [self::HEADER => [0, $name_end]];
     $imports_at = $name_end + strcspn($code, ';{', $name_end) + 1;
 
     foreach ($namespace->stmts as $statement) {
       if ($statement instanceof Use_) {
         $names = array_map(static fn(UseItem $item): string => $item->name->toString() . ($item->alias instanceof Identifier ? ' as ' . $item->alias->toString() : ''), $statement->uses);
-        $start = $this->memberStart($code, $statement->getStartFilePos());
+        $start = $this->memberStart($code, $this->commentStart($statement));
         $key = 'import ' . implode(', ', $names);
 
         // A second range would replace the first, so a merge would drop it.
@@ -95,10 +103,11 @@ final class MemberSplitter {
       }
     }
 
-    $doc = $class->getDocComment();
+    $comments = $class->getComments();
 
-    if ($doc instanceof Doc) {
-      $ranges['doc'] = [$this->memberStart($code, $doc->getStartFilePos()), $doc->getEndFilePos() + 1];
+    if ($comments !== []) {
+      $doc_end = $comments[array_key_last($comments)]->getEndFilePos() + 1;
+      $ranges['doc'] = [$this->memberStart($code, $comments[0]->getStartFilePos()), $doc_end];
     }
 
     $declaration_start = $class->getStartFilePos();
@@ -145,16 +154,45 @@ final class MemberSplitter {
         return NULL;
       }
 
-      $start = $statement->getStartFilePos();
+      $ranges[$key] = [$this->memberStart($code, $this->commentStart($statement)), $statement->getEndFilePos() + 1];
+    }
 
-      foreach ($statement->getComments() as $comment) {
-        $start = min($start, $comment->getStartFilePos());
-      }
-
-      $ranges[$key] = [$this->memberStart($code, $start), $statement->getEndFilePos() + 1];
+    // A merge copies members only, so it would drop any other text.
+    if (!$this->isCovered($code, $ranges)) {
+      return NULL;
     }
 
     return new Members($code, $ranges, $imports_at, $implements_at, $interfaces !== [], $separator, $this->memberStart($code, $class->getEndFilePos()));
+  }
+
+  /**
+   * Checks whether only punctuation is left outside the members.
+   *
+   * @param string $code
+   *   The code.
+   * @param array<string, array{int, int}> $ranges
+   *   The range of each member, keyed by member key.
+   */
+  protected function isCovered(string $code, array $ranges): bool {
+    usort($ranges, static fn(array $a, array $b): int => $a[0] <=> $b[0]);
+    $rest = '';
+    $position = 0;
+
+    foreach ($ranges as [$start, $end]) {
+      $rest .= substr($code, $position, max(0, $start - $position)) . ' ';
+      $position = max($position, $end);
+    }
+
+    return preg_match('/^(?:[\s,;{}]|\bimplements\b)*+$/iD', $rest . substr($code, $position)) === 1;
+  }
+
+  /**
+   * Finds where a statement and the comments above it start.
+   */
+  protected function commentStart(Node $statement): int {
+    $comments = $statement->getComments();
+
+    return $comments === [] ? $statement->getStartFilePos() : $comments[0]->getStartFilePos();
   }
 
   /**

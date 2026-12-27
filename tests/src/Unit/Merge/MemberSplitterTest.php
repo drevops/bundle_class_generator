@@ -66,6 +66,7 @@ class MemberSplitterTest extends UnitTestCase {
     // Assert.
     $this->assertInstanceOf(Members::class, $members);
     $this->assertSame([
+      'header',
       'import Drupal\x\A',
       'import Drupal\y\A as OtherA',
       'doc',
@@ -78,6 +79,7 @@ class MemberSplitterTest extends UnitTestCase {
       'property first, second',
       'method getA',
     ], array_keys($members->ranges));
+    $this->assertSame("<?php\n\ndeclare(strict_types=1);\n\nnamespace Drupal\\x\\Entity", $members->text(MemberSplitter::HEADER));
     $this->assertSame('use Drupal\x\A;', $members->text('import Drupal\x\A'));
     $this->assertSame("/**\n * Doc.\n */", $members->text('doc'));
     $this->assertSame("#[Attr]\n#[Other(1)]", $members->text('attributes'));
@@ -117,11 +119,10 @@ class MemberSplitterTest extends UnitTestCase {
    * Data provider for testDeclaration.
    */
   public static function dataProviderDeclaration(): \Iterator {
-    yield 'interface with parents' => ["interface Foo extends A, B {\n\n  public function a(): void;\n\n}\n", ['declaration', 'method a'], 'interface Foo extends A, B'];
-    yield 'interface' => ["interface Foo {\n}\n", ['declaration'], 'interface Foo'];
-    yield 'trait' => ["trait Foo {\n}\n", ['declaration'], 'trait Foo'];
-    yield 'enum' => ["enum Suit {\n\n  case Hearts;\n\n}\n", ['declaration', 'statement 0'], 'enum Suit'];
-    yield 'class' => ["class Foo {\n}\n", ['declaration'], 'class Foo'];
+    yield 'interface with parents' => ["interface Foo extends A, B {\n\n  public function a(): void;\n\n}\n", ['header', 'declaration', 'method a'], 'interface Foo extends A, B'];
+    yield 'interface' => ["interface Foo {\n}\n", ['header', 'declaration'], 'interface Foo'];
+    yield 'trait' => ["trait Foo {\n}\n", ['header', 'declaration'], 'trait Foo'];
+    yield 'class' => ["class Foo {\n}\n", ['header', 'declaration'], 'class Foo'];
   }
 
   /**
@@ -142,7 +143,25 @@ class MemberSplitterTest extends UnitTestCase {
   }
 
   /**
-   * Tests code that does not hold exactly 1 declaration in 1 namespace.
+   * Tests a comment belongs to the member below it.
+   */
+  public function testComments(): void {
+    // Prepare.
+    $code = "<?php\n\n// File.\nnamespace A;\n\n// Import.\nuse B\\C;\n\n// Class.\n/**\n * Doc.\n */\nclass D {\n\n  // Method.\n  public function e(): void {}\n\n}\n";
+
+    // Act.
+    $members = (new MemberSplitter())->split($code);
+
+    // Assert.
+    $this->assertInstanceOf(Members::class, $members);
+    $this->assertSame("<?php\n\n// File.\nnamespace A", $members->text(MemberSplitter::HEADER));
+    $this->assertSame("// Import.\nuse B\\C;", $members->text('import B\C'));
+    $this->assertSame("// Class.\n/**\n * Doc.\n */", $members->text('doc'));
+    $this->assertSame("  // Method.\n  public function e(): void {}", $members->text('method e'));
+  }
+
+  /**
+   * Tests code that a merge cannot rebuild from members.
    */
   #[DataProvider('dataProviderUnsplittable')]
   public function testUnsplittable(string $code): void {
@@ -169,6 +188,10 @@ class MemberSplitterTest extends UnitTestCase {
     yield 'function outside a braced namespace' => ["<?php\n\nnamespace A {\n  class B {\n  }\n}\n\nnamespace {\n  function c(): void {\n  }\n}\n"];
     yield 'class and function import of 1 name' => ["<?php\n\nnamespace A;\n\nuse B\\c;\nuse function B\\c;\n\nclass D {\n}\n"];
     yield '2 uses of 1 trait' => ["<?php\n\nnamespace A;\n\nclass B {\n\n  use C;\n  use C { d as e; }\n\n}\n"];
+    yield 'enum' => ["<?php\n\nnamespace A;\n\nenum B: string implements C {\n\n  case D = 'd';\n\n}\n"];
+    yield 'comment in the declaration' => ["<?php\n\nnamespace A;\n\nclass B implements C /* Note. */ {\n}\n"];
+    yield 'comment after the class' => ["<?php\n\nnamespace A;\n\nclass B {\n}\n\n// Note.\n"];
+    yield 'closing tag' => ["<?php\n\nnamespace A;\n\nclass B {\n}\n\n?>\ntext\n"];
     yield 'not PHP' => ['plain text'];
   }
 

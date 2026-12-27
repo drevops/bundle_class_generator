@@ -83,13 +83,25 @@ class FileMergerTest extends UnitTestCase {
 
     yield 'obsolete import kept for a kept method' => [$base, $with_user_edited, $with_user, $keep, MemberState::CONFLICT, $kept_user, ['import Drupal\user\UserInterface' => MemberState::OBSOLETE, 'method getUser' => MemberState::OBSOLETE_MODIFIED]];
 
+    $loose = str_replace('strict_types=1', 'strict_types=0', $base);
+    $enum = "<?php\n\nnamespace Drupal\\x;\n\nenum Page: string implements AInterface {\n\n  case A = 'a';\n\n}\n";
+    $commented = str_replace(["use Drupal\\x\\A;", "/**\n * Doc."], ["// Import note.\nuse Drupal\\x\\A;", "// Class note.\n/**\n * Doc."], $base);
+    $trailing = $base . "\n// Closing note.\n";
+
     yield 'current' => [$base, $base, $base, $keep, MemberState::CURRENT, $base];
     yield 'trailing whitespace is an edit' => [$base, str_replace('{', "{  ", $base), NULL, $keep, MemberState::MODIFIED, str_replace('getA(): string {', 'getA(): string {  ', $base), ['method getA' => MemberState::MODIFIED]];
     yield 'stale' => [$changed, $base, $base, $keep, MemberState::STALE, $changed, ['method getA' => MemberState::STALE]];
     yield 'stale with a new member' => [$two, $base, $base, $fail, MemberState::STALE, $two, ['method getB' => MemberState::NEW]];
     yield 'stale with an obsolete member, deleted' => [$changed, $two, $two, $keep, MemberState::STALE, $changed, ['method getA' => MemberState::STALE, 'method getB' => MemberState::OBSOLETE]];
     yield 'stale with an obsolete member, kept' => [$base, $two, $two, $keep_obsolete, MemberState::STALE, $two, ['method getB' => MemberState::OBSOLETE]];
-    yield 'stale outside every member' => [str_replace('strict_types=1', 'strict_types=0', $base), $base, $base, $keep, MemberState::STALE, str_replace('strict_types=1', 'strict_types=0', $base)];
+    yield 'stale header' => [$loose, $base, $base, $keep, MemberState::STALE, $loose, ['header' => MemberState::STALE]];
+    yield 'edited header, kept' => [$base, $loose, $base, $keep, MemberState::MODIFIED, $loose, ['header' => MemberState::MODIFIED]];
+    yield 'edited header, overwritten' => [$base, $loose, $base, $overwrite, MemberState::MODIFIED, $base, ['header' => MemberState::MODIFIED]];
+    yield 'edited header, failed' => [$base, $loose, $base, $fail, MemberState::MODIFIED, $loose, ['header' => MemberState::MODIFIED], ['header is modified']];
+    yield 'enum, kept' => [$base, $enum, NULL, $keep, MemberState::MODIFIED, $enum];
+    yield 'enum, failed' => [$base, $enum, NULL, $fail, MemberState::MODIFIED, $enum, [], ['(file) is modified']];
+    yield 'comments on an import and the class, kept' => [$base, $commented, $base, $keep, MemberState::MODIFIED, $commented, ['import Drupal\x\A' => MemberState::MODIFIED, 'doc' => MemberState::MODIFIED]];
+    yield 'comment after the last member, kept' => [$changed, $trailing, $base, $keep, MemberState::CONFLICT, $trailing];
     yield 'stale and unparsable' => [$base, $unparsable, $unparsable, $fail, MemberState::STALE, $base];
     yield 'new' => [$base, NULL, NULL, $keep, MemberState::NEW, $base];
     yield 'missing, restored' => [$base, NULL, $base, $keep, MemberState::MISSING, $base];
@@ -298,6 +310,15 @@ class FileMergerTest extends UnitTestCase {
       self::build(['imports' => ['Drupal\file\FileInterface', 'Drupal\x\A', 'Site\Legacy\File as fileInterface']]),
       ['import Drupal\file\FileInterface' => MemberState::NEW, 'import Site\Legacy\File as fileInterface' => MemberState::CUSTOM],
       ['imports Drupal\file\FileInterface and Site\Legacy\File as fileInterface both bind fileInterface'],
+    ];
+    yield 'commented function import beside a class import of the same name' => [
+      self::build(['imports' => ['Drupal\file\FileInterface', 'Drupal\x\A']]),
+      str_replace('use function', "// Note.\nuse function", self::build(['imports' => ['Drupal\x\A', 'function Site\Legacy\FileInterface']])),
+      $base,
+      $keep,
+      MemberState::CONFLICT,
+      str_replace('use function', "// Note.\nuse function", self::build(['imports' => ['Drupal\file\FileInterface', 'Drupal\x\A', 'function Site\Legacy\FileInterface']])),
+      ['import Drupal\file\FileInterface' => MemberState::NEW, 'import Site\Legacy\FileInterface' => MemberState::CUSTOM],
     ];
     yield 'function import beside a class import of the same name' => [
       self::build(['imports' => ['Drupal\file\FileInterface', 'Drupal\x\A']]),

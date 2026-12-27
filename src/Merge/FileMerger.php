@@ -255,7 +255,7 @@ final readonly class FileMerger {
     $failures = [];
 
     foreach ($imports as $key => $text) {
-      $kind = preg_match('/^\s*use\s+(function|const)\b/i', $text, $matches) === 1 ? strtolower($matches[1]) : 'class';
+      $kind = preg_match('/^\s*use\s+(function|const)\b/im', $text, $matches) === 1 ? strtolower($matches[1]) : 'class';
 
       foreach (explode(', ', substr($key, strlen('import '))) as $import) {
         $name = (string) preg_replace('/^.* as |^.*\\\\/', '', $import);
@@ -300,7 +300,7 @@ final readonly class FileMerger {
       }
 
       // Only constant names are case-sensitive in PHP.
-      $flags = preg_match('/^\s*use\s+const\b/i', $old->text($key)) === 1 ? '' : 'i';
+      $flags = preg_match('/^\s*use\s+const\b/im', $old->text($key)) === 1 ? '' : 'i';
 
       foreach (explode(', ', substr($key, strlen('import '))) as $import) {
         $name = (string) preg_replace('/^.* as |^.*\\\\/', '', $import);
