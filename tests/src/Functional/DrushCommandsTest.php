@@ -187,6 +187,21 @@ class DrushCommandsTest extends BrowserTestBase {
   }
 
   /**
+   * Tests that a label with a console tag is listed as text.
+   */
+  public function testFieldsPrintLabelsAsText(): void {
+    FieldConfig::loadByName('node', 'event', 'field_venue')?->set('label', '<info>Venue</info>')->save();
+
+    foreach (['table', 'json', 'csv'] as $format) {
+      $this->drush('bcg:fields', [], ['entity-type' => 'node', 'bundle' => 'event', 'format' => $format]);
+      $this->assertStringContainsString($format === 'json' ? '<info>Venue' : '<info>Venue</info>', $this->getOutput(), $format);
+    }
+
+    $this->drush('bcg:fields', [], ['entity-type' => 'node', 'bundle' => 'event', 'field' => 'label']);
+    $this->assertStringContainsString('<info>Venue</info>', $this->getOutput());
+  }
+
+  /**
    * Tests planning and generating from a config directory a theme could ship.
    *
    * A config directory source defaults to 'fill_in' registration, so the

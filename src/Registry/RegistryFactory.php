@@ -51,7 +51,9 @@ final readonly class RegistryFactory {
     $registries = [];
 
     foreach ($plan->layers as $layer) {
-      $source = $layer->source === Layer::SOURCE_DIR ? $this->directorySource((string) $layer->sourceDir) : $this->siteSource();
+      // Windows reads a path that starts with 2 slashes as a remote host.
+      $directory = (string) preg_replace('#^/{2,}#', '/', (string) $layer->sourceDir);
+      $source = $layer->source === Layer::SOURCE_DIR ? $this->directorySource($directory) : $this->siteSource();
       $registries[$layer->module] = $source->read(array_keys($layer->entityTypes));
     }
 

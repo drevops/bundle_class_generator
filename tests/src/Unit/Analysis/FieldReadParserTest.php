@@ -96,6 +96,30 @@ class FieldReadParserTest extends UnitTestCase {
   }
 
   /**
+   * Tests finding a call to an access check.
+   */
+  #[DataProvider('dataProviderChecksAccess')]
+  public function testChecksAccess(string $code, bool $expected): void {
+    $this->assertSame($expected, (new FieldReadParser())->checksAccess($code));
+  }
+
+  /**
+   * Data provider for testChecksAccess.
+   */
+  public static function dataProviderChecksAccess(): \Iterator {
+    yield 'entity access' => [self::method('return $node->access(\'view\') ? $node : NULL;'), TRUE];
+    yield 'nullsafe entity access' => [self::method('return $node?->access(\'view\');'), TRUE];
+    yield 'create access' => [self::method('return $handler->createAccess();'), TRUE];
+    yield 'parent access' => [self::method("return parent::access('view');"), TRUE];
+    yield 'self access' => [self::method("return self::access('view');"), TRUE];
+    yield 'static access' => [self::method("return static::access('view');"), TRUE];
+    yield 'published status' => [self::method('return $node->isPublished();'), TRUE];
+    yield 'field read' => [self::method('return $this->get(\'field_access\')->value;'), FALSE];
+    yield 'name that starts with access' => [self::method('return $this->accessor();'), FALSE];
+    yield 'syntax error' => [self::method('return $node->access('), FALSE];
+  }
+
+  /**
    * Wraps a body in a method declaration.
    */
   protected static function method(string $body, string $name = 'read'): string {

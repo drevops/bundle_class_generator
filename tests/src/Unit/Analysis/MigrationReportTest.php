@@ -7,6 +7,7 @@ namespace Drupal\Tests\bundle_class_generator\Unit\Analysis;
 use BcgCore\CoreEntity;
 use BcgCore\CoreEntityInterface;
 use Drupal\bcg_fixture_legacy\Entity\Node\LegacyEvent;
+use Drupal\bcg_fixture_legacy\Entity\Node\LegacyRestricted;
 use Drupal\bcg_fixture_legacy\Entity\Node\LegacyStory;
 use Drupal\bcg_fixture_site\Entity\Node\Story as SiteStory;
 use Drupal\bcg_fixture_upstream\Entity\Node\LandingPage;
@@ -73,6 +74,22 @@ class MigrationReportTest extends UnitTestCase {
         ],
       ],
     ], $entries);
+  }
+
+  /**
+   * Tests a replacement that leaves out an access check is reported.
+   */
+  public function testBuildAccessCheck(): void {
+    // Act.
+    $entries = $this->createReport(['fx_story' => LegacyRestricted::class])->build('bcg_fixture_upstream', ['node'], []);
+
+    // Assert.
+    $this->assertSame(['getTags' => 'getTags', 'getWriter' => 'getAuthorName'], array_column($entries[0]['methods'], 'replacement', 'method'));
+    $this->assertSame([
+      sprintf('getTags() checks access in %s, and getTags() in %s returns the value to every caller. Move the access check to the callers.', LegacyRestricted::class, Story::class),
+      sprintf('getWriter() checks access in %s, and getAuthorName() in %s returns the value to every caller. Move the access check to the callers.', LegacyRestricted::class, Story::class),
+    ], $entries[0]['collisions']);
+    $this->assertSame(["modules/custom/bcg_fixture_legacy/src/Entity/Node/LegacyStory.php:85: return \$this->shortenText(implode(', ', \$this->getTags()));"], $entries[0]['call_sites']);
   }
 
   /**

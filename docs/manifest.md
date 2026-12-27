@@ -18,7 +18,7 @@ The following table lists the top-level keys:
 | `files` | A hash of each generated file and of each of its members | The generator |
 | `checksum` | A hash of `files`, so an edit by hand or a broken merge shows up | The generator |
 
-A member is an import, the docblock, the declaration, an interface, a trait use, a constant, a property or a method.
+A member is an import, the docblock, the declaration, an interface, a trait use, a constant, a property or a method. A comment belongs to the member that follows it. The `header` member covers the file from its first line to the namespace name. In an edited file, a run compares the header with the render alone.
 
 ## Plan keys
 
@@ -116,7 +116,7 @@ A file without a record is compared with the render alone: an identical file is 
 
 A few cases merge differently:
 
-- A file that holds code outside its class, such as a function or a second statement, merges as 1 whole file under the same options. So does a file with a grouped import, or with 2 members of the same name, such as 2 uses of 1 trait.
+- A file that holds code outside its class, such as a function or a second statement, merges as 1 whole file under the same options. So does an enum, a file with a comment after its class or a file with a grouped import. A file with 2 members of the same name, such as 2 uses of 1 trait, merges as a whole too.
 - A member renamed only in letter case, such as `getA()` to `geta()`, counts as `modified`, because PHP treats both names as 1 method.
 - A member that `--obsolete=keep` or `--modified=keep` leaves on disk keeps its recorded hash, so a later run still classes it as `obsolete` or `obsolete-modified`.
 - When the kept imports and the rendered imports bind 1 short name to 2 classes, the run stops under every `--modified` value. Alias or remove the custom import.

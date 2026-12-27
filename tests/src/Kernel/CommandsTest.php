@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bundle_class_generator\Kernel;
 
+use Consolidation\OutputFormatters\FormatterManager;
+use Consolidation\OutputFormatters\Options\FormatterOptions;
 use Drupal\bundle_class_generator\Drush\Commands\BundleClassGeneratorCommands;
 use Drupal\bundle_class_generator\Manifest\Manifest;
 use Drupal\bundle_class_generator\Manifest\ManifestRepository;
@@ -538,6 +540,93 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
     finally {
       file_put_contents($manifest, $original);
     }
+  }
+
+  /**
+   * Tests the cells of a formatted result are printed as text.
+   */
+  #[DataProvider('dataProviderFormattedText')]
+  public function testFormattedText(string $format, string $expected): void {
+    // Prepare.
+    $command = $this->command();
+    $rows = [['label' => "<info>A</info>\e[2K\n\u{202E}", 'cardinality' => 1]];
+    $manager = new FormatterManager();
+    $manager->addDefaultFormatters();
+    $manager->addDefaultSimplifiers();
+
+    // Act.
+    $result = (new \ReflectionMethod($command, 'rows'))->invoke($command, $rows);
+    $manager->write($this->buffer, $format, $result, new FormatterOptions([FormatterOptions::FIELD_LABELS => ['label' => 'Label', 'cardinality' => 'Cardinality']]));
+    $output = $this->buffer->fetch();
+
+    // Assert.
+    $this->assertStringContainsString($expected, $output);
+    $this->assertDoesNotMatchRegularExpression('/[^\P{Cc}\r\n\t]/u', $output);
+  }
+
+  /**
+   * Data provider for testFormattedText.
+   */
+  public static function dataProviderFormattedText(): \Iterator {
+    $text = "<info>A</info>\u{FFFD}[2K\u{FFFD}\u{FFFD}";
+
+    yield 'table' => ['table', $text];
+    yield 'csv' => ['csv', $text];
+    yield 'tsv' => ['tsv', $text];
+    yield 'string' => ['string', $text];
+    yield 'yaml' => ['yaml', $text];
+    yield 'json' => ['json', '"cardinality": 1'];
+    yield 'json tags' => ['json', '<info>A'];
+  }
+
+  /**
+   * Tests the fields and status commands print names as text.
+   */
+  public function testCommandCells(): void {
+    // Prepare.
+    FieldConfig::loadByName('node', 'bcg_event', 'field_bcg_subtitle')?->set('label', '<info>Title</info>')->save();
+    $command = $this->command();
+    $manager = new FormatterManager();
+    $manager->addDefaultFormatters();
+
+    // Act.
+    $fields = $command->fields(['source' => 'site', 'dir' => NULL, 'entity-type' => 'node', 'bundle' => 'bcg_event', 'exclude' => NULL, 'groups' => FALSE, 'format' => 'table']);
+    $manager->write($this->buffer, 'table', $fields, new FormatterOptions());
+    $fields_output = $this->buffer->fetch();
+    $status = $command->status('bcg_test_generated', ['all' => TRUE, 'format' => 'table']);
+    $manager->write($this->buffer, 'table', $status, new FormatterOptions());
+
+    // Assert.
+    $this->assertStringContainsString('<info>Title</info>', $fields_output);
+    $this->assertStringContainsString('src/Entity/Node/Story.php', $this->buffer->fetch());
+  }
+
+  /**
+   * Tests a bundle name and a file path are cleaned before they are printed.
+   */
+  public function testCommandCellsWithControlCharacters(): void {
+    // Prepare.
+    NodeType::create(['type' => "bcg_\e[2K", 'name' => '[TEST] Control'])->save();
+    FieldConfig::create(['field_name' => 'field_bcg_subtitle', 'entity_type' => 'node', 'bundle' => "bcg_\e[2K", 'label' => '[TEST] Subtitle'])->save();
+    $manifest = $this->moduleDirectory() . '/' . Manifest::FILENAME;
+    $original = (string) file_get_contents($manifest);
+    $data = Yaml::decode($original);
+    $data['plan']['bundles']['node.bcg_story']['class'] = "Sto\u{202E}ry";
+
+    // Act.
+    try {
+      file_put_contents($manifest, Yaml::encode($data));
+      $status = $this->command()->status('bcg_test_generated', ['all' => FALSE, 'format' => 'table'])->getArrayCopy();
+    }
+    finally {
+      file_put_contents($manifest, $original);
+    }
+
+    $fields = $this->command()->fields(['source' => 'site', 'dir' => NULL, 'entity-type' => 'node', 'bundle' => NULL, 'exclude' => NULL, 'groups' => FALSE, 'format' => 'table'])->getArrayCopy();
+
+    // Assert.
+    $this->assertContains("src/Entity/Node/Sto\u{FFFD}ry.php", array_column($status, 'path'));
+    $this->assertContains("bcg_\u{FFFD}[2K", array_column($fields, 'bundle'));
   }
 
   /**

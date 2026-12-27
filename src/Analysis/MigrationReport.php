@@ -213,8 +213,15 @@ final class MigrationReport {
         $collisions[] = sprintf('%s() reads %s in %s but %s in %s.', $name, implode(', ', $fields), $existing, implode(', ', $generated_reads[$name]), $generated);
       }
 
-      // A caller of a method that keeps its name works after the cut-over.
-      if ($replacement !== $name) {
+      $drops_check = $replacement !== NULL && $this->classInspector->checksAccess($method) && !$this->classInspector->checksAccess(new \ReflectionMethod($generated, $replacement));
+
+      if ($drops_check) {
+        $collisions[] = sprintf('%s() checks access in %s, and %s() in %s returns the value to every caller. Move the access check to the callers.', $name, $existing, $replacement, $generated);
+      }
+
+      // A caller of a method that keeps its name works after the cut-over,
+      // unless it relies on an access check that the replacement leaves out.
+      if ($replacement !== $name || $drops_check) {
         $unreplaced[] = $name;
       }
     }

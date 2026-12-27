@@ -255,7 +255,7 @@ final readonly class FileMerger {
     $failures = [];
 
     foreach ($imports as $key => $text) {
-      $kind = preg_match('/^\s*use\s+(function|const)\b/i', $text, $matches) === 1 ? strtolower($matches[1]) : 'class';
+      $kind = $this->importKind($text);
 
       foreach (explode(', ', substr($key, strlen('import '))) as $import) {
         $name = (string) preg_replace('/^.* as |^.*\\\\/', '', $import);
@@ -272,6 +272,22 @@ final readonly class FileMerger {
     }
 
     return $failures;
+  }
+
+  /**
+   * Finds what an import statement binds.
+   *
+   * @param string $text
+   *   The statement, with the comments above it.
+   *
+   * @return string
+   *   'function', 'const' or 'class'.
+   */
+  protected function importKind(string $text): string {
+    // A comment can hold a line that reads like an import.
+    $matched = preg_match('~^(?:\s|(?://|#)[^\r\n]*|/\*.*?\*/)*+use\s+(function|const)\b~is', $text, $matches);
+
+    return $matched === 1 ? strtolower($matches[1]) : 'class';
   }
 
   /**
@@ -300,7 +316,7 @@ final readonly class FileMerger {
       }
 
       // Only constant names are case-sensitive in PHP.
-      $flags = preg_match('/^\s*use\s+const\b/i', $old->text($key)) === 1 ? '' : 'i';
+      $flags = $this->importKind($old->text($key)) === 'const' ? '' : 'i';
 
       foreach (explode(', ', substr($key, strlen('import '))) as $import) {
         $name = (string) preg_replace('/^.* as |^.*\\\\/', '', $import);

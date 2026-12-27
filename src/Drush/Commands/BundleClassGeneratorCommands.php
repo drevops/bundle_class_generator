@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Drupal\bundle_class_generator\Drush\Commands;
 
 use Drupal\bundle_class_generator\Registry\Field;
-use Consolidation\OutputFormatters\StructuredData\RowsOfFields;
 use Drupal\bundle_class_generator\Analysis\CoverageReport;
 use Drupal\bundle_class_generator\Analysis\DiagramBuilder;
 use Drupal\bundle_class_generator\Analysis\MigrationReport;
+use Drupal\bundle_class_generator\Drush\LiteralFormatter;
+use Drupal\bundle_class_generator\Drush\LiteralRows;
 use Drupal\bundle_class_generator\Generator\FileResult;
 use Drupal\bundle_class_generator\Manifest\Manifest;
 use Drupal\bundle_class_generator\Merge\MemberState;
@@ -22,6 +23,7 @@ use Drush\Attributes as CLI;
 use Drush\Commands\AutowireTrait;
 use Drush\Commands\DrushCommands;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
+use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Filesystem\Exception\IOException;
 use Symfony\Component\Filesystem\Filesystem;
@@ -89,7 +91,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
       'groups' => FALSE,
       'format' => 'table',
     ],
-  ): RowsOfFields {
+  ): LiteralRows {
     $entity_types = $this->entityTypes($options['entity-type']);
     $source = $options['source'] === Layer::SOURCE_DIR ? $this->registryFactory->directorySource((string) $options['dir']) : $this->registryFactory->siteSource();
 
@@ -150,7 +152,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
       }
     }
 
-    return new RowsOfFields($rows);
+    return $this->rows($rows);
   }
 
   /**
@@ -388,7 +390,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
   ])]
   #[CLI\Usage(name: 'drush bcg:status', description: 'Every edited, custom, missing, stale or obsolete file and member.')]
   #[CLI\Usage(name: 'drush bcg:status yoursite_entity --format=json', description: 'The site layer only, for tools and AI skills.')]
-  public function status(string $modules = '', array $options = ['all' => FALSE, 'format' => 'table']): RowsOfFields {
+  public function status(string $modules = '', array $options = ['all' => FALSE, 'format' => 'table']): LiteralRows {
     try {
       $results = $this->planRunner->compare($this->list($modules));
     }
@@ -407,11 +409,11 @@ final class BundleClassGeneratorCommands extends DrushCommands {
       }
 
       foreach ($result->members ?: ['' => ''] as $key => $state) {
-        $rows[] = $base + ['member' => $this->printable((string) $key), 'member_state' => $state];
+        $rows[] = $base + ['member' => (string) $key, 'member_state' => $state];
       }
     }
 
-    return new RowsOfFields($rows);
+    return $this->rows($rows);
   }
 
   /**
@@ -588,6 +590,33 @@ final class BundleClassGeneratorCommands extends DrushCommands {
     }
 
     return self::EXIT_FAILURE;
+  }
+
+  /**
+   * Creates a result whose cells can hold values from manifests or config.
+   *
+   * @param list<array<string, int|string>> $rows
+   *   The rows, keyed by field.
+   */
+  protected function rows(array $rows): LiteralRows {
+    $output = $this->output();
+    $formatter = new LiteralFormatter($output->isDecorated());
+
+    // A console output shares its formatter with stderr, where log messages
+    // still use tags.
+    $stderr = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : new NullOutput();
+    $stderr_formatter = $stderr->getFormatter();
+    $output->setFormatter($formatter);
+    $stderr->setFormatter($stderr_formatter);
+
+    return new LiteralRows(array_map(fn(array $row): array => array_map(fn(int|string $cell): int|string => is_string($cell) ? $this->cell($cell) : $cell, $row), $rows), $formatter);
+  }
+
+  /**
+   * Replaces the characters that would change how a cell or its row is shown.
+   */
+  protected function cell(string $text): string {
+    return (string) preg_replace('/\p{Cc}/u', "\u{FFFD}", $this->printable($text));
   }
 
   /**

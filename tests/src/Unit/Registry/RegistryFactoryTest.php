@@ -99,6 +99,33 @@ class RegistryFactoryTest extends UnitTestCase {
   }
 
   /**
+   * Tests a plan reads only a local directory.
+   */
+  #[DataProvider('dataProviderForPlanDirectory')]
+  public function testForPlanDirectory(string $directory, string $expected): void {
+    // Prepare.
+    $factory = new RegistryFactory($this->resolver(), $this->createMock(FieldSourceInterface::class), '/app/web');
+    $plan = new Plan('concept_trait', [new Layer('upstream_entity', 'Drupal\\upstream_entity\\Entity', Layer::SOURCE_DIR, $directory, Layer::REGISTRATION_FILL_IN, ['node' => []])]);
+
+    // Assert.
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage(sprintf('Cannot read the config directory %s.', $expected));
+
+    // Act.
+    $factory->forPlan($plan);
+  }
+
+  /**
+   * Data provider for testForPlanDirectory.
+   */
+  public static function dataProviderForPlanDirectory(): \Iterator {
+    yield 'relative' => ['missing//config', '/app/web/missing//config'];
+    yield 'absolute' => ['/missing/config', '/missing/config'];
+    yield '2 leading slashes' => ['//missing/config', '/missing/config'];
+    yield '3 leading slashes' => ['///missing/config', '/missing/config'];
+  }
+
+  /**
    * Creates a resolver describing node.
    */
   protected function resolver(): EntityTypeResolverInterface {
