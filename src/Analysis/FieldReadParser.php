@@ -33,6 +33,11 @@ final class FieldReadParser {
   private const string METHODS = '/^(get|set|hasField|getField[A-Za-z]*)$/';
 
   /**
+   * Methods that check whether a user can see an entity or field.
+   */
+  private const string ACCESS_METHODS = '/^(access|isPublished|[a-z]+Access)$/iD';
+
+  /**
    * Lists the field names a method body refers to.
    *
    * @param string $code
@@ -72,6 +77,18 @@ final class FieldReadParser {
   }
 
   /**
+   * Checks whether a method body calls an access check.
+   *
+   * @param string $code
+   *   The source of 1 or more methods, as they appear in a class body.
+   */
+  public function checksAccess(string $code): bool {
+    $calls = $this->nodes($code, static fn(Node $node): bool => ($node instanceof MethodCall || $node instanceof NullsafeMethodCall) && $node->name instanceof Identifier && preg_match(self::ACCESS_METHODS, $node->name->toString()) === 1);
+
+    return $calls !== [];
+  }
+
+  /**
    * Lists the field names that matching method calls or fetches name.
    *
    * @param string $code
@@ -87,16 +104,9 @@ final class FieldReadParser {
    *   The names, in order of first appearance.
    */
   protected function find(string $code, string $methods, bool $fetches, bool $direct = FALSE): array {
-    try {
-      $statements = (new ParserFactory())->createForHostVersion()->parse("<?php\nclass BcgParsed {\n" . $code . "\n}\n") ?? [];
-    }
-    catch (Error) {
-      return [];
-    }
-
     $names = [];
 
-    foreach ((new NodeFinder())->find($statements, static fn(Node $node): bool => $node instanceof MethodCall || $node instanceof NullsafeMethodCall || $node instanceof PropertyFetch || $node instanceof NullsafePropertyFetch) as $node) {
+    foreach ($this->nodes($code, static fn(Node $node): bool => $node instanceof MethodCall || $node instanceof NullsafeMethodCall || $node instanceof PropertyFetch || $node instanceof NullsafePropertyFetch) as $node) {
       $receiver = $node instanceof MethodCall || $node instanceof NullsafeMethodCall || $node instanceof PropertyFetch || $node instanceof NullsafePropertyFetch ? $node->var : NULL;
 
       if ($direct && (!$receiver instanceof Variable || $receiver->name !== 'this')) {
@@ -115,6 +125,28 @@ final class FieldReadParser {
     }
 
     return array_keys($names);
+  }
+
+  /**
+   * Finds the nodes of method bodies that match a filter.
+   *
+   * @param string $code
+   *   The source of 1 or more methods.
+   * @param callable(\PhpParser\Node): bool $filter
+   *   The filter.
+   *
+   * @return list<\PhpParser\Node>
+   *   The nodes, or an empty list when the code does not parse.
+   */
+  protected function nodes(string $code, callable $filter): array {
+    try {
+      $statements = (new ParserFactory())->createForHostVersion()->parse("<?php\nclass BcgParsed {\n" . $code . "\n}\n") ?? [];
+    }
+    catch (Error) {
+      return [];
+    }
+
+    return array_values((new NodeFinder())->find($statements, $filter));
   }
 
 }

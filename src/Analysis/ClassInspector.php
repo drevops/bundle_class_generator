@@ -202,6 +202,13 @@ final class ClassInspector {
   }
 
   /**
+   * Checks whether a method calls an access check.
+   */
+  public function checksAccess(\ReflectionMethod $method): bool {
+    return $this->fieldReadParser->checksAccess($this->source($method));
+  }
+
+  /**
    * Reads the source of a method.
    */
   public function source(\ReflectionMethod $method): string {
