@@ -104,6 +104,8 @@ To move a site from hand-written classes to generated ones:
 
     The report lists each method of the existing class, the fields it reads and the generated method that replaces it. It also lists logic with no replacement, methods that share a name but read different fields and the custom code that calls them.
 
+    A generated reference getter returns every referenced entity. When an existing getter checks access and its replacement doesn't, the report lists it as a `[collision]`. Move that check to the code that calls the getter.
+
 5. Move the logic with no replacement to a feature module, or to a hand-written trait that the plan lists under `bundles`. After a plan change, regenerate, so the generated class uses the new trait:
 
     ```bash

@@ -9,6 +9,9 @@ The major changes in each release and what they mean when you upgrade. [GitHub r
 - **Base files merge like every other file** - The manifest records `FieldTrait`, `BundleGuardTrait`, each entity interface and each abstract base class. `bcg:status` and `bcg:generate --check` report these files when a template changes, and a run updates them around your custom methods.
 - **Changed members of outdated files** - `bcg:status` lists each changed member of a `stale` file. `--obsolete=keep` keeps the obsolete members of a `stale` file.
 - **Shorter coverage reports** - `bcg:coverage --show=uncovered` and `--show=stale` leave out the per-module section, and print a line such as `No uncovered fields.` in place of an empty table. The command refuses an unknown `--show` value.
+- **More of your edits kept** - A merge keeps edits to the lines above the namespace name and comments on imports and the class. An enum, or a file with a comment outside every member, merges as 1 whole file.
+- **Access checks in the migration report** - `bcg:migration` reports an existing method that checks access when its generated replacement doesn't.
+- **Safer output and reading** - `bcg:fields` and `bcg:status` print names, labels and paths as plain text in every format. A `source_dir` that starts with several slashes is read as a local path.
 
 ### Upgrade from 1.0.0-alpha2
 
