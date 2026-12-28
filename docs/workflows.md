@@ -106,9 +106,9 @@ To move a site from hand-written classes to generated ones:
 
     The report marks 3 problems as a `[collision]`:
 
-    - An existing getter checks access, and its replacement returns every referenced entity. Move the check to the code that calls the getter.
+    - An existing method checks access, and its replacement doesn't. Move the check to the code that calls the getter.
     - An existing method and a generated method share a name but read different fields. Change each call to the generated method that reads the field you need.
-    - 2 or more generated methods read the field of an existing method. Pick the replacement by hand.
+    - No generated method matches both the name and the field of an existing method, and 2 or more generated methods read that field. Pick the replacement by hand.
 
 5. Move the logic with no replacement to a feature module, or to a hand-written trait that the plan lists under `bundles`. After a plan change, regenerate, so the generated class uses the new trait:
 

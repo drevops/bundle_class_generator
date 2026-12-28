@@ -69,7 +69,7 @@ plan:
 
 The generator assigns concepts to bundles on its own. A bundle that carries every field of a concept from any layer implements that concept's interface and uses its trait. Each field belongs to the most upstream layer whose source ships it.
 
-With `source: dir`, the generator reads a field from 3 config files in the directory: the bundle, such as `node.type.event.yml`, the field storage and the field on that bundle. It skips a field when 1 of the files is missing.
+With `source: dir`, the generator reads a field from 3 config files in the directory: the bundle, such as `node.type.event.yml`, the field storage and the field on that bundle. It skips a field when 1 of the files is missing. An entity type without bundle configuration, such as `user`, has 1 bundle named after it, so its fields need no bundle file.
 
 To create the manifest of a module that holds no bundle classes yet, draft its plan from the fields, then edit the draft:
 
@@ -97,10 +97,10 @@ To create the manifest of a module that already holds bundle classes, rebuild it
 drush bcg:export base_entity --source-dir=themes/contrib/mytheme/config/install --entity-types=node,paragraph --manual=Image
 ```
 
-A new manifest records a fresh render, so code that differs from the render shows as `modified` until you regenerate. Add `--force` to rebuild an existing manifest, including one that fails to load. Settings you don't pass as options are kept from a manifest that loads; for one that doesn't, pass every setting again. `bcg:export` records an ID getter only for a method that returns target IDs. It stops when 1 plan can't describe the code:
+A new manifest records a fresh render, so code that differs from the render shows as `modified` until you regenerate. Add `--force` to rebuild an existing manifest, including one that fails to load. Settings you don't pass as options are kept from a manifest that loads; for one that doesn't, pass every setting again. No option sets the `namespace`, so repair the manifest instead when it has a custom one. `bcg:export` records an ID getter only for a method that returns target IDs. It stops when 1 plan can't describe the code:
 
 - The module's namespace is outside `Drupal\<module>`.
-- The namespace holds no bundle class or concept trait.
+- The namespace holds no bundle class or concept trait, and you don't pass `--entity-types`.
 - 2 bundle classes of 1 entity type name a field's methods or ID getters differently.
 - A field's method names differ between entity types in a way that field prefixes can't express.
 - `#[Bundle]` registers some bundle classes, and `EntityBundleInfoAlterHook` registers the others.
@@ -121,7 +121,7 @@ The type of a field decides what its getter returns. The following table lists t
 | `image` | An `ImageItem` item or `NULL` | An array of file entities, keyed by field delta |
 | `entity_reference`, `entity_reference_revisions`, `file`, `webform` | The referenced entity or `NULL` | An array of entities, keyed by field delta |
 
-Add a field of any other type to `exclude`, and a multi-value field where the table reads "None". `bcg:plan` does this in a draft.
+Add a field of any other type to `exclude`, and a multi-value field where the table reads "None". `bcg:plan` does this in a draft, unless a supported field on another entity type has the same name.
 
 ## Merge states
 
@@ -171,7 +171,7 @@ The following table lists the `bcg:generate` options that change the default act
 
 These problems are in the manifest file, the settings of a layer or the config directory:
 
-- The manifest isn't valid YAML, holds a PHP tag such as `!php/const`, has no `plan` or has a `format` other than `1`. Correct the file, or replace it with `drush bcg:plan --force` or `drush bcg:export --force`.
+- The manifest isn't valid YAML, holds a PHP tag such as `!php/const`, has no `plan` or has a `format` other than `1`. Correct the file, or replace it with `drush bcg:plan yoursite_entity --force` or `drush bcg:export yoursite_entity --force`.
 - The plan has an unknown key, or a `scheme`, `source` or `registration` value outside the [Plan keys](#plan-keys) table. Correct the key or the value.
 - A plan value has the wrong shape. A concept's `description` and `scope` are strings, and `traits` is a list. Both `method_names` and `id_getters` are maps of names. Write the value in that form.
 - The `entity_types` key is empty, or lists an entity type the site doesn't define. List the entity types the layer covers.
