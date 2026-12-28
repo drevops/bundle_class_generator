@@ -110,7 +110,7 @@ GitHub Actions test every push and pull request to `1.x`. A deploy workflow mirr
 - reached by: P3, P4, P6
 - input: the constraint in `scripts/.eddy-tooling-version`, the patches in an optional `composer.dev.json` and the packages that Composer downloads.
 - invariants:
-  - I21 The installer installs only the `drevops/eddy-tooling` releases that the constraint in `scripts/.eddy-tooling-version` allows (`~1.6.0`). It records a `~X.Y.Z` constraint when the file is missing. It refuses a remote patch in `composer.dev.json` without a 64-character hexadecimal `sha256` key, and treats a path as remote when it holds `://` and doesn't start with `file://`. Enforced: `scripts/eddy-tooling` `manifest()`, `unpinned_patches()`, `is_remote()` and `pin()`.
+  - I21 The installer installs only the `drevops/eddy-tooling` releases that the constraint in `scripts/.eddy-tooling-version` allows (`~1.6.2`). It records a `~X.Y.Z` constraint when the file is missing. It refuses a remote patch in `composer.dev.json` without a 64-character hexadecimal `sha256` key, and treats a path as remote when it holds `://` and doesn't start with `file://`. Enforced: `scripts/eddy-tooling` `manifest()`, `unpinned_patches()`, `is_remote()` and `pin()`.
   - I22 The deploy job installs the tooling from the commit that the `Test` run tested. Enforced: `.github/workflows/deploy.yml` job `env.HEAD_SHA` from `github.event.workflow_run.head_sha`, and checkout `ref: ${{ env.HEAD_SHA }}`.
 - sinks: `passthru('composer ...')` with `GITHUB_TOKEN` in `COMPOSER_AUTH`, in `scripts/eddy-tooling` `composer()`. The `vendor/bin/eddy-*` commands that run in the deploy job after the SSH key is installed.
 

@@ -4,11 +4,11 @@ This page is for developers who already generate bundle classes with Bundle Clas
 
 ## Pick a workflow
 
-Each of the following workflows names 1 `bcg:generate` option to pass on every run. Pick the workflow that matches how your project treats generated code:
+Each of the following workflows names 1 `bcg:generate` option to pass. Pick the workflow that matches how your project treats generated code:
 
 - **Generate and consume.** Nobody edits generated files, and custom logic lives in hand-written traits or feature modules. Run every `bcg:generate` with `--modified=fail`, so an edit stops the run before it writes anything.
-- **Scaffold and own.** Developers add methods to generated classes and change generated ones. Run every `bcg:generate` with `--missing=keep-deleted`, so deleted members stay deleted. Edits stay under the default `--modified=keep`. After a plan or template change, check `bcg:status` for `conflict` members.
-- **Upgrade.** A new generator version or a Drupal upgrade changes the templates. Preview with `drush bcg:generate --dry-run --diff`, check `bcg:status` for edits worth keeping, then run `drush bcg:generate --modified=overwrite`. Custom members survive the overwrite, with 2 exceptions. The run deletes a file the plan no longer produces, and it replaces a file with code outside its class whole. Move custom code out of such a file first.
+- **Scaffold and own.** Developers add methods to generated classes and edit the generated methods. Run every `bcg:generate` with `--missing=keep-deleted`, so deleted members stay deleted. The default `--modified=keep` keeps their edits. After a plan or template change, check `bcg:status` for `conflict` members.
+- **Upgrade.** A new generator version or a Drupal upgrade changes the templates. Check `bcg:status` for edits worth keeping, preview with `drush bcg:generate --modified=overwrite --dry-run --diff`, then run the command again without `--dry-run --diff`. Custom members survive the overwrite, with 2 exceptions. The run deletes a file the plan no longer produces, and it replaces a file that [merges as a whole](manifest.md#merge-states). Move custom code out of such a file first.
 
 Write the choice down in your project's documentation, so every developer runs the same option.
 
@@ -45,7 +45,7 @@ Regenerate every layer after you add, change or remove a field or a bundle, and 
     drush bcg:generate --modified=fail --check
     ```
 
-A run deletes a generated file the plan no longer produces, such as the class of a removed bundle. It deletes only files the manifest records and nobody edited since. Remove the custom code that uses a deleted class or interface before you commit.
+A run deletes a generated file the plan no longer produces, such as the class of a removed bundle. It keeps a file the manifest has no record of. It also keeps an edited file, unless you pass `--modified=overwrite`. Remove the custom code that uses a deleted class or interface before you commit.
 
 The persistent entity cache stores serialized entities with their class name. After you rename or move a bundle class, rebuild the caches right after the deployment.
 
@@ -62,7 +62,7 @@ An edited or outdated file gets 1 row per changed member. A file that is new, mi
 `bcg:coverage` resolves the class each bundle loads as and parses each method for the field names it reads on `$this`. A read through a referenced entity covers nothing. It lists the accessor and module that cover each field, and reports 2 kinds of problem:
 
 - **An uncovered field** has no accessor in any module, and isn't in the `exclude` list of a manifest.
-- **A stale accessor** reads a field the bundle doesn't carry. It's an error in a module that `--site-modules` lists, and a warning in any other module.
+- **A stale accessor** reads a field the bundle doesn't carry. It's an error in a module that `--site-modules` lists. In any other module, the report shows it as a `stale` row.
 
 Before you commit a field or bundle change, run the report with `--check`. It exits with code 1 on an uncovered field, on a stale accessor in a module that `--site-modules` lists, or on a manifest that fails to load:
 
@@ -102,9 +102,13 @@ To move a site from hand-written classes to generated ones:
     drush bcg:migration base_entity --format=markdown
     ```
 
-    The report lists each method of the existing class, the fields it reads and the generated method that replaces it. It also lists logic with no replacement, methods that share a name but read different fields and the custom code that calls them.
+    The report lists each method of the existing class, the fields it reads and the generated method that replaces it. It also lists logic with no replacement, and the code in `modules/custom` and `themes/custom` that calls a method the cut-over affects.
 
-    A generated reference getter returns every referenced entity. When an existing getter checks access and its replacement doesn't, the report lists it as a `[collision]`. Move that check to the code that calls the getter.
+    The report marks 3 problems as a `[collision]`:
+
+    - An existing getter checks access, and its replacement returns every referenced entity. Move the check to the code that calls the getter.
+    - An existing method and a generated method share a name but read different fields. Change each call to the generated method that reads the field you need.
+    - 2 or more generated methods read the field of an existing method. Pick the replacement by hand.
 
 5. Move the logic with no replacement to a feature module, or to a hand-written trait that the plan lists under `bundles`. After a plan change, regenerate, so the generated class uses the new trait:
 
@@ -119,9 +123,9 @@ To move a site from hand-written classes to generated ones:
     drush cr
     ```
 
-The `bcg_test_legacy` and `bcg_test_generated` modules in `tests/modules` show a complete cut-over.
+The `bcg_test_legacy` and `bcg_test_generated` modules in the repository's [`tests/modules` directory](https://github.com/drevops/bundle_class_generator/tree/1.x/tests/modules) hold the classes before and after a cut-over.
 
 ## What's next
 
-- [The manifest](manifest.md): every manifest key, merge state and validation error.
-- `skills/convert-consumer-drupal-bundle-classes/SKILL.md`: an AI agent skill that runs these workflows and makes the grouping decisions.
+- [The manifest](manifest.md): every manifest key, field type, merge state and validation error.
+- [The bundle class skill](../skills/convert-consumer-drupal-bundle-classes/SKILL.md): an AI agent skill that runs these workflows and makes the grouping decisions.

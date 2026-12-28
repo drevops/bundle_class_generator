@@ -261,6 +261,16 @@ php -d pcov.directory=.. vendor/bin/phpunit --group=wip
 php -d pcov.directory=.. vendor/bin/phpunit --filter=MyUnitTest::testSomething
 ```
 
+### Updating the template fixtures
+
+The unit tests compare the output of each template with a file in `tests/fixtures/templates/expected`. After you change a template, rewrite those files and review their diff:
+
+```bash
+UPDATE_FIXTURES=1 ahoy test-unit --filter=TemplateFixtureTest
+```
+
+The `harbour-generated` fixture of the skill evals also holds generated code. To rebuild it, see [Add an eval](skills/convert-consumer-drupal-bundle-classes/evals/README.md#add-an-eval).
+
 ### Running the skill evals
 
 The evals in `skills/convert-consumer-drupal-bundle-classes/evals` measure how well an AI agent follows the module's skill on a running site. Run them after you change `SKILL.md`, as the [evals README](skills/convert-consumer-drupal-bundle-classes/evals/README.md) describes.
