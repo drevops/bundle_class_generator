@@ -1,10 +1,10 @@
 # The manifest
 
-This page is the reference for `bundle_class_generator.manifest.yml`, the file that holds a layer's plan and the record of the files the generator wrote. Use it to look up a key, a merge state or a validation error. To regenerate code or keep hand edits, see [Maintain generated code](workflows.md).
+This page is the reference for `bundle_class_generator.manifest.yml`, the file that holds a layer's plan and the record of the files the generator wrote. Use it to look up a key, a field type, a merge state or a validation error. To regenerate code or keep hand edits, see [Maintain generated code](workflows.md).
 
 ## Where manifests live
 
-Each layer module holds 1 `bundle_class_generator.manifest.yml` in its root directory. The generator reads the manifest of every module in the codebase, installed or not. Modules that depend on each other form 1 chain of layers, upstream first. A module that shares no dependency with the other layer modules forms a chain of its own.
+A layer is the set of bundle classes that 1 module, the layer module, holds. Each layer module has 1 `bundle_class_generator.manifest.yml` in its root directory. The generator reads the manifest of every module in the codebase, installed or not. Modules that depend on each other form 1 chain of layers, upstream first. A module that shares no dependency with the other layer modules forms a chain of its own.
 
 ## Manifest keys
 
@@ -18,7 +18,7 @@ The following table lists the top-level keys:
 | `files` | A hash of each generated file and of each of its members | The generator |
 | `checksum` | A hash of `files`, so an edit by hand or a broken merge shows up | The generator |
 
-A member is an import, the docblock, the declaration, an interface, a trait use, a constant, a property or a method. A comment belongs to the member that follows it. The `header` member covers the file from its first line to the namespace name. In an edited file, a run compares the header with the render alone.
+A member is an import, the docblock, the attributes, the declaration, an interface, a trait use, a constant, a property or a method. A comment belongs to the member that follows it. The `header` member covers the file from its first line to the namespace name. In an edited file, a run compares the header with the render alone.
 
 ## Plan keys
 
@@ -27,7 +27,7 @@ The following table lists the keys of `plan`:
 | Key | Holds | Default |
 |---|---|---|
 | `scheme` | The class structure. `concept_trait` is the only one | `concept_trait` |
-| `namespace` | The root namespace of the generated code | `Drupal\<module>\Entity` |
+| `namespace` | The root namespace of the generated code: `Drupal\<module>` or a namespace under it | `Drupal\<module>\Entity` |
 | `source` | Where fields are read from: `site` for the active configuration, or `dir` for a config directory | `site` |
 | `source_dir` | The config directory, relative to the Drupal root or absolute. Required when `source` is `dir`. Holds only letters, digits, `_`, `.`, `/` and `-` | None |
 | `registration` | `attribute` for `#[Bundle]` on each class, or `fill_in` for a generated `EntityBundleInfoAlterHook`. The hook assigns a class to a bundle no other class claims, or in place of a class it extends that has no `#[Bundle]`. Core applies `#[Bundle]` before alter hooks run, so a `#[Bundle]` class wins over a class the hook assigns to the same bundle | `fill_in` when `source` is `dir`, otherwise `attribute` |
@@ -35,10 +35,10 @@ The following table lists the keys of `plan`:
 | `bundle_prefixes` | Bundle prefixes stripped from class names, such as `mytheme_` | None |
 | `concepts` | Each concept's `scope` (`shared` or an entity type), an optional `description` and its `methods`: a field per entity type for each method name | None |
 | `manual` | Concepts whose interface and traits are written by hand | None |
-| `id_getters` | Extra getters that return target IDs, such as `field_topics: TopicIds` | None |
+| `id_getters` | Extra getters that return the target IDs of multi-value reference fields, such as `field_topics: TopicIds` | None |
 | `method_names` | Method names that differ from the field name, such as `field_role: Roles` | None |
 | `bundles` | Per bundle, such as `node.project`: a `class` name that differs from the bundle name, and hand-written `traits` | None |
-| `exclude` | Fields that get no accessor. Accepts wildcards, such as `field_meta_*` | None |
+| `exclude` | Fields that get no accessor. Accepts the wildcards `*` for any characters and `?` for 1 character, such as `field_meta_*` | None |
 
 The following plan reads node fields from a theme's config directory and declares 1 shared concept:
 
@@ -69,6 +69,8 @@ plan:
 
 The generator assigns concepts to bundles on its own. A bundle that carries every field of a concept from any layer implements that concept's interface and uses its trait. Each field belongs to the most upstream layer whose source ships it.
 
+With `source: dir`, the generator reads a field from 3 config files in the directory: the bundle, such as `node.type.event.yml`, the field storage and the field on that bundle. It skips a field when 1 of the files is missing. An entity type without bundle configuration, such as `user`, has 1 bundle named after it, so its fields need no bundle file.
+
 To create the manifest of a module that holds no bundle classes yet, draft its plan from the fields, then edit the draft:
 
 ```bash
@@ -83,8 +85,9 @@ The draft follows these rules:
 - The bundle prefixes are the longest prefix that ends in `_` and that every bundle name shares, when there are 2 or more bundles.
 - A field whose type no accessor reads goes into `exclude`, and so does a field whose name isn't a machine name. A name that a supported field on another entity type uses stays out of `exclude`, so `bcg:validate` reports the unsupported field.
 - A field a lower layer owns gets no accessor.
-- A method name that another accessor of the entity type, a lower layer or the core entity class already uses gets the suffix `Field`, then a number. A concept name a lower layer or another concept uses gets the entity type, then a number.
-- A class name that PHP refuses, or that matches the entity type's generated base class, interface or concept trait or interface, gets the suffix `Bundle`, then a number.
+- A method name gets the suffix `Field` when another accessor of the entity type, a lower layer or the core entity class uses it. A concept name gets the entity type when a lower layer or another concept uses it.
+- A class name gets `Bundle` added when PHP refuses it, or when another generated class, interface or trait of the entity type uses it.
+- A method, concept or class name that is still taken after that also gets a number.
 
 Without `--entity-types`, the draft covers the `block_content`, `media`, `node` and `paragraph` entity types that carry fields. When the draft doesn't resolve, the command still writes it, lists the problems and exits with code 1. Add `--force` to replace an existing manifest with a new draft. A manifest whose checksum matches its `files` section keeps its record of generated files, and one whose checksum doesn't match starts with an empty record.
 
@@ -94,7 +97,31 @@ To create the manifest of a module that already holds bundle classes, rebuild it
 drush bcg:export base_entity --source-dir=themes/contrib/mytheme/config/install --entity-types=node,paragraph --manual=Image
 ```
 
-A new manifest records a fresh render, so code that differs from the render shows as `modified` until you regenerate. Add `--force` to rebuild an existing manifest, including one that fails to load. Settings you don't pass as options are kept from a manifest that loads; for one that doesn't, pass every setting again. `bcg:export` records an ID getter only for a method that returns target IDs. It stops when the module's namespace is outside `Drupal\<module>`, or when 2 bundle classes of 1 entity type name a field's methods or ID getters differently.
+A new manifest records a fresh render, so code that differs from the render shows as `modified` until you regenerate. Add `--force` to rebuild an existing manifest, including one that fails to load. Settings you don't pass as options are kept from a manifest that loads; for one that doesn't, pass every setting again. No option sets the `namespace`, so repair the manifest instead when it has a custom one. `bcg:export` records an ID getter only for a method that returns target IDs. It stops when 1 plan can't describe the code:
+
+- The module's namespace is outside `Drupal\<module>`.
+- The namespace holds no bundle class or concept trait, and you don't pass `--entity-types`.
+- 2 bundle classes of 1 entity type name a field's methods or ID getters differently.
+- A field's method names differ between entity types in a way that field prefixes can't express.
+- `#[Bundle]` registers some bundle classes, and `EntityBundleInfoAlterHook` registers the others.
+
+## Field types
+
+The type of a field decides what its getter returns. The following table lists the types an accessor reads:
+
+| Field type | Getter of a single-value field | Getter of a multi-value field |
+|---|---|---|
+| `boolean` | `TRUE` or `FALSE` | None |
+| `integer`, `list_integer` | An integer or `NULL` | None |
+| `string`, `string_long`, `list_string`, `email`, `telephone` | A string or `NULL` | An array of strings |
+| `text`, `text_long`, `text_with_summary` | The unfiltered markup as a string, or `NULL` | None |
+| `link` | A `LinkItemInterface` item or `NULL` | An array of `LinkItemInterface` items |
+| `datetime` | A `DrupalDateTime` object or `NULL` | None |
+| `daterange` | A `DateRangeItem` item or `NULL` | None |
+| `image` | An `ImageItem` item or `NULL` | An array of file entities, keyed by field delta |
+| `entity_reference`, `entity_reference_revisions`, `file`, `webform` | The referenced entity or `NULL` | An array of entities, keyed by field delta |
+
+Add a field of any other type to `exclude`, and a multi-value field where the table reads "None". `bcg:plan` does this in a draft, unless a supported field on another entity type has the same name.
 
 ## Merge states
 
@@ -107,16 +134,22 @@ The generator compares 3 versions of each file and member: the code on disk, the
 | `new` | The render adds it | Writes the render |
 | `modified` | Edited since the last run, and the render is the same | Keeps the edit |
 | `conflict` | Edited since the last run, and the render changed too | Keeps the edit and reports it |
-| `custom` | Added by hand: neither recorded nor rendered | Keeps it, unless `--modified=overwrite` deletes its `obsolete-modified` file or replaces a file with code outside its class |
+| `custom` | Added by hand: neither recorded nor rendered | Keeps it. With `--modified=overwrite`, a run removes it when it deletes an `obsolete-modified` file or overwrites a file that merges as a whole |
 | `missing` | Recorded and rendered, and deleted from disk | Writes the render again |
 | `obsolete` | Recorded and unedited, and the plan no longer produces it | Deletes it |
 | `obsolete-modified` | Recorded and edited, and the plan no longer produces it | Keeps it |
 
-A file without a record is compared with the render alone: an identical file is `current`, and a file that differs is `modified`. When the checksum doesn't match `files`, the run ignores the record the same way and writes a fresh one. A run deletes only members and files the manifest records.
+A file without a record is compared with the render alone: an identical file is `current`, and a file that differs is `modified`. When the checksum doesn't match `files`, the run ignores the record the same way and writes a fresh one. Under the default options, a run deletes only members and files the manifest records.
 
 A few cases merge differently:
 
-- A file that holds code outside its class, such as a function or a second statement, merges as 1 whole file under the same options. So does an enum, a file with a comment after its class or a file with a grouped import. A file with 2 members of the same name, such as 2 uses of 1 trait, merges as a whole too.
+- Some files merge as 1 whole, so an option applies to the file instead of to each member:
+    - A file with code outside its class, such as a function, a second class or another statement
+    - An enum
+    - A file with a comment after its class
+    - A file with a grouped import
+    - A file with 2 members of the same name, such as 2 uses of 1 trait
+    - A file that PHP can't parse
 - A member renamed only in letter case, such as `getA()` to `geta()`, counts as `modified`, because PHP treats both names as 1 method.
 - A member that `--obsolete=keep` or `--modified=keep` leaves on disk keeps its recorded hash, so a later run still classes it as `obsolete` or `obsolete-modified`.
 - When the kept imports and the rendered imports bind 1 short name to 2 classes, the run stops under every `--modified` value. Alias or remove the custom import.
@@ -132,22 +165,60 @@ The following table lists the `bcg:generate` options that change the default act
 
 ## Validation errors
 
-`bcg:validate` and `bcg:generate` stop on each of these problems. Each item gives the fix:
+`bcg:validate` and `bcg:generate` both report the problems in the first 3 groups. The last group lists the problems that only 1 of them reports. Each item gives the fix.
+
+### Manifest and source errors
+
+These problems are in the manifest file, the settings of a layer or the config directory:
+
+- The manifest isn't valid YAML, holds a PHP tag such as `!php/const`, has no `plan` or has a `format` other than `1`. Correct the file, or replace it with `drush bcg:plan yoursite_entity --force` or `drush bcg:export yoursite_entity --force`.
+- The plan has an unknown key, or a `scheme`, `source` or `registration` value outside the [Plan keys](#plan-keys) table. Correct the key or the value.
+- A plan value has the wrong shape. A concept's `description` and `scope` are strings, and `traits` is a list. Both `method_names` and `id_getters` are maps of names. Write the value in that form.
+- The `entity_types` key is empty, or lists an entity type the site doesn't define. List the entity types the layer covers.
+- The `source_dir` is missing or can't be read. Set it to the config directory.
+- The `source_dir` holds a character outside letters, digits, `_`, `.`, `/` and `-`. Rename the directory.
+- 2 layer modules are in the same chain, and neither depends on the other. Add a dependency to 1 of their info files, so the layers have 1 order.
+- The `files` section records a path outside the module directory, or a path that isn't a `.php` file under `src/` or `tests/src/Unit/`. Remove the entry, then regenerate.
+- The manifest or a file in the config directory is a symbolic link. Replace it with a real file.
+
+### Concept errors
+
+These problems are in how the plan groups fields into concepts:
 
 - A field that 2 or more bundles carry is in no concept. Add it to a concept of the layer that owns it.
 - A concept names a field the source no longer ships, or a field another layer owns. Remove it from the concept, or declare the concept in the owning layer.
 - A bundle carries only part of a concept. Split the concept, unless another concept the bundle uses covers the rest.
 - A concept reads fields of different types on different entity types. Split it into separate concepts.
+- A concept maps a method to an entity type that the layer doesn't list under `entity_types`. Add the entity type, or remove the mapping.
+- A concept maps a method on only some of its entity types. Map every method on every entity type, or split the concept.
+- A concept has a `scope` other than `shared` or an entity type of the layer. Correct the scope.
+- 2 layers declare a concept with the same name. Rename 1 of the concepts.
+- The `manual` list names a concept the layer doesn't declare. Declare the concept, or remove the name.
+
+### Name and field errors
+
+These problems are in the names the plan produces or the fields it reads:
+
 - A getter or setter would replace a method of the core entity class. Give it another name in `concepts` or `method_names`.
-- A field has a type or a reference target no accessor handles. Add the field to `exclude`.
+- 2 accessors of a bundle get the same method name, or an accessor would replace an inherited method that reads another field. Give 1 of the methods another name in the plan.
+- A concept or concept method name isn't in PascalCase, or PHP refuses a class, method or ID getter name. Change the name in the plan.
+- A bundle or field name isn't a machine name. Rename the bundle or field, or exclude the field.
+- 2 bundles of 1 entity type get the same class name, such as after `bundle_prefixes` strips their prefixes. Set another `class` under `bundles`.
+- A bundle's class name matches a generated base class, entity interface, concept trait or concept interface, such as `AbstractNode`. Set another `class` under `bundles`.
+- A field has a type or a reference target no accessor handles. Add the field to `exclude`. [Field types](#field-types) lists the types that accessors read.
+- An ID getter is set for a field whose getter doesn't return an array of entities. Remove it from `id_getters`. [Field types](#field-types) lists what each getter returns.
+- The fields a concept method maps have different ID getters. Give every mapped field the same one.
 - A bundle lists a hand-written trait that doesn't exist. Create the trait first.
 - A method of a hand-written trait clashes with a method of another listed trait or with a generated accessor. Rename the method in the trait, or give the accessor another name in the plan.
 - A layer stores a field differently from the lower layer whose generated accessor its classes inherit. Align the storage, or exclude the field in the layer the error names.
-- 2 bundles of 1 entity type get the same class name, such as after `bundle_prefixes` strips their prefixes. A bundle's class name can also match a generated base class or entity interface, such as `AbstractNode`. Set another `class` under `bundles`.
-- A concept maps a method to an entity type that the layer doesn't list under `entity_types`. Add the entity type, or remove the mapping.
-- A plan value has the wrong shape: a concept `description` or `scope` that isn't a string, `traits` that isn't a list, or `method_names` or `id_getters` that isn't a map of names. Write it in the form the [Plan keys](#plan-keys) table shows.
-- The `files` section records a path outside the module directory, or a path that isn't a `.php` file under `src/` or `tests/src/Unit/`. Remove the entry, then regenerate.
-- The manifest, a generated file or a file in the config directory is a symbolic link. Replace it with a real file.
-- The `source_dir` holds a character outside letters, digits, `_`, `.`, `/` and `-`. Rename the directory.
 
-`bcg:validate` reports the errors of every chain of layers in 1 run. It also reports a checksum that doesn't match `files` as an error. To recover, run `drush bcg:status` and review every `modified` file it lists, then run `drush bcg:generate` to write a fresh record.
+### Errors of 1 command
+
+Only `bcg:generate` reports these 2 problems:
+
+- A generated file, or a directory on its path, is a symbolic link. Replace it with a real file or directory.
+- The `namespace` is outside `Drupal\<module>`. Set a namespace under the module.
+
+Only `bcg:validate` reports a checksum that doesn't match `files` as an error. To recover, run `drush bcg:status` and review every `modified` file it lists, then run `drush bcg:generate` to write a fresh record.
+
+After every manifest loads, `bcg:validate` reports the errors of every chain of layers in 1 run.
