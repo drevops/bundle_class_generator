@@ -105,6 +105,7 @@ final readonly class PlanExporter {
     if ($hook && $attributed !== [] && count($attributed) < count($registrations)) {
       throw new PlanException([sprintf('Module %s registers %s with #[Bundle] and its other bundle classes through EntityBundleInfoAlterHook. A layer uses 1 registration, so give every class #[Bundle] or none before you export it.', $module, implode(', ', $attributed))]);
     }
+
     [$prefixes, $method_names] = $this->methodNames($plain, $entity_types);
 
     foreach ($plain as $accessors) {

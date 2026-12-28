@@ -4,17 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\bundle_class_generator\Scheme;
 
-use Drupal\Core\Hook\Attribute\Hook;
-use Drupal\Core\Entity\Attribute\Bundle;
-use Drupal\datetime\Plugin\Field\FieldType\DateTimeItemInterface;
-use Drupal\Core\Field\FieldItemListInterface;
-use Drupal\Core\Field\EntityReferenceFieldItemListInterface;
-use Drupal\Core\Entity\EntityInterface;
-use Drupal\link\LinkItemInterface;
-use Drupal\file\FileInterface;
-use Drupal\image\Plugin\Field\FieldType\ImageItem;
-use Drupal\datetime_range\Plugin\Field\FieldType\DateRangeItem;
-use Drupal\Core\Datetime\DrupalDateTime;
 use Drupal\bundle_class_generator\Plan\Accessor;
 use Drupal\bundle_class_generator\Plan\Concept;
 use Drupal\bundle_class_generator\Plan\Layer;
@@ -23,6 +12,17 @@ use Drupal\bundle_class_generator\Plan\ResolvedBundle;
 use Drupal\bundle_class_generator\Plan\ResolvedConcept;
 use Drupal\bundle_class_generator\Plan\ResolvedLayer;
 use Drupal\bundle_class_generator\Registry\EntityTypeInfo;
+use Drupal\Core\Datetime\DrupalDateTime;
+use Drupal\Core\Entity\Attribute\Bundle;
+use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Field\EntityReferenceFieldItemListInterface;
+use Drupal\Core\Field\FieldItemListInterface;
+use Drupal\Core\Hook\Attribute\Hook;
+use Drupal\datetime\Plugin\Field\FieldType\DateTimeItemInterface;
+use Drupal\datetime_range\Plugin\Field\FieldType\DateRangeItem;
+use Drupal\file\FileInterface;
+use Drupal\image\Plugin\Field\FieldType\ImageItem;
+use Drupal\link\LinkItemInterface;
 
 /**
  * Concept interfaces with 1 trait per entity type, and an abstract base.

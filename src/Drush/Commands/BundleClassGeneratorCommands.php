@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\bundle_class_generator\Drush\Commands;
 
-use Drupal\bundle_class_generator\Registry\Field;
 use Drupal\bundle_class_generator\Analysis\CoverageReport;
 use Drupal\bundle_class_generator\Analysis\DiagramBuilder;
 use Drupal\bundle_class_generator\Analysis\MigrationReport;
@@ -17,6 +16,7 @@ use Drupal\bundle_class_generator\Merge\MergePolicy;
 use Drupal\bundle_class_generator\Plan\Layer;
 use Drupal\bundle_class_generator\Plan\PlanException;
 use Drupal\bundle_class_generator\PlanRunner;
+use Drupal\bundle_class_generator\Registry\Field;
 use Drupal\bundle_class_generator\Registry\RegistryFactory;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drush\Attributes as CLI;
