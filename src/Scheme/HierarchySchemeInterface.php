@@ -7,8 +7,8 @@ namespace Drupal\bundle_class_generator\Scheme;
 /**
  * Decides where generated code goes and what each file contains.
  *
- * The generator talks only to this interface, so a different class structure
- * is a new scheme rather than a change to the generator.
+ * The generator depends only on this interface, so a different class
+ * structure needs a new scheme and no change to the generator.
  */
 interface HierarchySchemeInterface {
 

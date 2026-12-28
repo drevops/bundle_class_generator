@@ -12,8 +12,8 @@ use Drupal\bundle_class_generator\Registry\FieldRegistry;
 /**
  * Resolves a plan against the fields of each layer's source.
  *
- * Resolution never guesses: every disagreement between the plan and the
- * fields is collected and reported with the field, the concept and the fix.
+ * Every disagreement between the plan and the fields is collected and
+ * reported with the field, the concept and the fix.
  */
 final class PlanResolver {
 
@@ -376,8 +376,8 @@ final class PlanResolver {
   /**
    * Lists the fields a layer's generated accessors were built from.
    *
-   * Hand-written accessors decide for themselves how to read a field, so
-   * manual concepts are left out.
+   * A hand-written accessor can read a field in any way, so manual concepts
+   * are left out.
    *
    * @return array<string, \Drupal\bundle_class_generator\Registry\Field>
    *   The field each accessor was generated from, keyed by the module of the

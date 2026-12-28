@@ -119,7 +119,6 @@ class DrushCommandsTest extends BrowserTestBase {
    * Tests planning, generating, registering and using the bundle classes.
    */
   public function testPlanToBundleClasses(): void {
-    // Write the draft plan.
     $this->drush('bcg:plan', ['yoursite_entity']);
     $this->assertStringContainsString('Created yoursite_entity/bundle_class_generator.manifest.yml.', $this->getOutput());
 
@@ -131,7 +130,6 @@ class DrushCommandsTest extends BrowserTestBase {
     $this->drush('bcg:plan', ['yoursite_entity'], [], NULL, NULL, 1);
     $this->assertStringContainsString('Module yoursite_entity already has a bundle_class_generator.manifest.yml.', $this->getOutput());
 
-    // Validate and generate.
     $this->drush('bcg:validate', ['yoursite_entity']);
     $this->assertSame('The plan is valid.', $this->getOutput());
 
