@@ -153,7 +153,7 @@ final class ClassInspector {
         continue;
       }
 
-      $source = $this->source($method);
+      $source = self::source($method);
       $direct = $this->fieldReadParser->directReads($source);
 
       foreach ($this->fieldReadParser->parse($source) as $field) {
@@ -205,13 +205,13 @@ final class ClassInspector {
    * Checks whether a method calls an access check.
    */
   public function checksAccess(\ReflectionMethod $method): bool {
-    return $this->fieldReadParser->checksAccess($this->source($method));
+    return $this->fieldReadParser->checksAccess(self::source($method));
   }
 
   /**
    * Reads the source of a method.
    */
-  public function source(\ReflectionMethod $method): string {
+  public static function source(\ReflectionMethod $method): string {
     $lines = file((string) $method->getFileName()) ?: [];
 
     return implode('', array_slice($lines, (int) $method->getStartLine() - 1, (int) $method->getEndLine() - (int) $method->getStartLine() + 1));

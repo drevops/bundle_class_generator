@@ -42,8 +42,8 @@ final readonly class PlanDrafter {
    *   When no entity type carries a field to draft.
    */
   public function layer(string $module, FieldRegistry $registry, array $settings, array $owned = [], array $lower_concepts = [], array $lower_methods = []): array {
-    $exclude = $this->strings($settings['exclude'] ?? []);
-    $entity_type_ids = $this->strings($settings['entity_types'] ?? []);
+    $exclude = PlanLoader::strings($settings['exclude'] ?? []);
+    $entity_type_ids = PlanLoader::strings($settings['entity_types'] ?? []);
     [$fields, $unsupported] = $this->fields($registry, $entity_type_ids, $exclude, $owned);
 
     if ($fields === []) {
@@ -437,16 +437,6 @@ final readonly class PlanDrafter {
     ksort($bundles);
 
     return $bundles;
-  }
-
-  /**
-   * Reads a list of strings, treating anything else as empty.
-   *
-   * @return list<string>
-   *   The strings.
-   */
-  protected function strings(mixed $value): array {
-    return is_array($value) ? array_values(array_map(strval(...), array_filter($value, is_scalar(...)))) : [];
   }
 
 }

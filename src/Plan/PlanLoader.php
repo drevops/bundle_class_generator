@@ -95,7 +95,7 @@ final class PlanLoader {
           $errors[] = sprintf('%s has "prefixes" for %s that is not a list. Write it as a list, such as "prefixes: [field_n_]".', $label, $entity_type_id);
         }
 
-        $entity_types[$entity_type_id] = $this->strings($prefixes);
+        $entity_types[$entity_type_id] = self::strings($prefixes);
       }
 
       foreach (['bundle_prefixes', 'manual', 'exclude'] as $key) {
@@ -182,7 +182,7 @@ final class PlanLoader {
           $errors[] = sprintf('%s has "traits" for %s that is not a list. Write it as a list, such as "traits: [StoryLabelTrait]".', $label, $key);
         }
         elseif (isset($settings['traits'])) {
-          $traits[(string) $key] = $this->strings($settings['traits']);
+          $traits[(string) $key] = self::strings($settings['traits']);
         }
 
         if (isset($settings['class']) && (!is_string($settings['class']) || !Naming::isClassName($settings['class']))) {
@@ -207,14 +207,14 @@ final class PlanLoader {
         is_string($layer['source_dir'] ?? NULL) ? $layer['source_dir'] : NULL,
         $this->text($registration),
         $entity_types,
-        $this->strings($layer['bundle_prefixes'] ?? []),
+        self::strings($layer['bundle_prefixes'] ?? []),
         $concepts,
-        $this->strings($layer['manual'] ?? []),
+        self::strings($layer['manual'] ?? []),
         $this->stringMap($layer['id_getters'] ?? NULL),
         $this->stringMap($layer['method_names'] ?? NULL),
         $traits,
         $class_names,
-        $this->strings($layer['exclude'] ?? []),
+        self::strings($layer['exclude'] ?? []),
       );
     }
 
@@ -327,7 +327,7 @@ final class PlanLoader {
    * @return list<string>
    *   The strings.
    */
-  protected function strings(mixed $value): array {
+  public static function strings(mixed $value): array {
     return is_array($value) ? array_values(array_map(strval(...), array_filter($value, is_scalar(...)))) : [];
   }
 
