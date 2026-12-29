@@ -7,6 +7,7 @@ namespace Drupal\Tests\bundle_class_generator\Kernel;
 use Consolidation\OutputFormatters\FormatterManager;
 use Consolidation\OutputFormatters\Options\FormatterOptions;
 use Drupal\bundle_class_generator\Drush\Commands\BundleClassGeneratorCommands;
+use Drupal\bundle_class_generator\Drush\LiteralRows;
 use Drupal\bundle_class_generator\Manifest\Manifest;
 use Drupal\bundle_class_generator\Manifest\ManifestRepository;
 use Drupal\bundle_class_generator\PlanRunner;
@@ -270,6 +271,37 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
   }
 
   /**
+   * Tests each command that builds a plan refuses a foreign namespace.
+   */
+  public function testNamespaceOutsideModule(): void {
+    // Prepare.
+    $manifest = $this->moduleDirectory() . '/' . Manifest::FILENAME;
+    $original = (string) file_get_contents($manifest);
+    $edited = str_replace("plan:\n", "plan:\n  namespace: Drupal\\other\\Entity\n", $original);
+    $command = $this->command();
+    $error = '[error] Layer bcg_test_generated has "namespace" "Drupal\other\Entity", which is outside the module. Use a namespace under the module, such as "namespace: Drupal\bcg_test_generated\Entity".' . "\n";
+    $generate_options = ['modified' => 'keep', 'missing' => 'restore', 'obsolete' => 'delete', 'dry-run' => FALSE, 'diff' => FALSE, 'check' => FALSE, 'destination' => NULL, 'templates' => NULL, 'no-tests' => TRUE];
+
+    try {
+      file_put_contents($manifest, $edited);
+
+      // Act and assert.
+      $this->assertSame(1, $command->validate('bcg_test_generated', ['format' => 'table']));
+      $this->assertSame($error, $this->buffer->fetch());
+      $this->assertSame(1, $command->status('bcg_test_generated', ['all' => FALSE, 'format' => 'table']));
+      $this->assertSame($error, $this->buffer->fetch());
+      $this->assertSame(1, $command->generate('bcg_test_generated', $generate_options));
+      $this->assertSame($error, $this->buffer->fetch());
+      $this->assertSame(1, $command->export('bcg_test_generated', ['source-dir' => NULL, 'entity-types' => NULL, 'exclude' => NULL, 'manual' => NULL, 'force' => TRUE]));
+      $this->assertStringContainsString('[error] Namespace Drupal\other\Entity is outside the bcg_test_generated module.', $this->buffer->fetch());
+      $this->assertSame($edited, file_get_contents($manifest));
+    }
+    finally {
+      file_put_contents($manifest, $original);
+    }
+  }
+
+  /**
    * Tests generating into a destination and into the module.
    */
   public function testGenerate(): void {
@@ -333,7 +365,7 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
       $this->assertFileDoesNotExist($event);
       $this->assertSame($edited, file_get_contents($story));
 
-      $rows = $command->status('bcg_test_generated', ['all' => TRUE, 'format' => 'table'])->getArrayCopy();
+      $rows = $this->statusRows($command, TRUE);
       $states = array_map(static fn(array $row): string => $row['path'] . ':' . $row['state'] . ':' . $row['member'] . ':' . $row['member_state'], $rows);
       $this->assertContains('src/Entity/Node/Story.php:modified:method getFeatured:modified', $states);
       $this->assertContains('src/Entity/Node/Story.php:modified:method label:custom', $states);
@@ -365,7 +397,7 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
     $options = ['modified' => 'fail', 'missing' => 'restore', 'obsolete' => 'delete', 'dry-run' => FALSE, 'diff' => FALSE, 'check' => TRUE, 'destination' => NULL, 'templates' => NULL, 'no-tests' => TRUE];
     $outdated = str_replace('function getFieldBoolean(', 'function getFieldBooleanOld(', $original, $count);
     $this->assertSame(1, $count);
-    $status = static fn(): array => array_map(static fn(array $row): string => implode(':', [$row['path'], $row['state'], $row['member'], $row['member_state']]), $command->status('bcg_test_generated', ['all' => FALSE, 'format' => 'table'])->getArrayCopy());
+    $status = fn(): array => array_map(static fn(array $row): string => implode(':', [$row['path'], $row['state'], $row['member'], $row['member_state']]), $this->statusRows($command));
 
     try {
       // Record the outdated file, as a run of an earlier template would.
@@ -401,7 +433,7 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
   }
 
   /**
-   * Tests the status command reports a broken manifest as an exception.
+   * Tests the status command prints the error of a broken manifest.
    */
   public function testStatusError(): void {
     $manifest = $this->moduleDirectory() . '/' . Manifest::FILENAME;
@@ -409,9 +441,8 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
     file_put_contents($manifest, "format: 2\n");
 
     try {
-      $this->expectException(\RuntimeException::class);
-      $this->expectExceptionMessage('bcg_test_generated/bundle_class_generator.manifest.yml has format 2.');
-      $this->command()->status('bcg_test_generated', ['all' => FALSE, 'format' => 'table']);
+      $this->assertSame(1, $this->command()->status('bcg_test_generated', ['all' => FALSE, 'format' => 'table']));
+      $this->assertStringContainsString('[error] bcg_test_generated/bundle_class_generator.manifest.yml has format 2.', $this->buffer->fetch());
     }
     finally {
       file_put_contents($manifest, $original);
@@ -533,9 +564,8 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
       $this->assertSame(1, $this->command()->validate('bcg_test_generated', ['format' => 'table']));
       $this->assertStringContainsString('The plan names scheme "' . $expected . '".', $this->buffer->fetch());
 
-      $this->expectException(\RuntimeException::class);
-      $this->expectExceptionMessage('The plan names scheme "' . $expected . '".');
-      $this->command()->status('bcg_test_generated', ['all' => FALSE, 'format' => 'table']);
+      $this->assertSame(1, $this->command()->status('bcg_test_generated', ['all' => FALSE, 'format' => 'table']));
+      $this->assertStringContainsString('The plan names scheme "' . $expected . '".', $this->buffer->fetch());
     }
     finally {
       file_put_contents($manifest, $original);
@@ -616,7 +646,7 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
     // Act.
     try {
       file_put_contents($manifest, Yaml::encode($data));
-      $status = $this->command()->status('bcg_test_generated', ['all' => FALSE, 'format' => 'table'])->getArrayCopy();
+      $status = $this->statusRows($this->command());
     }
     finally {
       file_put_contents($manifest, $original);
@@ -758,6 +788,19 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
     $command->setOutput($this->buffer);
 
     return $command;
+  }
+
+  /**
+   * Runs the status command on the fixture module and gets its rows.
+   *
+   * @return array<array<string, int|string>>
+   *   The rows, keyed by field.
+   */
+  protected function statusRows(BundleClassGeneratorCommands $command, bool $all = FALSE): array {
+    $rows = $command->status('bcg_test_generated', ['all' => $all, 'format' => 'table']);
+    $this->assertInstanceOf(LiteralRows::class, $rows);
+
+    return $rows->getArrayCopy();
   }
 
   /**

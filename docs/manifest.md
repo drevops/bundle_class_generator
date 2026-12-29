@@ -175,6 +175,7 @@ These problems are in the manifest file, the settings of a layer or the config d
 - The manifest isn't valid YAML, holds a PHP tag such as `!php/const`, has no `plan` or has a `format` other than `1`. Correct the file, or replace it with `drush bcg:plan yoursite_entity --force` or `drush bcg:export yoursite_entity --force`.
 - The plan has an unknown key, or a `scheme`, `source` or `registration` value outside the [Plan keys](#plan-keys) table. Correct the key or the value.
 - A plan value has the wrong shape. A concept's `description` and `scope` are strings, and `traits` is a list. Both `method_names` and `id_getters` are maps of names. Write the value in that form.
+- The `namespace` is outside `Drupal\<module>`. Set a namespace under the module.
 - The `entity_types` key is empty, or lists an entity type the site doesn't define. List the entity types the layer covers.
 - The `source_dir` is missing or can't be read. Set it to the config directory.
 - The `source_dir` holds a character outside letters, digits, `_`, `.`, `/` and `-`. Rename the directory.
@@ -216,10 +217,7 @@ These problems are in the names the plan produces or the fields it reads:
 
 ### Errors of 1 command
 
-Only `bcg:generate` reports these 2 problems:
-
-- A generated file, or a directory on its path, is a symbolic link. Replace it with a real file or directory.
-- The `namespace` is outside `Drupal\<module>`. Set a namespace under the module.
+Only `bcg:generate` reports a symbolic link in place of a generated file or a directory on its path. Replace the link with a real file or directory.
 
 Only `bcg:validate` reports a checksum that doesn't match `files` as an error. To recover, run `drush bcg:status` and review every `modified` file it lists, then run `drush bcg:generate` to write a fresh record.
 

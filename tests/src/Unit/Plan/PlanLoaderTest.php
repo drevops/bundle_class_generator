@@ -62,6 +62,13 @@ class PlanLoaderTest extends UnitTestCase {
 
     yield 'every setting' => [self::fullData(), self::fullPlan()];
 
+    foreach (['null namespace' => [NULL, 'Drupal\foo\Entity'], 'module root namespace' => ['Drupal\foo', 'Drupal\foo'], 'nested namespace' => ['Drupal\foo\Entity\Bundle', 'Drupal\foo\Entity\Bundle']] as $name => [$value, $namespace]) {
+      yield $name => [
+        ['layers' => [['module' => 'foo', 'namespace' => $value, 'entity_types' => ['node' => []]]]],
+        new Plan('concept_trait', [new Layer('foo', $namespace, Layer::SOURCE_SITE, NULL, Layer::REGISTRATION_ATTRIBUTE, ['node' => []])]),
+      ];
+    }
+
     yield 'concept description on 1 line with docblock ends split' => [
       ['layers' => [['module' => 'site_entity', 'entity_types' => ['node' => []], 'concepts' => ['Banner' => ['description' => "banner\n */ echo 1; /*\tlook", 'methods' => ['Title' => ['node' => 'field_title']]]]]]],
       new Plan('concept_trait', [new Layer('site_entity', 'Drupal\\site_entity\\Entity', Layer::SOURCE_SITE, NULL, Layer::REGISTRATION_ATTRIBUTE, ['node' => []], [], ['Banner' => new Concept('Banner', Concept::SHARED, 'banner * / echo 1; /* look', ['Title' => ['node' => 'field_title']])])]),
@@ -135,8 +142,24 @@ class PlanLoaderTest extends UnitTestCase {
 
     yield 'namespace with a parent segment' => [['layers' => [$valid + ['namespace' => 'Drupal\foo\..\..\x']]], [$namespace_error]];
     yield 'namespace with an empty segment' => [['layers' => [$valid + ['namespace' => 'Drupal\foo\\\\Entity']]], [$namespace_error]];
+    yield 'namespace with a leading backslash' => [['layers' => [$valid + ['namespace' => '\Drupal\foo\Entity']]], [$namespace_error]];
+    yield 'namespace with a trailing backslash' => [['layers' => [$valid + ['namespace' => 'Drupal\foo\Entity\\']]], [$namespace_error]];
     yield 'namespace with a slash' => [['layers' => [$valid + ['namespace' => 'Drupal/foo']]], [$namespace_error]];
     yield 'non-string namespace' => [['layers' => [$valid + ['namespace' => ['Drupal']]]], [$namespace_error]];
+    $outside_error = static fn(string $module, string $value): string => sprintf('Layer %s has "namespace" "%s", which is outside the module. Use a namespace under the module, such as "namespace: Drupal\%s\Entity".', $module, $value, $module);
+
+    foreach (['of another module' => 'Drupal\other\Entity', 'with the module name as a prefix' => 'Drupal\foobar\Entity', 'in another letter case' => 'Drupal\Foo\Entity', 'without a module' => 'Drupal'] as $name => $value) {
+      yield 'namespace ' . $name => [['layers' => [$valid + ['namespace' => $value]]], [$outside_error('foo', $value)]];
+    }
+
+    yield 'layers with the namespaces of each other' => [
+      ['layers' => [$valid + ['namespace' => 'Drupal\bar\Entity'], ['module' => 'bar', 'namespace' => 'Drupal\foo\Entity'] + $valid]],
+      [$outside_error('foo', 'Drupal\bar\Entity'), $outside_error('bar', 'Drupal\foo\Entity')],
+    ];
+    yield 'namespace of a lower layer' => [
+      ['layers' => [$valid, ['module' => 'bar', 'namespace' => 'Drupal\foo\Entity'] + $valid]],
+      [$outside_error('bar', 'Drupal\foo\Entity')],
+    ];
     $class_error = 'Layer foo gives node.page a "class" that PHP cannot declare. Use a PascalCase name that is not a reserved word, such as "class: Story".';
 
     yield 'namespace with a trailing newline' => [['layers' => [$valid + ['namespace' => "Drupal\\foo\\Entity\n"]]], [$namespace_error]];
