@@ -232,6 +232,39 @@ class GeneratorCaseTest extends UnitTestCase {
   }
 
   /**
+   * Tests a recorded alias of a produced file does not retire that file.
+   *
+   * The long s has no lowercase form of its own, but a case-insensitive
+   * filesystem matches it with the letter s.
+   */
+  #[DataProvider('dataProviderAlias')]
+  public function testAlias(string $filesystem): void {
+    // Prepare.
+    $render = self::page('News', ['getA' => 'a']);
+    $edited = self::page('News', ['getA' => 'a', 'getCustom' => 'custom']);
+    $generator = $this->createGenerator($filesystem, ['src/News.php' => $edited, 'src/Gone.php' => $render]);
+    $records = ["src/New\u{017F}.php" => $generator->record($edited), 'src/Gone.php' => $generator->record($render)];
+
+    // Act.
+    $results = $this->compare($generator, 'src/News.php', $render, $records);
+    $generator->apply($results);
+
+    // Assert.
+    $this->assertSame(['src/News.php:unchanged', 'src/Gone.php:deleted'], self::statuses($results));
+    $this->assertSame(['News.php'], $this->names('src'));
+    $this->assertSame($edited, file_get_contents($this->scratch . '/ct/src/News.php'));
+  }
+
+  /**
+   * Data provider for testAlias.
+   */
+  public static function dataProviderAlias(): \Iterator {
+    yield 'case-sensitive' => [self::SENSITIVE];
+    yield 'case-insensitive' => [self::INSENSITIVE];
+    yield 'real disk' => [self::DISK];
+  }
+
+  /**
    * Tests a file edited after the comparison is neither renamed nor written.
    */
   #[DataProvider('dataProviderRenameChanged')]

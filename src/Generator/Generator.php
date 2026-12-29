@@ -49,7 +49,8 @@ final readonly class Generator {
    * is unedited, or kept by the policy when it was edited.
    *
    * On a case-insensitive filesystem, a recorded path can name the same file
-   * as a listed one. That file is merged and renamed, and not retired.
+   * as a listed one. That file is merged and renamed, and not retired. Neither
+   * is a listed file that the filesystem finds under another spelling.
    *
    * @param \Drupal\bundle_class_generator\Scheme\HierarchySchemeInterface $scheme
    *   The scheme that listed the files.
@@ -102,7 +103,7 @@ final readonly class Generator {
 
         LinkGuard::check($destinations[$module], $path);
 
-        if (isset($produced[$module][$this->diskPath($destinations[$module], $path)])) {
+        if (isset($produced[$module][$this->diskPath($destinations[$module], $path)]) || $this->isProducedFile($absolute, $destinations[$module], $produced[$module] ?? [])) {
           continue;
         }
 
@@ -142,6 +143,36 @@ final readonly class Generator {
     }
 
     return implode('/', $spelled);
+  }
+
+  /**
+   * Checks whether an existing file is the file of a produced path.
+   *
+   * A filesystem can match names that differ in more than letter case, such as
+   * 2 Unicode normalization forms, so the files are compared by inode.
+   *
+   * @param string $absolute
+   *   The absolute path of the file.
+   * @param string $directory
+   *   The module directory.
+   * @param array<string, true> $produced
+   *   The produced paths relative to the module directory, as keys.
+   */
+  protected function isProducedFile(string $absolute, string $directory, array $produced): bool {
+    $inode = fileinode($absolute);
+
+    // A filesystem without inodes reports 0 for every file.
+    if ($inode === FALSE || $inode === 0) {
+      return FALSE;
+    }
+
+    foreach (array_keys($produced) as $path) {
+      if (is_file($directory . '/' . $path) && fileinode($directory . '/' . $path) === $inode) {
+        return TRUE;
+      }
+    }
+
+    return FALSE;
   }
 
   /**
