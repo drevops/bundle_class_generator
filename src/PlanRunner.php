@@ -174,8 +174,8 @@ final readonly class PlanRunner {
    * @param string $module
    *   The module.
    * @param array<string, mixed> $settings
-   *   Layer settings the code cannot show: 'source_dir', 'entity_types' and
-   *   'exclude'.
+   *   Layer settings the code cannot show, as PlanExporter::layer() accepts
+   *   them.
    * @param bool $force
    *   Whether to replace a manifest the module already has, including one
    *   that is invalid.
