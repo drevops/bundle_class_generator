@@ -6,6 +6,9 @@ namespace Drupal\bundle_class_generator\Registry;
 
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
+use Drupal\Core\Entity\FieldableEntityInterface;
+
+// cspell:ignore Fieldable
 
 /**
  * Reads bundles and configurable fields from the active site.
@@ -27,7 +30,13 @@ final readonly class SiteFieldSource implements FieldSourceInterface {
     $fields = [];
 
     foreach ($entity_type_ids as $entity_type_id) {
-      $entity_types[] = $this->entityTypeResolver->entityType($entity_type_id);
+      $entity_type = $this->entityTypeResolver->entityType($entity_type_id);
+
+      if (!is_a($entity_type->coreClass, FieldableEntityInterface::class, TRUE)) {
+        throw new EntityTypeException(sprintf('Entity type %s cannot hold fields.', $entity_type_id));
+      }
+
+      $entity_types[] = $entity_type;
       $info = $this->entityTypeBundleInfo->getBundleInfo($entity_type_id);
       ksort($info);
       $storages = [];

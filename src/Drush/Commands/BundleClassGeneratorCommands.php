@@ -16,7 +16,9 @@ use Drupal\bundle_class_generator\Merge\MergePolicy;
 use Drupal\bundle_class_generator\Plan\Layer;
 use Drupal\bundle_class_generator\Plan\PlanException;
 use Drupal\bundle_class_generator\PlanRunner;
+use Drupal\bundle_class_generator\Registry\EntityTypeException;
 use Drupal\bundle_class_generator\Registry\Field;
+use Drupal\bundle_class_generator\Registry\FieldSourceException;
 use Drupal\bundle_class_generator\Registry\RegistryFactory;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drush\Attributes as CLI;
@@ -91,15 +93,16 @@ final class BundleClassGeneratorCommands extends DrushCommands {
       'groups' => FALSE,
       'format' => 'table',
     ],
-  ): LiteralRows {
+  ): LiteralRows|int {
     $entity_types = $this->entityTypes($options['entity-type']);
     $source = $options['source'] === Layer::SOURCE_DIR ? $this->registryFactory->directorySource((string) $options['dir']) : $this->registryFactory->siteSource();
 
     try {
       $registry = $source->read($entity_types);
     }
-    catch (\RuntimeException $exception) {
-      throw new \RuntimeException($this->printable($exception->getMessage()), 0, $exception);
+    catch (EntityTypeException | FieldSourceException $exception) {
+      // Standard output holds only the formatted rows.
+      return $this->failure([$exception->getMessage()], $this->errorOutput());
     }
 
     $bundles = $this->list($options['bundle']);
@@ -473,7 +476,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
     try {
       $report = $this->coverageReport->build($source->read($entity_types), $this->list($options['bundle']), $this->list($options['exclude']), $this->list($options['site-modules']));
     }
-    catch (\RuntimeException $exception) {
+    catch (EntityTypeException | \RuntimeException $exception) {
       return $this->failure($exception instanceof PlanException ? $exception->errors : [$exception->getMessage()]);
     }
 

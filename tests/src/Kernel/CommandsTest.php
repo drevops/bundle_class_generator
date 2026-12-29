@@ -12,6 +12,7 @@ use Drupal\bundle_class_generator\Manifest\Manifest;
 use Drupal\bundle_class_generator\Manifest\ManifestRepository;
 use Drupal\bundle_class_generator\PlanRunner;
 use Drupal\Component\Serialization\Yaml;
+use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\node\Entity\NodeType;
@@ -67,7 +68,7 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
    */
   #[DataProvider('dataProviderFields')]
   public function testFields(array $options, array $expected): void {
-    $rows = $this->command()->fields($options + ['source' => 'site', 'dir' => NULL, 'entity-type' => 'node', 'bundle' => NULL, 'exclude' => NULL, 'groups' => FALSE, 'format' => 'table'])->getArrayCopy();
+    $rows = $this->fieldRows($this->command(), $options + ['source' => 'site', 'dir' => NULL, 'entity-type' => 'node', 'bundle' => NULL, 'exclude' => NULL, 'groups' => FALSE, 'format' => 'table']);
 
     $this->assertSame($expected, array_map(static fn(array $row): string => $row['bundle'] . '.' . $row['field'], $rows));
   }
@@ -179,6 +180,10 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
       }
     }
 
+    $this->assertSame(1, $command->plan('bcg_test_legacy', ['entity-types' => 'node_type'] + $options));
+    $this->assertStringContainsString('[error] Entity type node_type cannot hold fields.', $this->buffer->fetch());
+    $this->assertFileDoesNotExist($legacy);
+
     $this->assertSame(1, $command->plan('bcg_test_missing', $options));
     $this->assertStringContainsString('[error] Module bcg_test_missing does not exist.', $this->buffer->fetch());
   }
@@ -244,6 +249,7 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
     yield 'invalid as json' => ['node: field_bcg_subtitle', 'node: field_bcg_missing', 'json', 1, '"valid": false'];
     yield 'unknown scheme' => ['scheme: concept_trait', 'scheme: other', 'table', 1, 'The plan names scheme "other".'];
     yield 'unreadable source' => [self::FIXTURE_DIR, 'modules/missing', 'table', 1, 'Cannot read the config directory'];
+    yield 'entity type that cannot hold fields' => ["source: dir\n  source_dir: " . self::FIXTURE_DIR . "\n  registration: fill_in\n  entity_types:\n    node:", "source: site\n  entity_types:\n    node_type:", 'table', 1, '[error] Entity type node_type cannot hold fields.'];
     yield 'record edited by hand' => ['checksum: ', "checksum: 0\nx: ", 'table', 1, 'does not match its checksum'];
   }
 
@@ -652,7 +658,7 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
       file_put_contents($manifest, $original);
     }
 
-    $fields = $this->command()->fields(['source' => 'site', 'dir' => NULL, 'entity-type' => 'node', 'bundle' => NULL, 'exclude' => NULL, 'groups' => FALSE, 'format' => 'table'])->getArrayCopy();
+    $fields = $this->fieldRows($this->command(), ['source' => 'site', 'dir' => NULL, 'entity-type' => 'node', 'bundle' => NULL, 'exclude' => NULL, 'groups' => FALSE, 'format' => 'table']);
 
     // Assert.
     $this->assertContains("src/Entity/Node/Sto\u{FFFD}ry.php", array_column($status, 'path'));
@@ -722,13 +728,84 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
   }
 
   /**
-   * Tests the field list from a config directory that cannot be read.
+   * Tests the fields and coverage commands print the error of a wrong source.
+   *
+   * @param array<string, mixed> $options
+   *   The options both commands take.
+   * @param string $expected
+   *   The error, where '%s' is the Drupal root.
    */
-  public function testFieldsUnreadableDirectory(): void {
-    $this->expectException(\RuntimeException::class);
-    $this->expectExceptionMessage('Cannot read the config directory');
+  #[DataProvider('dataProviderSourceErrors')]
+  public function testSourceErrors(array $options, string $expected): void {
+    $command = $this->command();
+    $options += ['source' => 'site', 'dir' => NULL, 'entity-type' => 'node', 'bundle' => NULL, 'exclude' => NULL, 'format' => 'table'];
+    $error = '[error] ' . sprintf($expected, $this->root) . "\n";
 
-    $this->command()->fields(['source' => 'dir', 'dir' => 'modules/missing', 'entity-type' => 'node', 'bundle' => NULL, 'exclude' => NULL, 'groups' => FALSE, 'format' => 'table']);
+    $this->assertSame(1, $command->fields($options + ['groups' => FALSE]));
+    $this->assertSame($error, $this->buffer->fetch());
+
+    $this->assertSame(1, $command->coverage($options + ['module' => NULL, 'show' => 'all', 'check' => FALSE, 'site-modules' => NULL]));
+    $this->assertSame($error, $this->buffer->fetch());
+  }
+
+  /**
+   * Data provider for testSourceErrors.
+   */
+  public static function dataProviderSourceErrors(): \Iterator {
+    yield 'unknown entity type on the site' => [['entity-type' => 'missing'], 'Entity type missing does not exist.'];
+    yield 'unknown entity type after a known one' => [['entity-type' => 'node,missing'], 'Entity type missing does not exist.'];
+    yield 'unknown entity type with a config directory' => [['source' => 'dir', 'dir' => self::FIXTURE_DIR, 'entity-type' => 'missing'], 'Entity type missing does not exist.'];
+    yield 'control character in the entity type' => [['entity-type' => "missing\e[2K"], "Entity type missing\u{FFFD}[2K does not exist."];
+    yield 'entity type that cannot hold fields' => [['entity-type' => 'node_type'], 'Entity type node_type cannot hold fields.'];
+    yield 'unreadable config directory' => [['source' => 'dir', 'dir' => 'modules/missing'], 'Cannot read the config directory %s/modules/missing.'];
+  }
+
+  /**
+   * Tests entity types without a field to list are not errors.
+   */
+  #[DataProvider('dataProviderEntityTypesWithoutRows')]
+  public function testEntityTypesWithoutRows(string $source, string $entity_type): void {
+    $command = $this->command();
+    $options = ['source' => $source, 'dir' => self::FIXTURE_DIR, 'entity-type' => $entity_type, 'bundle' => NULL, 'exclude' => NULL, 'format' => 'table'];
+
+    $this->assertSame([], $this->fieldRows($command, $options + ['groups' => TRUE]));
+    $this->assertSame(0, $command->coverage($options + ['module' => NULL, 'show' => 'all', 'check' => TRUE, 'site-modules' => NULL]));
+    $this->assertStringContainsString('No fields.', $this->buffer->fetch());
+  }
+
+  /**
+   * Data provider for testEntityTypesWithoutRows.
+   */
+  public static function dataProviderEntityTypesWithoutRows(): \Iterator {
+    yield 'content entity type on the site' => ['site', 'user'];
+    yield 'content entity type with a config directory' => ['dir', 'user'];
+    yield 'config entity type with a config directory' => ['dir', 'node_type'];
+  }
+
+  /**
+   * Tests the fields command does not catch an internal fault.
+   *
+   * @param class-string<\Exception> $class
+   *   The exception class of the fault.
+   */
+  #[DataProvider('dataProviderFieldsInternalFault')]
+  public function testFieldsInternalFault(string $class): void {
+    $fault = new $class('[TEST] Fault');
+    $bundle_info = $this->createMock(EntityTypeBundleInfoInterface::class);
+    $bundle_info->method('getBundleInfo')->willThrowException($fault);
+    $this->container->set('entity_type.bundle.info', $bundle_info);
+
+    $this->expectExceptionObject($fault);
+
+    $this->command()->fields(['source' => 'site', 'dir' => NULL, 'entity-type' => 'node', 'bundle' => NULL, 'exclude' => NULL, 'groups' => FALSE, 'format' => 'table']);
+  }
+
+  /**
+   * Data provider for testFieldsInternalFault.
+   */
+  public static function dataProviderFieldsInternalFault(): \Iterator {
+    yield 'runtime exception' => [\RuntimeException::class];
+    yield 'invalid argument exception' => [\InvalidArgumentException::class];
   }
 
   /**
@@ -788,6 +865,24 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
     $command->setOutput($this->buffer);
 
     return $command;
+  }
+
+  /**
+   * Runs the fields command and gets its rows.
+   *
+   * @param \Drupal\bundle_class_generator\Drush\Commands\BundleClassGeneratorCommands $command
+   *   The command.
+   * @param array<string, mixed> $options
+   *   The command options.
+   *
+   * @return array<array<string, int|string>>
+   *   The rows, keyed by field.
+   */
+  protected function fieldRows(BundleClassGeneratorCommands $command, array $options): array {
+    $rows = $command->fields($options);
+    $this->assertInstanceOf(LiteralRows::class, $rows);
+
+    return $rows->getArrayCopy();
   }
 
   /**

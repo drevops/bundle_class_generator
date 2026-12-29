@@ -12,7 +12,7 @@ interface EntityTypeResolverInterface {
   /**
    * Describes an entity type.
    *
-   * @throws \InvalidArgumentException
+   * @throws \Drupal\bundle_class_generator\Registry\EntityTypeException
    *   When the entity type does not exist.
    */
   public function entityType(string $entity_type_id): EntityTypeInfo;

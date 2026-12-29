@@ -177,6 +177,7 @@ These problems are in the manifest file, the settings of a layer or the config d
 - A plan value has the wrong shape. A concept's `description` and `scope` are strings, and `traits` is a list. Both `method_names` and `id_getters` are maps of names. Write the value in that form.
 - The `namespace` is outside `Drupal\<module>`. Set a namespace under the module.
 - The `entity_types` key is empty, or lists an entity type the site doesn't define. List the entity types the layer covers.
+- A layer with `source: site` lists an entity type that can't hold fields, such as `node_type`. Remove it from `entity_types`.
 - The `source_dir` is missing or can't be read. Set it to the config directory.
 - The `source_dir` holds a character outside letters, digits, `_`, `.`, `/` and `-`. Rename the directory.
 - 2 layer modules are in the same chain, and neither depends on the other. Add a dependency to 1 of their info files, so the layers have 1 order.
