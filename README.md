@@ -237,7 +237,6 @@ None.
 
 - [The manifest](docs/manifest.md) - Lists every manifest and plan key, the field types, the merge states and the validation errors.
 - [Maintain generated code](docs/workflows.md) - Covers regenerating after a field change, keeping hand edits, checking coverage and converting hand-written classes.
-- [Changelog](CHANGELOG.md) - Summarizes the major changes in each release and what to check when you upgrade.
 
 ## Commands
 
