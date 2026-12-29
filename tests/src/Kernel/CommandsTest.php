@@ -665,6 +665,10 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
     $this->assertSame("Coverage per bundle\n\nNo uncovered fields.\n\n4 covered, 0 uncovered, 0 excluded, 0 stale.\n", $this->buffer->fetch());
     $this->assertSame(1, $command->coverage(['show' => 'missing'] + $options));
     $this->assertStringContainsString('[error] --show is "missing". Use all, covered, uncovered, excluded, stale.', $this->buffer->fetch());
+    $this->assertSame(1, $command->coverage(['source' => 'dri'] + $options));
+    $this->assertStringContainsString('[error] --source is "dri". Use site, dir.', $this->buffer->fetch());
+    $this->assertSame(1, $command->coverage(['format' => 'yaml'] + $options));
+    $this->assertStringContainsString('[error] --format is "yaml". Use table, json, markdown.', $this->buffer->fetch());
 
     FieldStorageConfig::create(['field_name' => 'field_bcg_extra', 'entity_type' => 'node', 'type' => 'string'])->save();
     FieldConfig::create(['field_name' => 'field_bcg_extra', 'entity_type' => 'node', 'bundle' => 'bcg_story', 'label' => '[TEST] Extra'])->save();
@@ -692,6 +696,16 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
   }
 
   /**
+   * Tests the field list refuses a source it does not know.
+   */
+  public function testFieldsUnknownSource(): void {
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('--source is "dri". Use site, dir.');
+
+    $this->command()->fields(['source' => 'dri', 'dir' => NULL, 'entity-type' => 'node', 'bundle' => NULL, 'exclude' => NULL, 'groups' => FALSE, 'format' => 'table']);
+  }
+
+  /**
    * Tests the field list from a config directory that cannot be read.
    */
   public function testFieldsUnreadableDirectory(): void {
@@ -710,6 +724,9 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
 
     $this->assertSame(0, $command->diagram($options));
     $this->assertStringContainsString('class Drupal_bcg_test_generated_Entity_Node_Story["Story"]', $this->buffer->fetch());
+
+    $this->assertSame(1, $command->diagram(['format' => 'png'] + $options));
+    $this->assertStringContainsString('[error] --format is "png". Use ascii, mermaid.', $this->buffer->fetch());
 
     $file = $this->scratch . '/diagram.txt';
     $this->assertSame(0, $command->diagram(['format' => 'ascii', 'output' => $file] + $options));
@@ -743,6 +760,9 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
 
     $this->assertSame(0, $command->migrationReport('bcg_test_generated', ['entity-type' => 'node', 'bundle' => NULL, 'format' => 'table']));
     $this->assertStringContainsString('No bundle is claimed by a class other than the generated one.', $this->buffer->fetch());
+
+    $this->assertSame(1, $command->migrationReport('bcg_test_generated', ['entity-type' => NULL, 'bundle' => NULL, 'format' => 'yaml']));
+    $this->assertStringContainsString('[error] --format is "yaml". Use table, json, markdown.', $this->buffer->fetch());
 
     $this->assertSame(1, $command->migrationReport('bundle_class_generator', ['entity-type' => NULL, 'bundle' => NULL, 'format' => 'json']));
     $this->assertStringContainsString('[error] Module bundle_class_generator has no bundle_class_generator.manifest.yml.', $this->buffer->fetch());
