@@ -185,6 +185,74 @@ class DrushCommandsTest extends BrowserTestBase {
   }
 
   /**
+   * Tests renaming a bundle class only in letter case.
+   *
+   * The preview differs between a case-sensitive and a case-insensitive
+   * filesystem. The files after the run are the same on both.
+   */
+  public function testRenameClassInLetterCase(): void {
+    $this->drush('bcg:plan', ['yoursite_entity']);
+    $this->drush('bcg:generate', ['yoursite_entity']);
+
+    $directory = $this->moduleDirectory . '/src/Entity/Node';
+    $manifest_file = $this->moduleDirectory . '/bundle_class_generator.manifest.yml';
+    $manifest = Yaml::decode((string) file_get_contents($manifest_file));
+    $manifest['plan']['bundles']['node.event']['class'] = 'EVENT';
+    file_put_contents($manifest_file, Yaml::encode($manifest));
+
+    $this->drush('bcg:generate', ['yoursite_entity'], ['dry-run' => NULL]);
+    $this->assertMatchesRegularExpression('#^(created|updated) yoursite_entity/src/Entity/Node/EVENT\.php$#m', $this->getOutput());
+    $this->drush('bcg:generate', ['yoursite_entity'], ['check' => NULL], NULL, NULL, BundleClassGeneratorCommands::EXIT_OUTDATED);
+    $this->assertContains('Event.php', scandir($directory) ?: [], 'A preview renames nothing.');
+
+    $this->drush('bcg:generate', ['yoursite_entity']);
+    $names = scandir($directory) ?: [];
+    $this->assertContains('EVENT.php', $names);
+    $this->assertNotContains('Event.php', $names);
+    $this->assertGeneratedCode('src/Entity/Node/EVENT.php', ['class EVENT extends AbstractNode implements SubtitleFieldInterface {', 'public function getVenue(): ?string {']);
+
+    $files = Yaml::decode((string) file_get_contents($manifest_file))['files'];
+    $this->assertArrayHasKey('src/Entity/Node/EVENT.php', $files);
+    $this->assertArrayNotHasKey('src/Entity/Node/Event.php', $files);
+
+    $this->drush('bcg:generate', ['yoursite_entity'], ['check' => NULL]);
+    $this->assertStringContainsString('files are current.', $this->getOutput());
+  }
+
+  /**
+   * Tests that a namespace outside the module is printed as an error.
+   */
+  public function testNamespaceOutsideModule(): void {
+    $this->drush('bcg:plan', ['yoursite_entity']);
+
+    $manifest_file = $this->moduleDirectory . '/bundle_class_generator.manifest.yml';
+    $manifest = Yaml::decode((string) file_get_contents($manifest_file));
+    $manifest['plan']['namespace'] = 'Drupal\other\Entity';
+    file_put_contents($manifest_file, Yaml::encode($manifest));
+    $error = '[error] Layer yoursite_entity has "namespace" "Drupal\other\Entity", which is outside the module. Use a namespace under the module, such as "namespace: Drupal\yoursite_entity\Entity".';
+
+    $this->drush('bcg:validate', [], [], NULL, NULL, 1);
+    $this->assertSame($error, $this->getOutput());
+
+    $this->drush('bcg:generate', [], [], NULL, NULL, 1);
+    $this->assertSame($error, $this->getOutput());
+    $this->assertDirectoryDoesNotExist($this->moduleDirectory . '/src');
+
+    // The error goes to stderr, so the formatted output stays empty.
+    foreach (['table', 'json'] as $format) {
+      $this->drush('bcg:status', [], ['format' => $format], NULL, NULL, 1);
+      $this->assertSame('', $this->getOutput(), $format);
+      $this->assertSame($error, trim($this->getErrorOutput()), $format);
+    }
+
+    $manifest['plan']['namespace'] = 'Drupal\yoursite_entity\Entity';
+    file_put_contents($manifest_file, Yaml::encode($manifest));
+    $this->drush('bcg:status', [], ['format' => 'json']);
+    $rows = json_decode($this->getOutput(), TRUE, 512, JSON_THROW_ON_ERROR);
+    $this->assertContains('src/Entity/FieldTrait.php', array_column($rows, 'path'));
+  }
+
+  /**
    * Tests that a label with a console tag is listed as text.
    */
   public function testFieldsPrintLabelsAsText(): void {
@@ -197,6 +265,38 @@ class DrushCommandsTest extends BrowserTestBase {
 
     $this->drush('bcg:fields', [], ['entity-type' => 'node', 'bundle' => 'event', 'field' => 'label']);
     $this->assertStringContainsString('<info>Venue</info>', $this->getOutput());
+  }
+
+  /**
+   * Tests the fields command prints rows to stdout and errors to stderr.
+   */
+  public function testFieldsOutput(): void {
+    $errors = [
+      '[error] Entity type missing does not exist.' => ['entity-type' => 'missing'],
+      '[error] Cannot read the config directory ' . $this->root . '/modules/missing.' => ['source' => 'dir', 'dir' => 'modules/missing'],
+    ];
+
+    foreach ($errors as $error => $options) {
+      foreach (['table', 'json'] as $format) {
+        $this->drush('bcg:fields', [], $options + ['format' => $format], NULL, NULL, 1);
+        $this->assertSame('', $this->getOutput(), $format);
+        $this->assertSame($error, trim($this->getErrorOutput()), $format);
+      }
+    }
+
+    $this->drush('bcg:fields', [], ['entity-type' => 'node', 'format' => 'json']);
+    $rows = json_decode($this->getOutput(), TRUE, 512, JSON_THROW_ON_ERROR);
+    $this->assertSame(['field_subtitle', 'field_tags', 'field_subtitle', 'field_venue'], array_column($rows, 'field'));
+    $this->assertSame('', trim($this->getErrorOutput()));
+
+    $this->drush('bcg:fields', [], ['bundle' => 'missing', 'format' => 'table']);
+    $this->assertStringContainsString('Entity type', $this->getOutput());
+    $this->assertStringNotContainsString('<info>', $this->getOutput());
+    $this->drush('bcg:fields', [], ['bundle' => 'missing', 'format' => 'json']);
+    $this->assertSame('[]', $this->getOutput());
+
+    $this->drush('bcg:coverage', [], ['entity-type' => 'missing'], NULL, NULL, 1);
+    $this->assertSame('[error] Entity type missing does not exist.', $this->getOutput());
   }
 
   /**

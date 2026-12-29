@@ -61,7 +61,7 @@ final readonly class Layer {
    * @param array<string, string> $classNames
    *   Class names that differ from the derived name, keyed by bundle key.
    * @param list<string> $exclude
-   *   Field names, or patterns with '*', that get no accessor.
+   *   Field names, or patterns with '*' or '?', that get no accessor.
    */
   public function __construct(
     public string $module,

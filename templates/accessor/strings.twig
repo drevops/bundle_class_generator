@@ -1,4 +1,4 @@
-{# A multi-value string or list_string field. #}
+{# A multi-value field that holds plain strings. #}
 {% block get %}
 {% embed 'partials/method.twig' with {summary: 'Gets the ' ~ a.label ~ ' values.', fallback: 'Gets the values.', return: 'string[]', return_description: 'The values, in field order.'} %}
 {% block signature %}get{{ a.method }}(): array{% endblock %}

@@ -85,7 +85,7 @@ The draft follows these rules:
 - The bundle prefixes are the longest prefix that ends in `_` and that every bundle name shares, when there are 2 or more bundles.
 - A field whose type no accessor reads goes into `exclude`, and so does a field whose name isn't a machine name. A name that a supported field on another entity type uses stays out of `exclude`, so `bcg:validate` reports the unsupported field.
 - A field a lower layer owns gets no accessor.
-- A method name gets the suffix `Field` when another accessor of the entity type, a lower layer or the core entity class uses it. A concept name gets the entity type when a lower layer or another concept uses it.
+- A method name gets the suffix `Field` when another accessor of the entity type, a lower layer, the core entity class or the generated `FieldTrait` uses it. A concept name gets the entity type when a lower layer or another concept uses it.
 - A class name gets `Bundle` added when PHP refuses it, or when another generated class, interface or trait of the entity type uses it.
 - A method, concept or class name that is still taken after that also gets a number.
 
@@ -151,6 +151,7 @@ A few cases merge differently:
     - A file with 2 members of the same name, such as 2 uses of 1 trait
     - A file that PHP can't parse
 - A member renamed only in letter case, such as `getA()` to `geta()`, counts as `modified`, because PHP treats both names as 1 method.
+- When a filename changes only in letter case, such as `Story.php` to `STORY.php`, a case-insensitive filesystem treats both names as 1 file. The run renames the file and merges its members, so your edits move to the new class. The macOS default filesystem is case-insensitive. Git can keep the old name there, so rename the file in Git too, with `git mv --force Story.php STORY.php`, before you commit.
 - A member that `--obsolete=keep` or `--modified=keep` leaves on disk keeps its recorded hash, so a later run still classes it as `obsolete` or `obsolete-modified`.
 - When the kept imports and the rendered imports bind 1 short name to 2 classes, the run stops under every `--modified` value. Alias or remove the custom import.
 - A failed read of an existing file stops the run before it writes anything.
@@ -174,7 +175,9 @@ These problems are in the manifest file, the settings of a layer or the config d
 - The manifest isn't valid YAML, holds a PHP tag such as `!php/const`, has no `plan` or has a `format` other than `1`. Correct the file, or replace it with `drush bcg:plan yoursite_entity --force` or `drush bcg:export yoursite_entity --force`.
 - The plan has an unknown key, or a `scheme`, `source` or `registration` value outside the [Plan keys](#plan-keys) table. Correct the key or the value.
 - A plan value has the wrong shape. A concept's `description` and `scope` are strings, and `traits` is a list. Both `method_names` and `id_getters` are maps of names. Write the value in that form.
+- The `namespace` is outside `Drupal\<module>`. Set a namespace under the module.
 - The `entity_types` key is empty, or lists an entity type the site doesn't define. List the entity types the layer covers.
+- A layer with `source: site` lists an entity type that can't hold fields, such as `node_type`. Remove it from `entity_types`.
 - The `source_dir` is missing or can't be read. Set it to the config directory.
 - The `source_dir` holds a character outside letters, digits, `_`, `.`, `/` and `-`. Rename the directory.
 - 2 layer modules are in the same chain, and neither depends on the other. Add a dependency to 1 of their info files, so the layers have 1 order.
@@ -200,6 +203,7 @@ These problems are in how the plan groups fields into concepts:
 These problems are in the names the plan produces or the fields it reads:
 
 - A getter or setter would replace a method of the core entity class. Give it another name in `concepts` or `method_names`.
+- A getter, setter or ID getter has the name of a method of the generated `FieldTrait`, in any letter case. For example, `field_field_boolean` gets `getFieldBoolean()` by default. Give a getter or setter another name in `concepts` or `method_names`, and an ID getter another name in `id_getters`.
 - 2 accessors of a bundle get the same method name, or an accessor would replace an inherited method that reads another field. Give 1 of the methods another name in the plan.
 - A concept or concept method name isn't in PascalCase, or PHP refuses a class, method or ID getter name. Change the name in the plan.
 - A bundle or field name isn't a machine name. Rename the bundle or field, or exclude the field.
@@ -214,10 +218,7 @@ These problems are in the names the plan produces or the fields it reads:
 
 ### Errors of 1 command
 
-Only `bcg:generate` reports these 2 problems:
-
-- A generated file, or a directory on its path, is a symbolic link. Replace it with a real file or directory.
-- The `namespace` is outside `Drupal\<module>`. Set a namespace under the module.
+Only `bcg:generate` reports a symbolic link in place of a generated file or a directory on its path. Replace the link with a real file or directory.
 
 Only `bcg:validate` reports a checksum that doesn't match `files` as an error. To recover, run `drush bcg:status` and review every `modified` file it lists, then run `drush bcg:generate` to write a fresh record.
 

@@ -42,10 +42,10 @@ final readonly class RegistryFactory {
    * @return array<string, \Drupal\bundle_class_generator\Registry\FieldRegistry>
    *   The registries, keyed by module.
    *
-   * @throws \RuntimeException
+   * @throws \Drupal\bundle_class_generator\Registry\FieldSourceException
    *   When a source cannot be read.
-   * @throws \InvalidArgumentException
-   *   When a layer names an entity type that does not exist.
+   * @throws \Drupal\bundle_class_generator\Registry\EntityTypeException
+   *   When a layer names an entity type whose fields cannot be read.
    */
   public function forPlan(Plan $plan): array {
     $registries = [];

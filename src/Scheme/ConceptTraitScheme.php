@@ -148,7 +148,7 @@ final class ConceptTraitScheme implements HierarchySchemeInterface {
   public static function path(string $module, string $namespace, string $name): string {
     $root = 'Drupal\\' . $module;
 
-    if ($namespace !== $root && !str_starts_with($namespace, $root . '\\')) {
+    if (!Naming::isInModule($namespace, $module)) {
       throw new \InvalidArgumentException(sprintf('Namespace %s is outside the %s module.', $namespace, $module));
     }
 

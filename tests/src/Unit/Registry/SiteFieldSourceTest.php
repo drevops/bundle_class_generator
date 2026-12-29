@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\Tests\bundle_class_generator\Unit\Registry;
 
 use Drupal\bundle_class_generator\Registry\Bundle;
+use Drupal\bundle_class_generator\Registry\EntityTypeException;
 use Drupal\bundle_class_generator\Registry\EntityTypeInfo;
 use Drupal\bundle_class_generator\Registry\EntityTypeResolverInterface;
 use Drupal\bundle_class_generator\Registry\Field;
@@ -14,7 +15,9 @@ use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldStorageDefinitionInterface;
 use Drupal\node\Entity\Node;
+use Drupal\node\Entity\NodeType;
 use Drupal\node\NodeInterface;
+use Drupal\node\NodeTypeInterface;
 use Drupal\taxonomy\Entity\Term;
 use Drupal\taxonomy\TermInterface;
 use Drupal\Tests\UnitTestCase;
@@ -101,6 +104,25 @@ class SiteFieldSourceTest extends UnitTestCase {
       new Field('node', 'field_weight', '[TEST] Weight', 'integer', 1, NULL, NULL, ['page']),
       new Field('taxonomy_term', 'field_colour', '[TEST] Colour', 'string', 1, NULL, NULL, ['42']),
     ], $registry->fields());
+  }
+
+  /**
+   * Tests an entity type that cannot hold fields.
+   */
+  public function testReadEntityTypeWithoutFields(): void {
+    // Prepare.
+    $field_manager = $this->createMock(EntityFieldManagerInterface::class);
+    $field_manager->expects($this->never())->method('getFieldDefinitions');
+    $resolver = $this->createMock(EntityTypeResolverInterface::class);
+    $resolver->method('entityType')->willReturn(new EntityTypeInfo('node_type', 'NodeType', NodeType::class, '[TEST] content type', 'bundle', '', NodeTypeInterface::class));
+    $source = new SiteFieldSource($this->createMock(EntityTypeBundleInfoInterface::class), $field_manager, $resolver);
+
+    // Assert.
+    $this->expectException(EntityTypeException::class);
+    $this->expectExceptionMessage('Entity type node_type cannot hold fields.');
+
+    // Act.
+    $source->read(['node_type']);
   }
 
   /**

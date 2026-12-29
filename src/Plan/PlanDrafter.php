@@ -13,7 +13,8 @@ use Drupal\bundle_class_generator\Registry\FieldRegistry;
  *
  * Each group of fields that sit on exactly the same 2 or more bundles of an
  * entity type becomes a concept, and every other field a plain method. A
- * name that would clash gets a suffix, so the draft resolves as written.
+ * name that would clash gets a suffix. Resolving the draft can still report
+ * errors, such as a bundle name that is not a machine name.
  */
 final readonly class PlanDrafter {
 
@@ -41,8 +42,8 @@ final readonly class PlanDrafter {
    *   When no entity type carries a field to draft.
    */
   public function layer(string $module, FieldRegistry $registry, array $settings, array $owned = [], array $lower_concepts = [], array $lower_methods = []): array {
-    $exclude = $this->strings($settings['exclude'] ?? []);
-    $entity_type_ids = $this->strings($settings['entity_types'] ?? []);
+    $exclude = PlanLoader::strings($settings['exclude'] ?? []);
+    $entity_type_ids = PlanLoader::strings($settings['entity_types'] ?? []);
     [$fields, $unsupported] = $this->fields($registry, $entity_type_ids, $exclude, $owned);
 
     if ($fields === []) {
@@ -328,7 +329,8 @@ final readonly class PlanDrafter {
    * Checks whether a method name is valid and free on some entity types.
    *
    * A name is taken when another accessor uses it, case-insensitively, or
-   * when the core class of the entity type declares its getter or setter.
+   * when the core class of the entity type or the generated FieldTrait
+   * declares its getter or setter.
    *
    * @param string $method
    *   The method name base.
@@ -341,6 +343,10 @@ final readonly class PlanDrafter {
    */
   protected function isFreeMethod(string $method, array $entity_type_ids, array $used, FieldRegistry $registry): bool {
     if (preg_match('/^[A-Z][A-Za-z0-9]*$/', $method) !== 1) {
+      return FALSE;
+    }
+
+    if (Naming::isFieldTraitMethod('get' . $method) || Naming::isFieldTraitMethod('set' . $method)) {
       return FALSE;
     }
 
@@ -431,16 +437,6 @@ final readonly class PlanDrafter {
     ksort($bundles);
 
     return $bundles;
-  }
-
-  /**
-   * Reads a list of strings, treating anything else as empty.
-   *
-   * @return list<string>
-   *   The strings.
-   */
-  protected function strings(mixed $value): array {
-    return is_array($value) ? array_values(array_map(strval(...), array_filter($value, is_scalar(...)))) : [];
   }
 
 }

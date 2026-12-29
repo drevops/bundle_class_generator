@@ -22,7 +22,7 @@ final readonly class EntityTypeResolver implements EntityTypeResolverInterface {
    * {@inheritdoc}
    */
   public function entityType(string $entity_type_id): EntityTypeInfo {
-    $definition = $this->entityTypeManager->getDefinition($entity_type_id, FALSE) ?? throw new \InvalidArgumentException(sprintf('Entity type %s does not exist.', $entity_type_id));
+    $definition = $this->entityTypeManager->getDefinition($entity_type_id, FALSE) ?? throw new EntityTypeException(sprintf('Entity type %s does not exist.', $entity_type_id));
     $bundle_type_id = $definition->getBundleEntityType();
     $bundle_type = $bundle_type_id === NULL ? NULL : $this->entityTypeManager->getDefinition($bundle_type_id, FALSE);
     /** @var class-string $class */

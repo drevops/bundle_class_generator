@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bundle_class_generator\Plan;
 
+use Drupal\bundle_class_generator\Analysis\ClassInspector;
 use Drupal\bundle_class_generator\Analysis\FieldReadParser;
 use Drupal\bundle_class_generator\Generator\LinkGuard;
 use Drupal\bundle_class_generator\Scheme\ConceptTraitScheme;
@@ -39,15 +40,17 @@ final readonly class PlanExporter {
    *   The layer in its plan array form.
    *
    * @throws \Drupal\bundle_class_generator\Plan\PlanException
-   *   When the module holds no bundle class or concept interface.
+   *   When the namespace is outside the module, when the settings name no
+   *   entity type and the code holds no bundle class or concept trait, or
+   *   when 1 plan cannot describe the code.
    * @throws \Symfony\Component\Filesystem\Exception\IOException
    *   When a path below the module directory is a symbolic link.
    */
   public function layer(string $module, string $path, array $settings): array {
     $namespace = is_string($settings['namespace'] ?? NULL) ? $settings['namespace'] : 'Drupal\\' . $module . '\\Entity';
     $declarations = $this->declarations($module, $path, $namespace);
-    $entity_types = $this->strings($settings['entity_types'] ?? []) ?: $this->entityTypes($declarations, $namespace);
-    $manual = $this->strings($settings['manual'] ?? []);
+    $entity_types = PlanLoader::strings($settings['entity_types'] ?? []) ?: $this->entityTypes($declarations, $namespace);
+    $manual = PlanLoader::strings($settings['manual'] ?? []);
     $by_namespace = array_combine(array_map(Naming::camel(...), $entity_types), $entity_types);
 
     if ($entity_types === []) {
@@ -142,7 +145,7 @@ final readonly class PlanExporter {
       'id_getters' => $id_getters,
       'method_names' => $method_names,
       'bundles' => $bundles,
-      'exclude' => $this->strings($settings['exclude'] ?? []),
+      'exclude' => PlanLoader::strings($settings['exclude'] ?? []),
     ];
   }
 
@@ -264,12 +267,12 @@ final readonly class PlanExporter {
       $base = substr($method->getName(), 3);
 
       if (str_starts_with($method->getName(), 'set')) {
-        $writes = $this->fieldReadParser->writes($this->source($method));
+        $writes = $this->fieldReadParser->writes(ClassInspector::source($method));
         $setters += count($writes) === 1 ? [$writes[0] => $base] : [];
         continue;
       }
 
-      foreach (str_starts_with($method->getName(), 'get') && $this->readsTargetIds($method) ? $this->fieldReadParser->parse($this->source($method)) : [] as $field_name) {
+      foreach (str_starts_with($method->getName(), 'get') && $this->readsTargetIds($method) ? $this->fieldReadParser->parse(ClassInspector::source($method)) : [] as $field_name) {
         $getters[$field_name][] = $base;
       }
     }
@@ -298,26 +301,7 @@ final readonly class PlanExporter {
       return FALSE;
     }
 
-    return preg_match('/target_?id/i', $this->source($method)) === 1;
-  }
-
-  /**
-   * Reads the source of a method.
-   */
-  protected function source(\ReflectionMethod $method): string {
-    $lines = file((string) $method->getFileName()) ?: [];
-
-    return implode('', array_slice($lines, (int) $method->getStartLine() - 1, (int) $method->getEndLine() - (int) $method->getStartLine() + 1));
-  }
-
-  /**
-   * Reads a list of strings, treating anything else as empty.
-   *
-   * @return list<string>
-   *   The strings.
-   */
-  protected function strings(mixed $value): array {
-    return is_array($value) ? array_values(array_map(strval(...), array_filter($value, is_scalar(...)))) : [];
+    return preg_match('/target_?id/i', ClassInspector::source($method)) === 1;
   }
 
   /**

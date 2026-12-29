@@ -359,6 +359,30 @@ class PlanResolverTest extends UnitTestCase {
       Node::class . '::getTitle() exists. Give the method another name in the plan.',
     ];
 
+    yield 'default method name of a field trait helper' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => []])]),
+      ['ct' => self::registry([self::nodeType()], [self::field('node.field_field_boolean', 'boolean', ['page'])])],
+      'FieldTrait::getFieldBoolean() exists. Give the method of node.field_field_boolean another name in the plan.',
+    ];
+
+    yield 'explicit method name of a field trait helper in another letter case' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => []], ['methodNames' => ['field_dates' => 'FIELDdate']])]),
+      ['ct' => self::registry([self::nodeType()], [self::field('node.field_dates', 'datetime', ['page'])])],
+      'FieldTrait::getFIELDdate() exists. Give the method of node.field_dates another name in the plan.',
+    ];
+
+    yield 'field trait helper collision in a concept' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => []], ['concepts' => ['Links' => self::concept('Links', 'node', ['FieldLinks' => ['node' => 'field_links']])]])]),
+      ['ct' => self::registry([self::nodeType()], [self::field('node.field_links', 'link', ['event', 'page'], -1)])],
+      'FieldTrait::getFieldLinks() exists. Give the method of node.field_links another name in the plan.',
+    ];
+
+    yield 'ID getter named like a field trait helper' => [
+      new Plan('concept_trait', [self::layer('ct', ['node' => []], ['idGetters' => ['field_tags' => 'FieldTargetIds']])]),
+      ['ct' => self::registry([self::nodeType()], [self::field('node.field_tags', 'entity_reference', ['page'], -1, TermInterface::class)])],
+      'FieldTrait::getFieldTargetIds() exists. Give the ID getter of node.field_tags another name in the plan.',
+    ];
+
     $unknown = self::registry([self::nodeType()], [
       self::field('node.field_n_summary', 'geofield', ['event', 'page']),
       self::field('node.field_n_body', 'geofield', ['page']),

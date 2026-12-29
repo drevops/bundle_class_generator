@@ -48,6 +48,9 @@ final readonly class Generator {
    * A recorded file the scheme no longer lists is retired: deleted when it
    * is unedited, or kept by the policy when it was edited.
    *
+   * On a case-insensitive filesystem, a recorded path can name the same file
+   * as a listed one. That file is merged and renamed, and not retired.
+   *
    * @param \Drupal\bundle_class_generator\Scheme\HierarchySchemeInterface $scheme
    *   The scheme that listed the files.
    * @param list<\Drupal\bundle_class_generator\Scheme\GeneratedFile> $files
@@ -78,12 +81,15 @@ final readonly class Generator {
       $directory = $destinations[$file->module] ?? throw new \InvalidArgumentException(sprintf('No destination was given for module %s.', $file->module));
       $absolute = $directory . '/' . $file->path;
       LinkGuard::check($directory, $file->path);
-      $produced[$file->module][$file->path] = TRUE;
       $old = is_file($absolute) ? $this->filesystem->readFile($absolute) : NULL;
+      $disk_path = $old === NULL ? $file->path : $this->diskPath($directory, $file->path);
+      $produced[$file->module][$file->path] = TRUE;
+      $produced[$file->module][$disk_path] = TRUE;
       $new = $this->render($renderer, $file);
-      $previous = $records[$file->module][$file->path] ?? NULL;
+      $module_records = $records[$file->module] ?? [];
+      $previous = $module_records[$file->path] ?? ($old === NULL ? NULL : $this->recordOf($module_records, $directory, $disk_path));
       $merged = $this->fileMerger->merge($new, $old, $previous, $policy);
-      $results[] = $this->result($file->module, $file->path, $absolute, $old, $merged, $this->keepObsolete($this->record($new), $merged->content, $previous));
+      $results[] = $this->result($file->module, $file->path, $absolute, $old, $merged, $this->keepObsolete($this->record($new), $merged->content, $previous), $disk_path);
     }
 
     foreach ($records as $module => $module_records) {
@@ -95,6 +101,11 @@ final readonly class Generator {
         }
 
         LinkGuard::check($destinations[$module], $path);
+
+        if (isset($produced[$module][$this->diskPath($destinations[$module], $path)])) {
+          continue;
+        }
+
         $old = $this->filesystem->readFile($absolute);
         $merged = $this->fileMerger->retire($old, $record, $policy);
         $results[] = $this->result($module, $path, $absolute, $old, $merged, $merged->content === NULL ? NULL : $record);
@@ -102,6 +113,58 @@ final readonly class Generator {
     }
 
     return $results;
+  }
+
+  /**
+   * Spells the path of an existing file as the directories list it.
+   *
+   * On a case-insensitive filesystem, a file is found under any letter case
+   * of its name.
+   *
+   * @param string $directory
+   *   The module directory.
+   * @param string $path
+   *   The path relative to the module directory.
+   */
+  protected function diskPath(string $directory, string $path): string {
+    $spelled = [];
+
+    foreach (explode('/', $path) as $segment) {
+      $parent = implode('/', [$directory, ...$spelled]);
+      $names = is_readable($parent) ? (scandir($parent) ?: []) : [];
+
+      if (!in_array($segment, $names, TRUE)) {
+        $matches = array_filter($names, static fn(string $name): bool => mb_strtolower($name) === mb_strtolower($segment));
+        $segment = reset($matches) ?: $segment;
+      }
+
+      $spelled[] = $segment;
+    }
+
+    return implode('/', $spelled);
+  }
+
+  /**
+   * Finds the record of a file that is recorded in another letter case.
+   *
+   * @param array<string, array{hash: string, members: array<string, string>}> $records
+   *   The records of the module, keyed by path.
+   * @param string $directory
+   *   The module directory.
+   * @param string $disk_path
+   *   The path of the file as diskPath() spells it.
+   *
+   * @return array{hash: string, members: array<string, string>}|null
+   *   The record, or NULL when no recorded path names the file.
+   */
+  protected function recordOf(array $records, string $directory, string $disk_path): ?array {
+    foreach ($records as $path => $record) {
+      if (mb_strtolower($path) === mb_strtolower($disk_path) && is_file($directory . '/' . $path) && $this->diskPath($directory, $path) === $disk_path) {
+        return $record;
+      }
+    }
+
+    return NULL;
   }
 
   /**
@@ -174,6 +237,10 @@ final readonly class Generator {
     }
 
     foreach ($changes as $result) {
+      if ($result->previousPath !== NULL) {
+        $this->rename($result->absolutePath, basename($result->previousPath));
+      }
+
       match ($result->status) {
         FileResult::CREATED, FileResult::UPDATED => $this->filesystem->dumpFile($result->absolutePath, $result->new),
         FileResult::DELETED => $this->filesystem->remove($result->absolutePath),
@@ -183,10 +250,40 @@ final readonly class Generator {
   }
 
   /**
+   * Gives a file the letter case of its path.
+   *
+   * A write to an existing file keeps the letter case of its name. A rename
+   * between 2 names of 1 file can do nothing, so the file gets another name in
+   * between.
+   *
+   * @param string $absolute
+   *   The absolute path with the new name.
+   * @param string $previous_name
+   *   The name of the file on disk.
+   *
+   * @throws \Symfony\Component\Filesystem\Exception\IOException
+   *   When the file cannot be renamed. The file has its previous name, or the
+   *   message holds its temporary path.
+   */
+  protected function rename(string $absolute, string $previous_name): void {
+    $temporary = $this->filesystem->tempnam(dirname($absolute), basename($absolute));
+    $this->filesystem->rename($absolute, $temporary, TRUE);
+
+    try {
+      $this->filesystem->rename($temporary, $absolute);
+    }
+    catch (IOException $exception) {
+      $this->filesystem->rename($temporary, dirname($absolute) . '/' . $previous_name);
+
+      throw $exception;
+    }
+  }
+
+  /**
    * Renders a unified diff of a result.
    */
   public function diff(FileResult $result): string {
-    $header = sprintf("--- a/%s/%s\n+++ b/%s/%s\n", $result->module, $result->path, $result->module, $result->path);
+    $header = sprintf("--- a/%s/%s\n+++ b/%s/%s\n", $result->module, $result->previousPath ?? $result->path, $result->module, $result->path);
 
     return (new Differ(new UnifiedDiffOutputBuilder($header)))->diff($result->old, $result->new);
   }
@@ -235,16 +332,21 @@ final readonly class Generator {
    *   The merge outcome.
    * @param array{hash: string, members: array<string, string>}|null $record
    *   The hashes to record, or NULL to record nothing.
+   * @param string|null $disk_path
+   *   The path as diskPath() spells it, or NULL when it is the same path.
    */
-  protected function result(string $module, string $path, string $absolute, ?string $old, Merged $merged, ?array $record): FileResult {
+  protected function result(string $module, string $path, string $absolute, ?string $old, Merged $merged, ?array $record, ?string $disk_path = NULL): FileResult {
+    // A directory can hold files that are not generated, so only the name of
+    // the file itself changes.
+    $previous_path = $disk_path === NULL || basename($disk_path) === basename($path) ? NULL : $disk_path;
     $status = match (TRUE) {
       $merged->content === NULL => $old === NULL ? FileResult::UNCHANGED : FileResult::DELETED,
       $old === NULL => FileResult::CREATED,
-      $old === $merged->content => FileResult::UNCHANGED,
+      $old === $merged->content && $previous_path === NULL => FileResult::UNCHANGED,
       default => FileResult::UPDATED,
     };
 
-    return new FileResult($module, $path, $absolute, $status, $old ?? '', $merged->content ?? '', $merged->state, $merged->members, $merged->failures, $record);
+    return new FileResult($module, $path, $absolute, $status, $old ?? '', $merged->content ?? '', $merged->state, $merged->members, $merged->failures, $record, $previous_path);
   }
 
 }

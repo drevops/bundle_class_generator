@@ -1,4 +1,4 @@
-{# A single-value string, list_string, email or telephone field. #}
+{# A single-value field that holds a plain string. #}
 {% block get %}
 {% embed 'partials/method.twig' with {summary: 'Gets the ' ~ a.label ~ ' value.', fallback: 'Gets the value.', return: 'string|null', return_description: 'The value, or NULL when the field is empty.'} %}
 {% block signature %}get{{ a.method }}(): ?string{% endblock %}

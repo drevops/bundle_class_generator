@@ -27,6 +27,22 @@ final class Naming {
   ];
 
   /**
+   * The methods of the generated FieldTrait, which every bundle class inherits.
+   */
+  public const array FIELD_TRAIT_METHODS = [
+    'getFieldItems',
+    'getFieldString',
+    'getFieldStrings',
+    'getFieldInteger',
+    'getFieldBoolean',
+    'getFieldDate',
+    'getFieldTargetIds',
+    'getFieldLinks',
+    'getFieldReferencedEntities',
+    'getFieldReferencedEntity',
+  ];
+
+  /**
    * Checks whether a name can be declared as a PHP class.
    */
   public static function isClassName(string $name): bool {
@@ -41,10 +57,28 @@ final class Naming {
   }
 
   /**
+   * Checks whether a namespace is a module's root namespace or below it.
+   *
+   * The comparison is case-sensitive, as PSR-4 autoloading is.
+   */
+  public static function isInModule(string $namespace, string $module): bool {
+    return str_starts_with($namespace . '\\', 'Drupal\\' . $module . '\\');
+  }
+
+  /**
    * Checks whether a name can be part of a PHP name, such as a method suffix.
    */
   public static function isNamePart(string $name): bool {
     return preg_match('/^[A-Za-z0-9_\x80-\xff]+$/D', $name) === 1;
+  }
+
+  /**
+   * Checks whether the generated FieldTrait declares a method.
+   *
+   * PHP compares method names case-insensitively.
+   */
+  public static function isFieldTraitMethod(string $name): bool {
+    return in_array(strtolower($name), array_map(strtolower(...), self::FIELD_TRAIT_METHODS), TRUE);
   }
 
   /**

@@ -10,6 +10,7 @@ use Drupal\bundle_class_generator\Generator\Generator;
 use Drupal\bundle_class_generator\Plan\Accessor;
 use Drupal\bundle_class_generator\Plan\Concept;
 use Drupal\bundle_class_generator\Plan\Layer;
+use Drupal\bundle_class_generator\Plan\Naming;
 use Drupal\bundle_class_generator\Plan\Plan;
 use Drupal\bundle_class_generator\Plan\PlanResolver;
 use Drupal\bundle_class_generator\Plan\ResolvedConcept;
@@ -226,6 +227,33 @@ class ConceptTraitSchemeTest extends UnitTestCase {
         $this->assertStringNotContainsString($snippet, $rendered[$path], $path);
       }
     }
+  }
+
+  /**
+   * Tests plan validation covers every base method an accessor could replace.
+   *
+   * An accessor is a getter or a setter, so other methods never clash.
+   */
+  public function testBaseFileMethods(): void {
+    // Prepare.
+    $scheme = new ConceptTraitScheme();
+    $layers = (new PlanResolver())->resolve(self::twoLayerPlan(), self::twoLayerRegistries());
+    $files = array_values(array_filter($scheme->files($layers), static fn(GeneratedFile $file): bool => str_starts_with($file->template, 'scaffold/')));
+
+    // Act.
+    $results = (new Generator())->compare($scheme, $files, ['ct_entity' => vfsStream::url('root/ct_entity')]);
+    $methods = [];
+
+    foreach ($results as $result) {
+      preg_match_all('/\bfunction\s+&?(\w+)\s*\(/', $result->new, $matches);
+      $methods[$result->path] = $matches[1];
+    }
+
+    // Assert.
+    $this->assertCount(6, $methods);
+    $this->assertSame(Naming::FIELD_TRAIT_METHODS, $methods['src/Entity/FieldTrait.php'], 'Naming::FIELD_TRAIT_METHODS must list the methods of the field trait template, in order.');
+    unset($methods['src/Entity/FieldTrait.php']);
+    $this->assertSame([], preg_grep('/^[gs]et/i', array_merge(...array_values($methods))), 'Plan validation must refuse accessors named like these methods.');
   }
 
   /**

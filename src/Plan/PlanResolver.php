@@ -283,7 +283,7 @@ final class PlanResolver {
             $this->errors[] = sprintf('Concept %s reads %s with different field types. Split it into a concept per entity type.', $name, $method);
           }
 
-          $this->checkCoreMethod($registry, $entity_type_id, $method);
+          $this->checkBaseMethod($registry, $field, $method);
           $id_getter = $this->idGetter($layer, $registry, $field, $kind);
           $id_getters[(string) $id_getter] = TRUE;
           $accessors[$entity_type_id][] = new Accessor($field, $method, $kind ?? '', $id_getter);
@@ -348,9 +348,10 @@ final class PlanResolver {
    * Reports lower-owned fields whose storage differs between the sources.
    *
    * A lower layer generates its accessors from its own source, so a field
-   * whose cardinality or target differs in this layer's source would be read
-   * through an accessor of the wrong shape. Excluding the field in this layer
-   * leaves the inherited accessor in place, so it does not clear the error.
+   * whose type, cardinality or target differs in this layer's source would be
+   * read through an accessor of the wrong shape. Excluding the field in this
+   * layer leaves the inherited accessor in place, so it does not clear the
+   * error.
    *
    * @param \Drupal\bundle_class_generator\Plan\Layer $layer
    *   The layer.
@@ -498,7 +499,7 @@ final class PlanResolver {
         $this->errors[] = sprintf('%s gets the method name %s, which is not valid in PHP. Give the field another name under "method_names" in layer %s.', $field->key(), $method, $layer->module);
       }
 
-      $this->checkCoreMethod($registry, $bundle->entityType, $method);
+      $this->checkBaseMethod($registry, $field, $method);
       $kind = $this->kind($field);
       $plain[] = new Accessor($field, $method, $kind ?? '', $this->idGetter($layer, $registry, $field, $kind));
     }
@@ -638,6 +639,10 @@ final class PlanResolver {
 
     if ($id_getter !== NULL && method_exists($core, 'get' . $id_getter)) {
       $this->errors[] = sprintf('%s::get%s() exists. Give the ID getter of %s another name in the plan.', $core, $id_getter, $field->key());
+    }
+
+    if ($id_getter !== NULL && Naming::isFieldTraitMethod('get' . $id_getter)) {
+      $this->errors[] = sprintf('FieldTrait::get%s() exists. Give the ID getter of %s another name in the plan.', $id_getter, $field->key());
     }
 
     return $id_getter;
@@ -808,14 +813,21 @@ final class PlanResolver {
   }
 
   /**
-   * Records an error when a getter or setter would replace a core method.
+   * Records an error when a getter or setter would replace a base method.
+   *
+   * A bundle class inherits the methods of the core entity class and of the
+   * generated FieldTrait.
    */
-  protected function checkCoreMethod(FieldRegistry $registry, string $entity_type_id, string $method): void {
-    $core = $registry->entityType($entity_type_id)->coreClass;
+  protected function checkBaseMethod(FieldRegistry $registry, Field $field, string $method): void {
+    $core = $registry->entityType($field->entityType)->coreClass;
 
     foreach (['get', 'set'] as $verb) {
       if (method_exists($core, $verb . $method)) {
         $this->errors[] = sprintf('%s::%s%s() exists. Give the method another name in the plan.', $core, $verb, $method);
+      }
+
+      if (Naming::isFieldTraitMethod($verb . $method)) {
+        $this->errors[] = sprintf('FieldTrait::%s%s() exists. Give the method of %s another name in the plan.', $verb, $method, $field->key());
       }
     }
   }

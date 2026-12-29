@@ -17,12 +17,12 @@ final readonly class FileResult {
   public const string CREATED = 'created';
 
   /**
-   * The file exists with different content.
+   * The file exists with different content or in another letter case.
    */
   public const string UPDATED = 'updated';
 
   /**
-   * The file exists with the same content, or stays absent.
+   * The file exists with the same name and content, or stays absent.
    */
   public const string UNCHANGED = 'unchanged';
 
@@ -54,6 +54,9 @@ final readonly class FileResult {
    *   The members the 'fail' policy stops on.
    * @param array{hash: string, members: array<string, string>}|null $record
    *   The hashes to record in the manifest, or NULL to record nothing.
+   * @param string|null $previousPath
+   *   The path of the file on disk when its name differs from $path in letter
+   *   case, or NULL.
    */
   public function __construct(
     public string $module,
@@ -66,6 +69,7 @@ final readonly class FileResult {
     public array $members = [],
     public array $failures = [],
     public ?array $record = NULL,
+    public ?string $previousPath = NULL,
   ) {}
 
   /**
