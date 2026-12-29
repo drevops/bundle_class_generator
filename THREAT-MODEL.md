@@ -64,7 +64,7 @@ GitHub Actions test every push and pull request to `1.x`. A deploy workflow mirr
 - invariants:
   - I6 Every entity type, bundle and field label is cleaned when its object is built. Invalid UTF-8 is scrubbed, each run of whitespace and control characters becomes 1 space, every `*/` becomes `* /` and a space follows every `@`, so a docblock holds no plugin annotation. Field types and target types are cleaned the same way. Enforced: `src/Registry/Label.php` `clean()`, called from the constructors of `src/Registry/Field.php`, `src/Registry/Bundle.php` and `src/Registry/EntityTypeInfo.php`.
   - I26 The files of a config directory are read as plain YAML (I25). A linked file is refused, and a file name with a control character is skipped. Enforced: `src/Registry/ConfigDirectoryFieldSource.php` `read()` and `yaml()`.
-  - I7 Every entity type ID that a plan or option names is defined on the site, or reading the source throws. Enforced: `src/Registry/EntityTypeResolver.php` `entityType()`.
+  - I7 Every entity type ID that a plan or option names is defined on the site, or reading the source throws. Reading from the site also throws for an entity type that can't hold fields. Enforced: `src/Registry/EntityTypeResolver.php` `entityType()`, `src/Registry/SiteFieldSource.php` `read()`.
 - sinks: labels go into generated docblocks and terminal output. Names go into the generated code of S3.
 
 ### S3 Resolution, rendering and file writes
