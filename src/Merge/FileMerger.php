@@ -426,8 +426,10 @@ final readonly class FileMerger {
       return;
     }
 
-    $opening = str_ends_with(rtrim(substr($new->code, 0, $new->bodyEnd)), '{');
-    $edits[] = [$new->bodyEnd, $new->bodyEnd, ($opening ? "\n" : '') . implode("\n\n", $body) . "\n\n"];
+    // The render can end its body with or without a blank line.
+    $before = substr($new->code, 0, $new->bodyEnd);
+    $newlines = substr_count($before, "\n", strlen(rtrim($before)));
+    $edits[] = [$new->bodyEnd, $new->bodyEnd, str_repeat("\n", max(0, 2 - $newlines)) . implode("\n\n", $body) . "\n\n"];
   }
 
   /**
