@@ -477,6 +477,31 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
   }
 
   /**
+   * Tests the check passes on a custom method in an empty interface body.
+   */
+  public function testGenerateCheckCustomMemberInEmptyBody(): void {
+    $command = $this->command();
+    $interface = $this->moduleDirectory() . '/src/Entity/Node/NodeInterface.php';
+    $original = (string) file_get_contents($interface);
+    $options = ['modified' => 'fail', 'missing' => 'restore', 'obsolete' => 'delete', 'dry-run' => FALSE, 'diff' => TRUE, 'check' => TRUE, 'destination' => NULL, 'templates' => NULL, 'no-tests' => TRUE];
+    $edited = str_replace("{\n\n}", "{\n\n  /**\n   * Gets the custom value.\n   */\n  public function getCustom(): string;\n\n}", $original, $count);
+    $this->assertSame(1, $count);
+
+    try {
+      file_put_contents($interface, $edited);
+
+      $this->assertSame(0, $command->generate('bcg_test_generated', $options));
+      $this->assertStringContainsString('All 10 files are current.', $this->buffer->fetch());
+
+      $this->assertSame(0, $command->generate('bcg_test_generated', ['check' => FALSE] + $options));
+      $this->assertSame($edited, file_get_contents($interface));
+    }
+    finally {
+      file_put_contents($interface, $original);
+    }
+  }
+
+  /**
    * Tests write failures and the warning about an edited record.
    */
   public function testWriteFailures(): void {
