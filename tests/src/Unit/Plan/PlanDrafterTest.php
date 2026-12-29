@@ -168,6 +168,20 @@ class PlanDrafterTest extends UnitTestCase {
       ],
     ];
 
+    yield 'methods the field trait declares get a suffix' => [
+      self::registry($node, [
+        self::field('node.field_field_string', 'string', ['article', 'event']),
+        self::field('node.field_field_boolean', 'boolean', ['article']),
+        self::field('node.field_summary', 'string', ['article']),
+      ]),
+      [],
+      [],
+      [
+        'concepts' => ['FieldStringField' => ['scope' => 'node', 'methods' => ['FieldStringField' => ['node' => 'field_field_string']]]],
+        'method_names' => ['field_field_boolean' => 'FieldBooleanField'],
+      ],
+    ];
+
     yield 'methods lower layers take get a numbered suffix' => [
       self::registry($node, [self::field('node.field_title', 'string', ['article', 'event'])]),
       [],

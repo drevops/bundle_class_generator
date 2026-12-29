@@ -328,7 +328,8 @@ final readonly class PlanDrafter {
    * Checks whether a method name is valid and free on some entity types.
    *
    * A name is taken when another accessor uses it, case-insensitively, or
-   * when the core class of the entity type declares its getter or setter.
+   * when the core class of the entity type or the generated FieldTrait
+   * declares its getter or setter.
    *
    * @param string $method
    *   The method name base.
@@ -341,6 +342,10 @@ final readonly class PlanDrafter {
    */
   protected function isFreeMethod(string $method, array $entity_type_ids, array $used, FieldRegistry $registry): bool {
     if (preg_match('/^[A-Z][A-Za-z0-9]*$/', $method) !== 1) {
+      return FALSE;
+    }
+
+    if (Naming::isFieldTraitMethod('get' . $method) || Naming::isFieldTraitMethod('set' . $method)) {
       return FALSE;
     }
 
