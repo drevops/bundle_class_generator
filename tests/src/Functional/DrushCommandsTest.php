@@ -244,6 +244,12 @@ class DrushCommandsTest extends BrowserTestBase {
       $this->assertSame('', $this->getOutput(), $format);
       $this->assertSame($error, trim($this->getErrorOutput()), $format);
     }
+
+    $manifest['plan']['namespace'] = 'Drupal\yoursite_entity\Entity';
+    file_put_contents($manifest_file, Yaml::encode($manifest));
+    $this->drush('bcg:status', [], ['format' => 'json']);
+    $rows = json_decode($this->getOutput(), TRUE, 512, JSON_THROW_ON_ERROR);
+    $this->assertContains('src/Entity/FieldTrait.php', array_column($rows, 'path'));
   }
 
   /**

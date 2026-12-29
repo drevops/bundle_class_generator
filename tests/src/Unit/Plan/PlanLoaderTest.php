@@ -142,6 +142,8 @@ class PlanLoaderTest extends UnitTestCase {
 
     yield 'namespace with a parent segment' => [['layers' => [$valid + ['namespace' => 'Drupal\foo\..\..\x']]], [$namespace_error]];
     yield 'namespace with an empty segment' => [['layers' => [$valid + ['namespace' => 'Drupal\foo\\\\Entity']]], [$namespace_error]];
+    yield 'namespace with a leading backslash' => [['layers' => [$valid + ['namespace' => '\Drupal\foo\Entity']]], [$namespace_error]];
+    yield 'namespace with a trailing backslash' => [['layers' => [$valid + ['namespace' => 'Drupal\foo\Entity\\']]], [$namespace_error]];
     yield 'namespace with a slash' => [['layers' => [$valid + ['namespace' => 'Drupal/foo']]], [$namespace_error]];
     yield 'non-string namespace' => [['layers' => [$valid + ['namespace' => ['Drupal']]]], [$namespace_error]];
     $outside_error = static fn(string $module, string $value): string => sprintf('Layer %s has "namespace" "%s", which is outside the module. Use a namespace under the module, such as "namespace: Drupal\%s\Entity".', $module, $value, $module);
