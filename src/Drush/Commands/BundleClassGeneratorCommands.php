@@ -604,7 +604,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
    */
   protected function warnUntrusted(): void {
     foreach ($this->planRunner->untrusted() as $module) {
-      $this->errorOutput()->writeln(sprintf('[warning] The record in %s/%s does not match its checksum, so files were compared with fresh renders.', $module, Manifest::FILENAME));
+      $this->print(sprintf("[warning] The record in %s/%s does not match its checksum, so files were compared with fresh renders.\n", $module, Manifest::FILENAME), $this->errorOutput());
     }
   }
 

@@ -14,6 +14,9 @@ use org\bovigo\vfs\vfsStreamWrapper;
  * An existing file keeps its name when another file is renamed over it. A
  * rename between 2 spellings of 1 file does nothing, as rename(2) specifies
  * for 2 names of the same file.
+ *
+ * The match also folds characters that have no lowercase form of their own,
+ * such as the long s, and each file reports an inode, as on a real disk.
  */
 final class CaseInsensitiveStream extends vfsStreamWrapper {
 
@@ -35,6 +38,22 @@ final class CaseInsensitiveStream extends vfsStreamWrapper {
     $to = $this->spelling($this->resolvePath(vfsStream::path($path_to)));
 
     return $from === $to || parent::rename(vfsStream::url($from), vfsStream::url($to));
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  // phpcs:ignore Drupal.NamingConventions.ValidFunctionName.ScopeNotCamelCaps
+  public function url_stat($path, $flags) {
+    $stat = parent::url_stat($path, $flags);
+
+    if (empty($stat)) {
+      return $stat;
+    }
+
+    $inode = spl_object_id($this->getContent($this->resolvePath(vfsStream::path($path))));
+
+    return array_replace($stat, [1 => $inode, 'ino' => $inode]);
   }
 
   /**
@@ -63,7 +82,7 @@ final class CaseInsensitiveStream extends vfsStreamWrapper {
       $directory = NULL;
 
       foreach ($children as $child) {
-        if (strcasecmp((string) $child->getName(), $segment) === 0) {
+        if (mb_convert_case((string) $child->getName(), MB_CASE_FOLD) === mb_convert_case($segment, MB_CASE_FOLD)) {
           $segments[$index] = $child->getName();
           $directory = $child;
         }

@@ -538,6 +538,23 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
   }
 
   /**
+   * Tests a module name in the checksum warning is printed as text.
+   */
+  public function testChecksumWarningWithControlCharacters(): void {
+    // Prepare.
+    $repository = $this->container->get('bundle_class_generator.manifest_repository');
+    $name = "bcg_\u{009B}2K\u{202E}";
+    (new \ReflectionProperty($repository, 'manifests'))->setValue($repository, [$name => new Manifest($name, $this->scratch, [], [], NULL, FALSE)]);
+    $command = $this->command();
+
+    // Act.
+    (new \ReflectionMethod($command, 'warnUntrusted'))->invoke($command);
+
+    // Assert.
+    $this->assertSame("[warning] The record in bcg_\u{FFFD}2K\u{FFFD}/bundle_class_generator.manifest.yml does not match its checksum, so files were compared with fresh renders.\n", $this->buffer->fetch());
+  }
+
+  /**
    * Tests a manifest that is a symbolic link is neither written nor compared.
    */
   public function testManifestThroughLink(): void {
