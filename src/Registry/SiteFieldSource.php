@@ -6,9 +6,8 @@ namespace Drupal\bundle_class_generator\Registry;
 
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
-use Drupal\Core\Entity\FieldableEntityInterface;
-
 // cspell:ignore Fieldable
+use Drupal\Core\Entity\FieldableEntityInterface;
 
 /**
  * Reads bundles and configurable fields from the active site.
