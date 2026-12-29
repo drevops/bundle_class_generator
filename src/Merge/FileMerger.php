@@ -176,13 +176,19 @@ final readonly class FileMerger {
     $failures = [...$failures, ...$this->importClashes($imports)];
     $this->importEdits($new, $imports, $edits);
     $this->implementsEdits($new, $interfaces, $edits);
-    $this->bodyEdits($new, $body, $edits);
+    $header = array_intersect_key($body, ['doc' => TRUE, 'attributes' => TRUE]);
+    $this->headerEdits($new, $header, $edits);
     usort($edits, static fn(array $a, array $b): int => $b[0] <=> $a[0]);
     $content = $new->code;
 
     foreach ($edits as [$start, $end, $text]) {
       $content = substr_replace($content, $text, $start, $end - $start);
     }
+
+    // Every edit ends at or before the end of the body, so the text after it
+    // keeps its length.
+    $body_end = strlen($content) - strlen($new->code) + $new->bodyEnd;
+    $content = $this->appendMembers($content, $body_end, array_diff_key($body, $header));
 
     return new Merged($state, $content, $states, $failures);
   }
@@ -394,42 +400,54 @@ final readonly class FileMerger {
   }
 
   /**
-   * Adds the edit that appends kept members the render does not have.
+   * Adds the edits that insert header members the render does not have.
    *
    * @param \Drupal\bundle_class_generator\Merge\Members $new
    *   The new render.
-   * @param array<string, string> $body
-   *   The member texts, keyed by member key.
+   * @param array<string, string> $header
+   *   The texts of the docblock and the attributes, keyed by member key.
    * @param list<array{int, int, string}> $edits
    *   The edits, extended in place.
    */
-  protected function bodyEdits(Members $new, array $body, array &$edits): void {
+  protected function headerEdits(Members $new, array $header, array &$edits): void {
     $order = ['doc', 'attributes', 'declaration'];
     $inserts = [];
 
     // A header member goes before the next header member the render has, so
     // the docblock stays above the attributes.
     foreach (['doc', 'attributes'] as $index => $key) {
-      if (isset($body[$key])) {
+      if (isset($header[$key])) {
         $next = array_values(array_intersect(array_slice($order, $index + 1), array_keys($new->ranges)))[0];
         $at = $new->ranges[$next][0];
-        $inserts[$at] = ($inserts[$at] ?? '') . $body[$key] . "\n";
-        unset($body[$key]);
+        $inserts[$at] = ($inserts[$at] ?? '') . $header[$key] . "\n";
       }
     }
 
     foreach ($inserts as $at => $text) {
       $edits[] = [$at, $at, $text];
     }
+  }
 
-    if ($body === []) {
-      return;
+  /**
+   * Appends members to a body, with 1 blank line above and below each.
+   *
+   * @param string $code
+   *   The code.
+   * @param int $body_end
+   *   The position where the body ends.
+   * @param array<string, string> $members
+   *   The member texts, keyed by member key.
+   */
+  protected function appendMembers(string $code, int $body_end, array $members): string {
+    if ($members === []) {
+      return $code;
     }
 
-    // The render can end its body with or without a blank line.
-    $before = substr($new->code, 0, $new->bodyEnd);
+    // The body can end with or without a blank line.
+    $before = substr($code, 0, $body_end);
     $newlines = substr_count($before, "\n", strlen(rtrim($before)));
-    $edits[] = [$new->bodyEnd, $new->bodyEnd, str_repeat("\n", max(0, 2 - $newlines)) . implode("\n\n", $body) . "\n\n"];
+
+    return $before . str_repeat("\n", max(0, 2 - $newlines)) . implode("\n\n", $members) . "\n\n" . substr($code, $body_end);
   }
 
   /**

@@ -426,7 +426,7 @@ class FileMergerTest extends UnitTestCase {
   public function testMergeCustomMemberSpacing(string $body, string $expected): void {
     // Prepare.
     $merger = new FileMerger();
-    $policy = new MergePolicy(MergePolicy::FAIL);
+    $policy = new MergePolicy(MergePolicy::FAIL, MergePolicy::KEEP_DELETED);
     $declaration = "<?php\n\nnamespace Drupal\\x;\n\ninterface PageInterface extends Base ";
     $render = $declaration . $body . "\n";
     $custom = "  /**\n   * Gets B.\n   */\n  public function getB(): string;";
@@ -438,7 +438,7 @@ class FileMergerTest extends UnitTestCase {
 
     // Assert.
     $this->assertSame($content, $spaced->content);
-    $this->assertSame(['method getB' => MemberState::CUSTOM], $spaced->members);
+    $this->assertSame(MemberState::CUSTOM, $spaced->members['method getB']);
     $this->assertSame([], $spaced->failures);
     $this->assertSame($content, $unspaced->content);
   }
@@ -454,6 +454,9 @@ class FileMergerTest extends UnitTestCase {
     yield 'empty body on 1 line' => ['{}', "\n\n"];
     yield 'member with a blank line below it' => ["{\n\n" . $method . "\n\n}", "\n\n" . $method . "\n\n"];
     yield 'member without a blank line below it' => ["{\n\n" . $method . "\n}", "\n\n" . $method . "\n\n"];
+    yield 'deleted member with a blank line below it' => ["{\n\n" . $method . "\n\n}", "\n\n"];
+    yield 'deleted member without a blank line below it' => ["{\n\n" . $method . "\n}", "\n\n"];
+    yield 'deleted member without a blank line around it' => ["{\n" . $method . "\n}", "\n\n"];
   }
 
   /**
