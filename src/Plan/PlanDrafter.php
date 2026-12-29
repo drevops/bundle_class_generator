@@ -13,7 +13,8 @@ use Drupal\bundle_class_generator\Registry\FieldRegistry;
  *
  * Each group of fields that sit on exactly the same 2 or more bundles of an
  * entity type becomes a concept, and every other field a plain method. A
- * name that would clash gets a suffix, so the draft resolves as written.
+ * name that would clash gets a suffix. Resolving the draft can still report
+ * errors, such as a bundle name that is not a machine name.
  */
 final readonly class PlanDrafter {
 

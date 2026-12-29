@@ -224,7 +224,7 @@ final readonly class CoverageReport {
    * @param string $field_name
    *   The field name.
    * @param list<string> $patterns
-   *   Field names or patterns with '*'.
+   *   Field names or patterns with '*' or '?'.
    */
   protected function matches(string $field_name, array $patterns): bool {
     return Naming::matches($field_name, $patterns);

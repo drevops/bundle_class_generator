@@ -39,7 +39,9 @@ final readonly class PlanExporter {
    *   The layer in its plan array form.
    *
    * @throws \Drupal\bundle_class_generator\Plan\PlanException
-   *   When the module holds no bundle class or concept interface.
+   *   When the namespace is outside the module, when the settings name no
+   *   entity type and the code holds no bundle class or concept trait, or
+   *   when 1 plan cannot describe the code.
    * @throws \Symfony\Component\Filesystem\Exception\IOException
    *   When a path below the module directory is a symbolic link.
    */

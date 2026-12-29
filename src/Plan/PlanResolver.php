@@ -348,9 +348,10 @@ final class PlanResolver {
    * Reports lower-owned fields whose storage differs between the sources.
    *
    * A lower layer generates its accessors from its own source, so a field
-   * whose cardinality or target differs in this layer's source would be read
-   * through an accessor of the wrong shape. Excluding the field in this layer
-   * leaves the inherited accessor in place, so it does not clear the error.
+   * whose type, cardinality or target differs in this layer's source would be
+   * read through an accessor of the wrong shape. Excluding the field in this
+   * layer leaves the inherited accessor in place, so it does not clear the
+   * error.
    *
    * @param \Drupal\bundle_class_generator\Plan\Layer $layer
    *   The layer.
