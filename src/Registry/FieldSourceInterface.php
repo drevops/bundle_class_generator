@@ -15,10 +15,11 @@ interface FieldSourceInterface {
    * @param list<string> $entity_type_ids
    *   The entity type IDs.
    *
-   * @throws \RuntimeException
+   * @throws \Drupal\bundle_class_generator\Registry\FieldSourceException
    *   When the source cannot be read.
-   * @throws \InvalidArgumentException
-   *   When an entity type does not exist.
+   * @throws \Drupal\bundle_class_generator\Registry\EntityTypeException
+   *   When an entity type does not exist, or the source rejects it because it
+   *   cannot hold fields.
    */
   public function read(array $entity_type_ids): FieldRegistry;
 

@@ -23,7 +23,7 @@ final readonly class ConfigDirectoryFieldSource implements FieldSourceInterface 
     $names = is_dir($this->directory) ? scandir($this->directory) : FALSE;
 
     if ($names === FALSE) {
-      throw new \RuntimeException(sprintf('Cannot read the config directory %s.', $this->directory));
+      throw new FieldSourceException(sprintf('Cannot read the config directory %s.', $this->directory));
     }
 
     // File names hold machine names that reach the terminal, and no machine
@@ -165,25 +165,25 @@ final readonly class ConfigDirectoryFieldSource implements FieldSourceInterface 
    * @return array<string, mixed>
    *   The parsed data, or an empty array when the file holds no mapping.
    *
-   * @throws \RuntimeException
+   * @throws \Drupal\bundle_class_generator\Registry\FieldSourceException
    *   When the file is a symbolic link, cannot be read or is not valid YAML.
    */
   protected function yaml(string $file): array {
     if (is_link($file)) {
-      throw new \RuntimeException(sprintf('The config file %s is a symbolic link. Replace it with a real file.', $file));
+      throw new FieldSourceException(sprintf('The config file %s is a symbolic link. Replace it with a real file.', $file));
     }
 
     $contents = file_get_contents($file);
 
     if ($contents === FALSE) {
-      throw new \RuntimeException(sprintf('Cannot read the config file %s.', $file));
+      throw new FieldSourceException(sprintf('Cannot read the config file %s.', $file));
     }
 
     try {
       $data = PlainYaml::decode($contents);
     }
     catch (InvalidDataTypeException $exception) {
-      throw new \RuntimeException(sprintf('The config file %s is not valid YAML: %s', $file, $exception->getMessage()), 0, $exception);
+      throw new FieldSourceException(sprintf('The config file %s is not valid YAML: %s', $file, $exception->getMessage()), 0, $exception);
     }
 
     return is_array($data) ? $data : [];

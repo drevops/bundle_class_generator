@@ -268,6 +268,38 @@ class DrushCommandsTest extends BrowserTestBase {
   }
 
   /**
+   * Tests the fields command prints rows to stdout and errors to stderr.
+   */
+  public function testFieldsOutput(): void {
+    $errors = [
+      '[error] Entity type missing does not exist.' => ['entity-type' => 'missing'],
+      '[error] Cannot read the config directory ' . $this->root . '/modules/missing.' => ['source' => 'dir', 'dir' => 'modules/missing'],
+    ];
+
+    foreach ($errors as $error => $options) {
+      foreach (['table', 'json'] as $format) {
+        $this->drush('bcg:fields', [], $options + ['format' => $format], NULL, NULL, 1);
+        $this->assertSame('', $this->getOutput(), $format);
+        $this->assertSame($error, trim($this->getErrorOutput()), $format);
+      }
+    }
+
+    $this->drush('bcg:fields', [], ['entity-type' => 'node', 'format' => 'json']);
+    $rows = json_decode($this->getOutput(), TRUE, 512, JSON_THROW_ON_ERROR);
+    $this->assertSame(['field_subtitle', 'field_tags', 'field_subtitle', 'field_venue'], array_column($rows, 'field'));
+    $this->assertSame('', trim($this->getErrorOutput()));
+
+    $this->drush('bcg:fields', [], ['bundle' => 'missing', 'format' => 'table']);
+    $this->assertStringContainsString('Entity type', $this->getOutput());
+    $this->assertStringNotContainsString('<info>', $this->getOutput());
+    $this->drush('bcg:fields', [], ['bundle' => 'missing', 'format' => 'json']);
+    $this->assertSame('[]', $this->getOutput());
+
+    $this->drush('bcg:coverage', [], ['entity-type' => 'missing'], NULL, NULL, 1);
+    $this->assertSame('[error] Entity type missing does not exist.', $this->getOutput());
+  }
+
+  /**
    * Tests planning and generating from a config directory a theme could ship.
    *
    * A config directory source defaults to 'fill_in' registration, so the

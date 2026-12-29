@@ -36,6 +36,12 @@ final class LiteralRows extends RowsOfFields {
   public function restructure(FormatterOptions $options): TableTransformation {
     $rows = $this->getArrayCopy();
 
+    // The formatter parses tags only after a mark, and the header of a table
+    // without rows still has tags.
+    if ($rows === []) {
+      $this->literalFormatter->mark('');
+    }
+
     // The string format renders no cells, and parses tags in a buffer of its
     // own before the text reaches the output.
     if ($this->getFormatter() instanceof StringFormatter) {
