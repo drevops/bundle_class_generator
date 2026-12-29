@@ -23,6 +23,7 @@ use Drupal\bundle_class_generator\Analysis\AccessorInfo;
 use Drupal\bundle_class_generator\Analysis\ClassInspector;
 use Drupal\node\Entity\Node;
 use Drupal\node\NodeInterface as CoreNodeInterface;
+use Drupal\Tests\bundle_class_generator\Unit\Fixtures\FixtureRoot;
 use Drupal\Tests\bundle_class_generator\Unit\Fixtures\InspectorTrait;
 use Drupal\Tests\UnitTestCase;
 use PhpParser\NodeFinder;
@@ -255,6 +256,36 @@ class ClassInspectorTest extends UnitTestCase {
     // Act and assert.
     $this->assertSame(LegacyFormatTrait::class, $inspector->declarer($alias, [LegacyFormatTrait::class]), 'An alias resolves to the trait method it renames.');
     $this->assertNull($inspector->declarer($alias, []), 'A trait method without its trait in the list has no declarer.');
+  }
+
+  /**
+   * Tests reading the source of a method.
+   *
+   * @param class-string $class
+   *   The class or trait.
+   * @param string $method
+   *   The method name.
+   * @param string $expected
+   *   The expected source.
+   */
+  #[DataProvider('dataProviderSource')]
+  public function testSource(string $class, string $method, string $expected): void {
+    FixtureRoot::register();
+
+    $this->assertSame($expected, ClassInspector::source(new \ReflectionMethod($class, $method)));
+  }
+
+  /**
+   * Data provider for testSource.
+   */
+  public static function dataProviderSource(): \Iterator {
+    $teaser = "  public function getTeaser(): string {\n    return \$this->trimText((string) \$this->get('field_fx_teaser'));\n  }\n";
+
+    yield 'method of a class' => [LegacyStory::class, 'getWriter', "  public function getWriter(): ?string {\n    return \$this->field_fx_author_name->value ?? NULL;\n  }\n"];
+    yield 'method of a trait' => [LegacyFormatTrait::class, 'getTeaser', $teaser];
+    yield 'trait method read through a class' => [LegacyStory::class, 'getTeaser', $teaser];
+    yield 'alias of a trait method' => [LegacyStory::class, 'getIntro', $teaser];
+    yield 'method on 1 line' => [SubtitleFieldInterface::class, 'getSubtitle', "  public function getSubtitle(): ?string;\n"];
   }
 
   /**

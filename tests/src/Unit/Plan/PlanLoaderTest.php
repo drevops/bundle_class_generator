@@ -339,6 +339,34 @@ class PlanLoaderTest extends UnitTestCase {
   }
 
   /**
+   * Tests reading a list of strings.
+   *
+   * @param mixed $value
+   *   The value.
+   * @param list<string> $expected
+   *   The expected strings.
+   */
+  #[DataProvider('dataProviderStrings')]
+  public function testStrings(mixed $value, array $expected): void {
+    $this->assertSame($expected, PlanLoader::strings($value));
+  }
+
+  /**
+   * Data provider for testStrings.
+   */
+  public static function dataProviderStrings(): \Iterator {
+    yield 'null' => [NULL, []];
+    yield 'string' => ['node', []];
+    yield 'object' => [new \ArrayObject(['node']), []];
+    yield 'empty list' => [[], []];
+    yield 'list of strings' => [['node', 'media'], ['node', 'media']];
+    yield 'keys dropped' => [['b' => 'node', 7 => 'media'], ['node', 'media']];
+    yield 'scalars cast' => [[5, 1.5, TRUE, FALSE], ['5', '1.5', '1', '']];
+    yield 'other items dropped' => [['node', NULL, ['media'], new \ArrayObject(), 'user'], ['node', 'user']];
+    yield 'whitespace, blanks and duplicates kept' => [[' node ', '', 'node', 'node'], [' node ', '', 'node', 'node']];
+  }
+
+  /**
    * Gets plan data that sets every setting.
    *
    * @return array<string, mixed>
