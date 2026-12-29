@@ -390,12 +390,13 @@ final class BundleClassGeneratorCommands extends DrushCommands {
   ])]
   #[CLI\Usage(name: 'drush bcg:status', description: 'Every edited, custom, missing, stale or obsolete file and member.')]
   #[CLI\Usage(name: 'drush bcg:status yoursite_entity --format=json', description: 'The site layer only, for tools and AI skills.')]
-  public function status(string $modules = '', array $options = ['all' => FALSE, 'format' => 'table']): LiteralRows {
+  public function status(string $modules = '', array $options = ['all' => FALSE, 'format' => 'table']): LiteralRows|int {
     try {
       $results = $this->planRunner->compare($this->list($modules));
     }
-    catch (PlanException | IOException $exception) {
-      throw new \RuntimeException($this->printable($exception instanceof PlanException ? implode("\n", $exception->errors) : $exception->getMessage()), 0, $exception);
+    catch (PlanException | \InvalidArgumentException | IOException $exception) {
+      // Standard output holds only the formatted rows.
+      return $this->failure($exception instanceof PlanException ? $exception->errors : [$exception->getMessage()], $this->errorOutput());
     }
 
     $this->warnUntrusted();
@@ -570,11 +571,8 @@ final class BundleClassGeneratorCommands extends DrushCommands {
    * Warns about manifests whose record no longer matches its checksum.
    */
   protected function warnUntrusted(): void {
-    $output = $this->output();
-    $stderr = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
-
     foreach ($this->planRunner->untrusted() as $module) {
-      $stderr->writeln(sprintf('[warning] The record in %s/%s does not match its checksum, so files were compared with fresh renders.', $module, Manifest::FILENAME));
+      $this->errorOutput()->writeln(sprintf('[warning] The record in %s/%s does not match its checksum, so files were compared with fresh renders.', $module, Manifest::FILENAME));
     }
   }
 
@@ -583,13 +581,24 @@ final class BundleClassGeneratorCommands extends DrushCommands {
    *
    * @param list<string> $errors
    *   The errors.
+   * @param \Symfony\Component\Console\Output\OutputInterface|null $output
+   *   The output to print to, or NULL for the command's output.
    */
-  protected function failure(array $errors): int {
+  protected function failure(array $errors, ?OutputInterface $output = NULL): int {
     foreach ($errors as $error) {
-      $this->print('[error] ' . $error . "\n");
+      $this->print('[error] ' . $error . "\n", $output);
     }
 
     return self::EXIT_FAILURE;
+  }
+
+  /**
+   * Gets the output for errors and warnings.
+   */
+  protected function errorOutput(): OutputInterface {
+    $output = $this->output();
+
+    return $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
   }
 
   /**
@@ -624,8 +633,8 @@ final class BundleClassGeneratorCommands extends DrushCommands {
    *
    * Raw output keeps text such as '<info>' from being read as a console tag.
    */
-  protected function print(string $text): void {
-    $this->output()->write($this->printable($text), FALSE, OutputInterface::OUTPUT_RAW);
+  protected function print(string $text, ?OutputInterface $output = NULL): void {
+    ($output ?? $this->output())->write($this->printable($text), FALSE, OutputInterface::OUTPUT_RAW);
   }
 
   /**

@@ -96,6 +96,28 @@ class NamingTest extends UnitTestCase {
   }
 
   /**
+   * Tests checking namespaces against a module.
+   */
+  #[DataProvider('dataProviderIsInModule')]
+  public function testIsInModule(string $namespace, bool $expected): void {
+    $this->assertSame($expected, Naming::isInModule($namespace, 'foo'));
+  }
+
+  /**
+   * Data provider for testIsInModule.
+   */
+  public static function dataProviderIsInModule(): \Iterator {
+    yield 'module root' => ['Drupal\foo', TRUE];
+    yield 'sub-namespace' => ['Drupal\foo\Entity', TRUE];
+    yield 'another module' => ['Drupal\bar\Entity', FALSE];
+    yield 'module name as a prefix' => ['Drupal\foobar\Entity', FALSE];
+    yield 'module name in another letter case' => ['Drupal\Foo\Entity', FALSE];
+    yield 'no module' => ['Drupal', FALSE];
+    yield 'module name without the Drupal prefix' => ['foo\Entity', FALSE];
+    yield 'empty' => ['', FALSE];
+  }
+
+  /**
    * Tests checking parts of names.
    */
   #[DataProvider('dataProviderIsNamePart')]

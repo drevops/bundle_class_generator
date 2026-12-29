@@ -196,6 +196,9 @@ final class PlanLoader {
       if (isset($layer['namespace']) && (!is_string($layer['namespace']) || !Naming::isNamespace($layer['namespace']))) {
         $errors[] = sprintf('%s has a "namespace" that is not a PHP namespace. Use a namespace under the module, such as "namespace: Drupal\\%s\\Entity".', $label, $layer['module']);
       }
+      elseif (isset($layer['namespace']) && !Naming::isInModule($layer['namespace'], $layer['module'])) {
+        $errors[] = sprintf('%s has "namespace" "%s", which is outside the module. Use a namespace under the module, such as "namespace: Drupal\\%s\\Entity".', $label, $layer['namespace'], $layer['module']);
+      }
 
       $layers[] = new Layer(
         $layer['module'],

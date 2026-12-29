@@ -57,6 +57,15 @@ final class Naming {
   }
 
   /**
+   * Checks whether a namespace is a module's root namespace or below it.
+   *
+   * The comparison is case-sensitive, as PSR-4 autoloading is.
+   */
+  public static function isInModule(string $namespace, string $module): bool {
+    return str_starts_with($namespace . '\\', 'Drupal\\' . $module . '\\');
+  }
+
+  /**
    * Checks whether a name can be part of a PHP name, such as a method suffix.
    */
   public static function isNamePart(string $name): bool {

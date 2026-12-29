@@ -220,6 +220,33 @@ class DrushCommandsTest extends BrowserTestBase {
   }
 
   /**
+   * Tests that a namespace outside the module is printed as an error.
+   */
+  public function testNamespaceOutsideModule(): void {
+    $this->drush('bcg:plan', ['yoursite_entity']);
+
+    $manifest_file = $this->moduleDirectory . '/bundle_class_generator.manifest.yml';
+    $manifest = Yaml::decode((string) file_get_contents($manifest_file));
+    $manifest['plan']['namespace'] = 'Drupal\other\Entity';
+    file_put_contents($manifest_file, Yaml::encode($manifest));
+    $error = '[error] Layer yoursite_entity has "namespace" "Drupal\other\Entity", which is outside the module. Use a namespace under the module, such as "namespace: Drupal\yoursite_entity\Entity".';
+
+    $this->drush('bcg:validate', [], [], NULL, NULL, 1);
+    $this->assertSame($error, $this->getOutput());
+
+    $this->drush('bcg:generate', [], [], NULL, NULL, 1);
+    $this->assertSame($error, $this->getOutput());
+    $this->assertDirectoryDoesNotExist($this->moduleDirectory . '/src');
+
+    // The error goes to stderr, so the formatted output stays empty.
+    foreach (['table', 'json'] as $format) {
+      $this->drush('bcg:status', [], ['format' => $format], NULL, NULL, 1);
+      $this->assertSame('', $this->getOutput(), $format);
+      $this->assertSame($error, trim($this->getErrorOutput()), $format);
+    }
+  }
+
+  /**
    * Tests that a label with a console tag is listed as text.
    */
   public function testFieldsPrintLabelsAsText(): void {

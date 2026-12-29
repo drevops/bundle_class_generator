@@ -176,15 +176,32 @@ class PlanRunnerTest extends UnitTestCase {
   }
 
   /**
+   * Tests a namespace outside a lower layer's module stops a draft.
+   */
+  public function testDraftLowerNamespaceOutsideModule(): void {
+    // Prepare.
+    $runner = $this->createRunner($this->draftProject(FALSE, ['namespace' => 'Drupal\site\Entity']), 'vfs://root');
+
+    // Assert.
+    $this->expectException(PlanException::class);
+    $this->expectExceptionMessage('Layer upstream has "namespace" "Drupal\site\Entity", which is outside the module.');
+
+    // Act.
+    $runner->draft('site', ['entity_types' => ['node']]);
+  }
+
+  /**
    * Builds a project with an upstream layer and a site module above it.
    *
    * @param bool $site_manifest
    *   Whether the site module has a manifest too.
+   * @param array<string, mixed> $upstream_settings
+   *   Plan settings to add to the upstream layer.
    *
    * @return array<string, \Drupal\Core\Extension\Extension>
    *   The modules, keyed by name.
    */
-  protected function draftProject(bool $site_manifest): array {
+  protected function draftProject(bool $site_manifest, array $upstream_settings = []): array {
     $files = [];
     $manifest = static fn(array $plan): string => Yaml::encode(['format' => 1, 'generated_at' => '2026-01-01T00:00:00Z', 'plan' => $plan, 'files' => $files, 'checksum' => ManifestRepository::checksum($files)]);
     $upstream_plan = ['scheme' => 'concept_trait', 'source' => 'site', 'entity_types' => ['node' => ['prefixes' => ['field_']]], 'concepts' => ['Subtitle' => ['scope' => 'node', 'methods' => ['Subtitle' => ['node' => 'field_subtitle']]]], 'id_getters' => ['field_topics' => 'TopicIds']];
@@ -196,7 +213,7 @@ class PlanRunnerTest extends UnitTestCase {
 
     vfsStream::setup('root', NULL, [
       'modules' => [
-        'upstream' => ['upstream.info.yml' => '', Manifest::FILENAME => $manifest($upstream_plan)],
+        'upstream' => ['upstream.info.yml' => '', Manifest::FILENAME => $manifest($upstream_settings + $upstream_plan)],
         'site' => $site,
         'upstream_free' => ['upstream_free.info.yml' => ''],
       ],
