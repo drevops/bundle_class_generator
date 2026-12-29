@@ -1,0 +1,4 @@
+  /**
+   * Gets the teaser.
+   */
+  public function getTeaser(): string;
