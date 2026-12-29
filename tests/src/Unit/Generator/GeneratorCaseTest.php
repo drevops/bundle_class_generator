@@ -290,7 +290,7 @@ class GeneratorCaseTest extends UnitTestCase {
   /**
    * Tests a file keeps its content when it can't get its new name.
    *
-   * @param list<string> $refused
+   * @param non-empty-list<string> $refused
    *   The names no file can be renamed to.
    * @param string $expected
    *   The pattern of the name the file is left with.
