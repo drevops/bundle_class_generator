@@ -434,13 +434,13 @@ class FileMergerTest extends UnitTestCase {
 
     // Act.
     $spaced = $merger->merge($render, $content, self::record($render), $policy);
-    $unspaced = $merger->merge($render, str_replace("\n\n  /**", "\n  /**", $content), self::record($render), $policy);
+    $tight = $merger->merge($render, str_replace("\n\n  /**", "\n  /**", $content), self::record($render), $policy);
 
     // Assert.
     $this->assertSame($content, $spaced->content);
     $this->assertSame(MemberState::CUSTOM, $spaced->members['method getB']);
     $this->assertSame([], $spaced->failures);
-    $this->assertSame($content, $unspaced->content);
+    $this->assertSame($content, $tight->content);
   }
 
   /**
