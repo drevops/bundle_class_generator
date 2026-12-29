@@ -356,13 +356,21 @@ final class MigrationReport {
   /**
    * Finds the real directory of the info file an extension directory holds.
    *
+   * A linked info file counts only when its target has the same name.
+   *
    * @return string|null
    *   The directory, or NULL when the path is not an extension directory.
    */
   protected function extensionSource(string $path): ?string {
     foreach (is_dir($path) ? (scandir($path) ?: []) : [] as $name) {
-      if (str_ends_with($name, '.info.yml') && is_file($path . '/' . $name)) {
-        return dirname((string) realpath($path . '/' . $name));
+      if (!str_ends_with($name, '.info.yml') || !is_file($path . '/' . $name)) {
+        continue;
+      }
+
+      $real = (string) realpath($path . '/' . $name);
+
+      if (basename($real) === $name) {
+        return dirname($real);
       }
     }
 

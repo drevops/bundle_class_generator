@@ -191,6 +191,13 @@ class LinkReadTest extends UnitTestCase {
       symlink($this->scratch . '/projects/parts/' . $name, $this->scratch . '/root/modules/custom/parts/' . $name);
     }
 
+    // A linked info file whose target is no info file of the same name.
+    $this->write('outside/notes.txt', '');
+    $this->write('root/modules/custom/renamed/renamed.info.yml', '');
+    $this->write('root/modules/custom/renamed/renamed.module', '');
+    symlink($this->scratch . '/outside/notes.txt', $this->scratch . '/root/modules/custom/renamed/0.info.yml');
+    symlink($this->scratch . '/outside/Target.php', $this->scratch . '/root/modules/custom/renamed/target.php');
+
     // A directory outside an extension that holds no extension.
     symlink($this->scratch . '/outside', $this->scratch . '/root/modules/custom/other');
 
@@ -204,6 +211,7 @@ class LinkReadTest extends UnitTestCase {
       'ct/src/Own.php',
       'parts/parts.module',
       'parts/src/Part.php',
+      'renamed/renamed.module',
       'whole/src/Whole.php',
     ], array_map(static fn(int|string $path): string => substr((string) $path, strlen($directory)), array_keys($sources)));
   }
