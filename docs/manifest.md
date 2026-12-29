@@ -85,7 +85,7 @@ The draft follows these rules:
 - The bundle prefixes are the longest prefix that ends in `_` and that every bundle name shares, when there are 2 or more bundles.
 - A field whose type no accessor reads goes into `exclude`, and so does a field whose name isn't a machine name. A name that a supported field on another entity type uses stays out of `exclude`, so `bcg:validate` reports the unsupported field.
 - A field a lower layer owns gets no accessor.
-- A method name gets the suffix `Field` when another accessor of the entity type, a lower layer or the core entity class uses it. A concept name gets the entity type when a lower layer or another concept uses it.
+- A method name gets the suffix `Field` when another accessor of the entity type, a lower layer, the core entity class or the generated `FieldTrait` uses it. A concept name gets the entity type when a lower layer or another concept uses it.
 - A class name gets `Bundle` added when PHP refuses it, or when another generated class, interface or trait of the entity type uses it.
 - A method, concept or class name that is still taken after that also gets a number.
 
@@ -201,6 +201,7 @@ These problems are in how the plan groups fields into concepts:
 These problems are in the names the plan produces or the fields it reads:
 
 - A getter or setter would replace a method of the core entity class. Give it another name in `concepts` or `method_names`.
+- A getter, setter or ID getter has the name of a method of the generated `FieldTrait`, in any letter case. For example, `field_field_boolean` gets `getFieldBoolean()` by default. Give a getter or setter another name in `concepts` or `method_names`, and an ID getter another name in `id_getters`.
 - 2 accessors of a bundle get the same method name, or an accessor would replace an inherited method that reads another field. Give 1 of the methods another name in the plan.
 - A concept or concept method name isn't in PascalCase, or PHP refuses a class, method or ID getter name. Change the name in the plan.
 - A bundle or field name isn't a machine name. Rename the bundle or field, or exclude the field.

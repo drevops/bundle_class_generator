@@ -118,6 +118,26 @@ class NamingTest extends UnitTestCase {
   }
 
   /**
+   * Tests checking names against the methods of the generated field trait.
+   */
+  #[DataProvider('dataProviderIsFieldTraitMethod')]
+  public function testIsFieldTraitMethod(string $name, bool $expected): void {
+    $this->assertSame($expected, Naming::isFieldTraitMethod($name));
+  }
+
+  /**
+   * Data provider for testIsFieldTraitMethod.
+   */
+  public static function dataProviderIsFieldTraitMethod(): \Iterator {
+    yield 'helper' => ['getFieldBoolean', TRUE];
+    yield 'helper in another letter case' => ['GETfieldBOOLEAN', TRUE];
+    yield 'setter' => ['setFieldBoolean', FALSE];
+    yield 'helper name as a prefix' => ['getFieldBooleanField', FALSE];
+    yield 'name without a verb' => ['FieldBoolean', FALSE];
+    yield 'empty' => ['', FALSE];
+  }
+
+  /**
    * Tests converting snake_case to PascalCase.
    */
   #[DataProvider('dataProviderCamel')]
