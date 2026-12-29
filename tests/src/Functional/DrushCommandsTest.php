@@ -18,6 +18,7 @@ use Drush\TestTraits\DrushTestTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use Symfony\Component\Finder\Finder;
 
 /**
  * Runs the Drush commands from a plan to working bundle classes.
@@ -397,6 +398,62 @@ class DrushCommandsTest extends BrowserTestBase {
     $this->assertStringContainsString('use Drupal\yoursite_entity\Entity\Node\Event as YoursiteEntityEvent;', $content);
     $this->assertStringContainsString('class BcgEvent extends YoursiteEntityEvent', $content);
     $this->assertStringContainsString('public function getRating(): ?int {', $content);
+
+    $this->assertPassesLinters(dirname($this->moduleDirectory));
+  }
+
+  /**
+   * Tests that custom members survive a merge and the result passes linters.
+   *
+   * Each fixture holds the members to add to the generated file at its path.
+   */
+  public function testMergedCodePassesLinters(): void {
+    $this->drush('bcg:plan', ['yoursite_entity']);
+    $this->drush('bcg:generate', ['yoursite_entity']);
+
+    $customs = [];
+
+    foreach ((new Finder())->files()->in(dirname(__DIR__, 2) . '/fixtures/merge')->name('*.php.txt') as $fixture) {
+      $customs[substr($fixture->getRelativePathname(), 0, -strlen('.txt'))] = $fixture->getContents();
+    }
+
+    $this->assertArrayHasKey('src/Entity/Node/NodeInterface.php', $customs);
+    $edited = [];
+
+    foreach ($customs as $file => $custom) {
+      $path = $this->moduleDirectory . '/' . $file;
+      $generated = (string) file_get_contents($path);
+      $this->assertStringEndsWith("\n\n}\n", $generated);
+      $edited[$file] = substr($generated, 0, -strlen("}\n")) . $custom . "\n}\n";
+      file_put_contents($path, $edited[$file]);
+    }
+
+    $this->drush('bcg:generate', ['yoursite_entity'], ['modified' => 'fail', 'check' => NULL]);
+    $this->assertStringContainsString('files are current.', $this->getOutput());
+
+    // A new shared field changes the concept interface and trait, and a new
+    // field on 1 bundle changes its class.
+    $this->createNodeField('field_summary', 'string', [], 1, ['article', 'event']);
+    $this->createNodeField('field_code', 'string', [], 1, ['article']);
+    $manifest_file = $this->moduleDirectory . '/bundle_class_generator.manifest.yml';
+    $manifest = Yaml::decode((string) file_get_contents($manifest_file));
+    $manifest['plan']['concepts']['Subtitle']['methods']['Summary'] = ['node' => 'field_summary'];
+    file_put_contents($manifest_file, Yaml::encode($manifest));
+
+    $this->drush('bcg:generate', ['yoursite_entity'], ['modified' => 'fail', 'check' => NULL], NULL, NULL, BundleClassGeneratorCommands::EXIT_OUTDATED);
+    $this->drush('bcg:generate', ['yoursite_entity'], ['modified' => 'fail']);
+    $this->assertGeneratedCode('src/Entity/Node/SubtitleFieldInterface.php', ['public function getSummary(): ?string;']);
+    $this->assertGeneratedCode('src/Entity/Node/SubtitleFieldTrait.php', ['public function getSummary(): ?string {']);
+    $this->assertGeneratedCode('src/Entity/Node/Article.php', ['public function getCode(): ?string {']);
+
+    foreach ($customs as $file => $custom) {
+      $this->assertStringEndsWith("\n\n" . $custom . "\n}\n", (string) file_get_contents($this->moduleDirectory . '/' . $file), $file . ' keeps its custom members.');
+    }
+
+    $this->assertStringEqualsFile($this->moduleDirectory . '/src/Entity/Node/NodeInterface.php', $edited['src/Entity/Node/NodeInterface.php']);
+
+    $this->drush('bcg:generate', ['yoursite_entity'], ['modified' => 'fail', 'check' => NULL]);
+    $this->assertStringContainsString('files are current.', $this->getOutput());
 
     $this->assertPassesLinters(dirname($this->moduleDirectory));
   }

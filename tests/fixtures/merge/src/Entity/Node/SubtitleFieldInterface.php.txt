@@ -1,0 +1,4 @@
+  /**
+   * Checks whether the subtitle has a value.
+   */
+  public function hasSubtitle(): bool;

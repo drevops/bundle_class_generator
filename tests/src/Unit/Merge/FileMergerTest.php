@@ -415,6 +415,51 @@ class FileMergerTest extends UnitTestCase {
   }
 
   /**
+   * Tests a custom member gets exactly 1 blank line above it.
+   *
+   * @param string $body
+   *   The rendered interface body, braces included.
+   * @param string $expected
+   *   The expected text between the opening brace and the custom member.
+   */
+  #[DataProvider('dataProviderMergeCustomMemberSpacing')]
+  public function testMergeCustomMemberSpacing(string $body, string $expected): void {
+    // Prepare.
+    $merger = new FileMerger();
+    $policy = new MergePolicy(MergePolicy::FAIL, MergePolicy::KEEP_DELETED);
+    $declaration = "<?php\n\nnamespace Drupal\\x;\n\ninterface PageInterface extends Base ";
+    $render = $declaration . $body . "\n";
+    $custom = "  /**\n   * Gets B.\n   */\n  public function getB(): string;";
+    $content = $declaration . '{' . $expected . $custom . "\n\n}\n";
+
+    // Act.
+    $spaced = $merger->merge($render, $content, self::record($render), $policy);
+    $tight = $merger->merge($render, str_replace("\n\n  /**", "\n  /**", $content), self::record($render), $policy);
+
+    // Assert.
+    $this->assertSame($content, $spaced->content);
+    $this->assertSame(MemberState::CUSTOM, $spaced->members['method getB']);
+    $this->assertSame([], $spaced->failures);
+    $this->assertSame($content, $tight->content);
+  }
+
+  /**
+   * Data provider for testMergeCustomMemberSpacing.
+   */
+  public static function dataProviderMergeCustomMemberSpacing(): \Iterator {
+    $method = '  public function getA(): string;';
+
+    yield 'empty body with a blank line' => ["{\n\n}", "\n\n"];
+    yield 'empty body without a blank line' => ["{\n}", "\n\n"];
+    yield 'empty body on 1 line' => ['{}', "\n\n"];
+    yield 'member with a blank line below it' => ["{\n\n" . $method . "\n\n}", "\n\n" . $method . "\n\n"];
+    yield 'member without a blank line below it' => ["{\n\n" . $method . "\n}", "\n\n" . $method . "\n\n"];
+    yield 'deleted member with a blank line below it' => ["{\n\n" . $method . "\n\n}", "\n\n"];
+    yield 'deleted member without a blank line below it' => ["{\n\n" . $method . "\n}", "\n\n"];
+    yield 'deleted member without a blank line around it' => ["{\n" . $method . "\n}", "\n\n"];
+  }
+
+  /**
    * Tests a stale file whose record lists no members takes the render.
    */
   public function testMergeStaleWithoutRecordedMembers(): void {

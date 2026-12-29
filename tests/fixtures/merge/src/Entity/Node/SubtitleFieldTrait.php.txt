@@ -1,0 +1,6 @@
+  /**
+   * {@inheritdoc}
+   */
+  public function hasSubtitle(): bool {
+    return $this->getSubtitle() !== NULL;
+  }

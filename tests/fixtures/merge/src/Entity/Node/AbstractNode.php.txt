@@ -1,0 +1,11 @@
+  /**
+   * The text before the teaser.
+   */
+  protected const string TEASER_PREFIX = 'Read more: ';
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getTeaser(): string {
+    return self::TEASER_PREFIX . $this->label();
+  }
