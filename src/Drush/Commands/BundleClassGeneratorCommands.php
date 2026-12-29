@@ -94,6 +94,12 @@ final class BundleClassGeneratorCommands extends DrushCommands {
       'format' => 'table',
     ],
   ): LiteralRows|int {
+    $error = $this->invalidOption('source', $options['source'], [Layer::SOURCE_SITE, Layer::SOURCE_DIR]);
+
+    if ($error !== NULL) {
+      return $this->failure([$error], $this->errorOutput());
+    }
+
     $entity_types = $this->entityTypes($options['entity-type']);
     $source = $options['source'] === Layer::SOURCE_DIR ? $this->registryFactory->directorySource((string) $options['dir']) : $this->registryFactory->siteSource();
 
@@ -264,6 +270,12 @@ final class BundleClassGeneratorCommands extends DrushCommands {
   #[CLI\Usage(name: 'drush bcg:validate', description: 'Validate the manifests and the plan of each chain of layers.')]
   #[CLI\Usage(name: 'drush bcg:validate yoursite_entity', description: 'Validate the chain holding yoursite_entity.')]
   public function validate(string $modules = '', array $options = ['format' => 'table']): int {
+    $error = $this->invalidOption('format', $options['format'], ['table', 'json']);
+
+    if ($error !== NULL) {
+      return $this->failure([$error]);
+    }
+
     $errors = $this->planRunner->validate($this->list($modules));
 
     if ($options['format'] === 'json') {
@@ -465,9 +477,14 @@ final class BundleClassGeneratorCommands extends DrushCommands {
     ],
   ): int {
     $show = (string) $options['show'];
+    $errors = array_values(array_filter([
+      $this->invalidOption('source', $options['source'], [Layer::SOURCE_SITE, Layer::SOURCE_DIR]),
+      $this->invalidOption('show', $show, CoverageReport::SHOW),
+      $this->invalidOption('format', $options['format'], ['table', 'json', 'markdown']),
+    ]));
 
-    if (!in_array($show, CoverageReport::SHOW, TRUE)) {
-      return $this->failure([sprintf('--show is "%s". Use %s.', $show, implode(', ', CoverageReport::SHOW))]);
+    if ($errors !== []) {
+      return $this->failure($errors);
     }
 
     $entity_types = $this->entityTypes($options['entity-type']);
@@ -508,6 +525,12 @@ final class BundleClassGeneratorCommands extends DrushCommands {
       'output' => NULL,
     ],
   ): int {
+    $error = $this->invalidOption('format', $options['format'], ['ascii', 'mermaid']);
+
+    if ($error !== NULL) {
+      return $this->failure([$error]);
+    }
+
     $entity_types = $this->entityTypes($options['entity-type']);
     $diagram = $this->diagramBuilder->render($entity_types, $this->list($options['bundle']), $this->list($options['module']), (bool) $options['methods'], (string) $options['format']);
 
@@ -538,6 +561,12 @@ final class BundleClassGeneratorCommands extends DrushCommands {
       'format' => 'table',
     ],
   ): int {
+    $error = $this->invalidOption('format', $options['format'], ['table', 'json', 'markdown']);
+
+    if ($error !== NULL) {
+      return $this->failure([$error]);
+    }
+
     try {
       $entries = $this->migrationReport->build($module, $this->list($options['entity-type']), $this->list($options['bundle']));
     }
@@ -577,6 +606,24 @@ final class BundleClassGeneratorCommands extends DrushCommands {
     foreach ($this->planRunner->untrusted() as $module) {
       $this->errorOutput()->writeln(sprintf('[warning] The record in %s/%s does not match its checksum, so files were compared with fresh renders.', $module, Manifest::FILENAME));
     }
+  }
+
+  /**
+   * Builds the error for an option value the command does not accept.
+   *
+   * @param string $name
+   *   The option name, without the leading dashes.
+   * @param mixed $value
+   *   The value the option was given.
+   * @param list<string> $accepted
+   *   The values the option accepts.
+   *
+   * @return string|null
+   *   The error naming the option, the value and the accepted values, or
+   *   NULL when the value is accepted.
+   */
+  protected function invalidOption(string $name, mixed $value, array $accepted): ?string {
+    return is_string($value) && in_array($value, $accepted, TRUE) ? NULL : sprintf('--%s is "%s". Use %s.', $name, $this->printable((string) $value), implode(', ', $accepted));
   }
 
   /**
