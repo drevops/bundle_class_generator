@@ -4,7 +4,7 @@ This page is the reference for `bundle_class_generator.manifest.yml`, the file t
 
 ## Where manifests live
 
-A layer is the set of bundle classes that 1 module, the layer module, holds. Each layer module has 1 `bundle_class_generator.manifest.yml` in its root directory. The generator reads the manifest of every module in the codebase, installed or not. Modules that depend on each other form 1 chain of layers, upstream first. A module that shares no dependency with the other layer modules forms a chain of its own.
+A layer is the set of bundle classes that 1 module, the layer module, holds. Each layer module has 1 `bundle_class_generator.manifest.yml` in its root directory. The generator reads the manifest of every module in the codebase, installed or not. Modules that depend on each other form 1 chain of layers, upstream first. A layer module outside those dependencies forms a chain of its own.
 
 ## Manifest keys
 
@@ -31,13 +31,13 @@ The following table lists the keys of `plan`:
 | `source` | Where fields are read from: `site` for the active configuration, or `dir` for a config directory | `site` |
 | `source_dir` | The config directory, relative to the Drupal root or absolute. Required when `source` is `dir`. Holds only letters, digits, `_`, `.`, `/` and `-` | None |
 | `registration` | `attribute` for `#[Bundle]` on each class, or `fill_in` for a generated `EntityBundleInfoAlterHook`. The hook assigns a class to a bundle no other class claims, or in place of a class it extends that has no `#[Bundle]`. Core applies `#[Bundle]` before alter hooks run, so a `#[Bundle]` class wins over a class the hook assigns to the same bundle | `fill_in` when `source` is `dir`, otherwise `attribute` |
-| `entity_types` | The entity types the layer covers, in the order the generated docblocks list them. Each entity type lists the field `prefixes` stripped from method names, such as `field_n_` | None |
+| `entity_types` | The entity types the layer covers, in the order the generated docblocks list them. Each entity type lists the field `prefixes` stripped from method names, such as `field_n_`. The longest prefix that matches is stripped, and `field_` always counts as a prefix | None |
 | `bundle_prefixes` | Bundle prefixes stripped from class names, such as `mytheme_` | None |
-| `concepts` | Each concept's `scope` (`shared` or an entity type), an optional `description` and its `methods`: a field per entity type for each method name | None |
+| `concepts` | Each concept's `scope`, an optional `description` and its `methods`: a field per entity type for each method name. The `scope` is an entity type or `shared`, the default | None |
 | `manual` | Concepts whose interface and traits are written by hand | None |
 | `id_getters` | Extra getters that return the target IDs of multi-value reference fields, such as `field_topics: TopicIds` | None |
 | `method_names` | Method names that differ from the field name, such as `field_role: Roles` | None |
-| `bundles` | Per bundle, such as `node.project`: a `class` name that differs from the bundle name, and hand-written `traits` | None |
+| `bundles` | Per bundle, such as `node.project`: a `class` name that differs from the bundle name, and hand-written `traits`. A trait without a namespace is read from the namespace of the entity type, such as `Drupal\yoursite_entity\Entity\Node` | None |
 | `exclude` | Fields that get no accessor. Accepts the wildcards `*` for any characters and `?` for 1 character, such as `field_meta_*` | None |
 
 The following plan reads node fields from a theme's config directory and declares 1 shared concept:
@@ -97,7 +97,7 @@ To create the manifest of a module that already holds bundle classes, rebuild it
 drush bcg:export base_entity --source-dir=themes/contrib/mytheme/config/install --entity-types=node,paragraph --manual=Image
 ```
 
-A new manifest records a fresh render, so code that differs from the render shows as `modified` until you regenerate. Add `--force` to rebuild an existing manifest, including one that fails to load. Settings you don't pass as options are kept from a manifest that loads; for one that doesn't, pass every setting again. No option sets the `namespace`, so repair the manifest instead when it has a custom one. `bcg:export` records an ID getter only for a method that returns target IDs. It stops when 1 plan can't describe the code:
+A new manifest records a fresh render, so code that differs from the render shows as `modified` until you replace it with `drush bcg:generate --modified=overwrite`. Add `--force` to rebuild an existing manifest, including one that fails to load. Settings you don't pass as options are kept from a manifest that loads; for one that doesn't, pass every setting again. No option sets the `namespace`, so repair the manifest instead when it has a custom one. `bcg:export` records an ID getter only for a method that returns target IDs. It stops when 1 plan can't describe the code:
 
 - The module's namespace is outside `Drupal\<module>`.
 - The namespace holds no bundle class or concept trait, and you don't pass `--entity-types`.
@@ -153,6 +153,7 @@ A few cases merge differently:
 - A member renamed only in letter case, such as `getA()` to `geta()`, counts as `modified`, because PHP treats both names as 1 method.
 - When a filename changes only in letter case, such as `Story.php` to `STORY.php`, a case-insensitive filesystem treats both names as 1 file. The run renames the file and merges its members, so your edits move to the new class. The macOS default filesystem is case-insensitive. Git can keep the old name there, so rename the file in Git too, with `git mv --force Story.php STORY.php`, before you commit.
 - A member that `--obsolete=keep` or `--modified=keep` leaves on disk keeps its recorded hash, so a later run still classes it as `obsolete` or `obsolete-modified`.
+- An `obsolete` import stays while a member kept from disk uses its name.
 - When the kept imports and the rendered imports bind 1 short name to 2 classes, the run stops under every `--modified` value. Alias or remove the custom import.
 - A failed read of an existing file stops the run before it writes anything.
 
@@ -174,14 +175,18 @@ These problems are in the manifest file, the settings of a layer or the config d
 
 - The manifest isn't valid YAML, holds a PHP tag such as `!php/const`, has no `plan` or has a `format` other than `1`. Correct the file, or replace it with `drush bcg:plan yoursite_entity --force` or `drush bcg:export yoursite_entity --force`.
 - The plan has an unknown key, or a `scheme`, `source` or `registration` value outside the [Plan keys](#plan-keys) table. Correct the key or the value.
-- A plan value has the wrong shape. A concept's `description` and `scope` are strings, and `traits` is a list. Both `method_names` and `id_getters` are maps of names. Write the value in that form.
+- A plan value has the wrong shape. Write the value in the form its key takes:
+    - `prefixes`, `bundle_prefixes`, `manual`, `traits` and `exclude` are lists.
+    - `entity_types` maps each entity type to its settings.
+    - `method_names` and `id_getters` map each field to 1 name.
+    - A concept's `description` and `scope` are strings, and each concept has at least 1 method that maps a field.
 - The `namespace` is outside `Drupal\<module>`. Set a namespace under the module.
 - The `entity_types` key is empty, or lists an entity type the site doesn't define. List the entity types the layer covers.
 - A layer with `source: site` lists an entity type that can't hold fields, such as `node_type`. Remove it from `entity_types`.
 - The `source_dir` is missing or can't be read. Set it to the config directory.
 - The `source_dir` holds a character outside letters, digits, `_`, `.`, `/` and `-`. Rename the directory.
 - 2 layer modules are in the same chain, and neither depends on the other. Add a dependency to 1 of their info files, so the layers have 1 order.
-- The `files` section records a path outside the module directory, or a path that isn't a `.php` file under `src/` or `tests/src/Unit/`. Remove the entry, then regenerate.
+- The `files` section records an entry without a `hash`, a path outside the module directory or a path that isn't a `.php` file under `src/` or `tests/src/Unit/`. Remove the entry, then regenerate.
 - The manifest or a file in the config directory is a symbolic link. Replace it with a real file.
 
 ### Concept errors
@@ -202,8 +207,7 @@ These problems are in how the plan groups fields into concepts:
 
 These problems are in the names the plan produces or the fields it reads:
 
-- A getter or setter would replace a method of the core entity class. Give it another name in `concepts` or `method_names`.
-- A getter, setter or ID getter has the name of a method of the generated `FieldTrait`, in any letter case. For example, `field_field_boolean` gets `getFieldBoolean()` by default. Give a getter or setter another name in `concepts` or `method_names`, and an ID getter another name in `id_getters`.
+- A getter, setter or ID getter has the name of a method of the core entity class or of the generated `FieldTrait`, in any letter case. For example, `field_field_boolean` gets `getFieldBoolean()` by default. Give a getter or setter another name in `concepts` or `method_names`, and an ID getter another name in `id_getters`.
 - 2 accessors of a bundle get the same method name, or an accessor would replace an inherited method that reads another field. Give 1 of the methods another name in the plan.
 - A concept or concept method name isn't in PascalCase, or PHP refuses a class, method or ID getter name. Change the name in the plan.
 - A bundle or field name isn't a machine name. Rename the bundle or field, or exclude the field.
