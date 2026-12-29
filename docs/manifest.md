@@ -151,6 +151,7 @@ A few cases merge differently:
     - A file with 2 members of the same name, such as 2 uses of 1 trait
     - A file that PHP can't parse
 - A member renamed only in letter case, such as `getA()` to `geta()`, counts as `modified`, because PHP treats both names as 1 method.
+- When a filename changes only in letter case, such as `Story.php` to `STORY.php`, a case-insensitive filesystem treats both names as 1 file. The run renames the file and merges its members, so your edits move to the new class. The macOS default filesystem is case-insensitive.
 - A member that `--obsolete=keep` or `--modified=keep` leaves on disk keeps its recorded hash, so a later run still classes it as `obsolete` or `obsolete-modified`.
 - When the kept imports and the rendered imports bind 1 short name to 2 classes, the run stops under every `--modified` value. Alias or remove the custom import.
 - A failed read of an existing file stops the run before it writes anything.

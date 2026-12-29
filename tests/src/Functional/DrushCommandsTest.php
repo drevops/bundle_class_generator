@@ -185,6 +185,41 @@ class DrushCommandsTest extends BrowserTestBase {
   }
 
   /**
+   * Tests renaming a bundle class only in letter case.
+   *
+   * The preview differs between a case-sensitive and a case-insensitive
+   * filesystem. The files after the run are the same on both.
+   */
+  public function testRenameClassInLetterCase(): void {
+    $this->drush('bcg:plan', ['yoursite_entity']);
+    $this->drush('bcg:generate', ['yoursite_entity']);
+
+    $directory = $this->moduleDirectory . '/src/Entity/Node';
+    $manifest_file = $this->moduleDirectory . '/bundle_class_generator.manifest.yml';
+    $manifest = Yaml::decode((string) file_get_contents($manifest_file));
+    $manifest['plan']['bundles']['node.event']['class'] = 'EVENT';
+    file_put_contents($manifest_file, Yaml::encode($manifest));
+
+    $this->drush('bcg:generate', ['yoursite_entity'], ['dry-run' => NULL]);
+    $this->assertMatchesRegularExpression('#^(created|updated) yoursite_entity/src/Entity/Node/EVENT\.php$#m', $this->getOutput());
+    $this->drush('bcg:generate', ['yoursite_entity'], ['check' => NULL], NULL, NULL, BundleClassGeneratorCommands::EXIT_OUTDATED);
+    $this->assertContains('Event.php', scandir($directory) ?: [], 'A preview renames nothing.');
+
+    $this->drush('bcg:generate', ['yoursite_entity']);
+    $names = scandir($directory) ?: [];
+    $this->assertContains('EVENT.php', $names);
+    $this->assertNotContains('Event.php', $names);
+    $this->assertGeneratedCode('src/Entity/Node/EVENT.php', ['class EVENT extends AbstractNode implements SubtitleFieldInterface {', 'public function getVenue(): ?string {']);
+
+    $files = Yaml::decode((string) file_get_contents($manifest_file))['files'];
+    $this->assertArrayHasKey('src/Entity/Node/EVENT.php', $files);
+    $this->assertArrayNotHasKey('src/Entity/Node/Event.php', $files);
+
+    $this->drush('bcg:generate', ['yoursite_entity'], ['check' => NULL]);
+    $this->assertStringContainsString('files are current.', $this->getOutput());
+  }
+
+  /**
    * Tests that a label with a console tag is listed as text.
    */
   public function testFieldsPrintLabelsAsText(): void {
