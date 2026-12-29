@@ -80,9 +80,10 @@ To move a site from hand-written classes to generated ones:
 
 1. Move the registration of every existing class to the `#[Bundle]` attribute. A class that registers through its own `hook_entity_bundle_info_alter()` competes with the generated hook, and the order of the 2 hooks decides which class claims the bundle.
 
-2. Create a new module with an info file, then draft its plan:
+2. Create a new module with an info file. Rebuild the caches so Drupal finds the module, then draft its plan:
 
     ```bash
+    drush cr
     drush bcg:plan base_entity
     ```
 
@@ -102,7 +103,7 @@ To move a site from hand-written classes to generated ones:
     drush bcg:migration base_entity --format=markdown
     ```
 
-    The report lists each method of the existing class, the fields it reads and the generated method that replaces it. It also lists logic with no replacement, and the code in `modules/custom` and `themes/custom` that calls a method the cut-over affects.
+    The report lists each method of the existing class, the fields it reads and the generated method that replaces it. It also lists logic with no replacement, and the code in `modules/custom` and `themes/custom` that names the existing class or calls a method the cut-over affects.
 
     The report marks 3 problems as a `[collision]`:
 
