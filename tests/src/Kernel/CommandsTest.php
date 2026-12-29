@@ -246,6 +246,7 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
     yield 'valid' => ['', '', 'table', 0, 'The plan is valid.'];
     yield 'valid as json' => ['', '', 'json', 0, '"valid": true'];
     yield 'invalid' => ['node: field_bcg_subtitle', 'node: field_bcg_missing', 'table', 1, '[error] Concept Subtitle names node.field_bcg_missing'];
+    yield 'unknown format' => ['', '', 'yaml', 1, '[error] --format is "yaml". Use table, json.'];
     yield 'invalid as json' => ['node: field_bcg_subtitle', 'node: field_bcg_missing', 'json', 1, '"valid": false'];
     yield 'unknown scheme' => ['scheme: concept_trait', 'scheme: other', 'table', 1, 'The plan names scheme "other".'];
     yield 'unreadable source' => [self::FIXTURE_DIR, 'modules/missing', 'table', 1, 'Cannot read the config directory'];

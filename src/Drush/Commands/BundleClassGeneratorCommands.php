@@ -270,6 +270,12 @@ final class BundleClassGeneratorCommands extends DrushCommands {
   #[CLI\Usage(name: 'drush bcg:validate', description: 'Validate the manifests and the plan of each chain of layers.')]
   #[CLI\Usage(name: 'drush bcg:validate yoursite_entity', description: 'Validate the chain holding yoursite_entity.')]
   public function validate(string $modules = '', array $options = ['format' => 'table']): int {
+    $error = $this->invalidOption('format', $options['format'], ['table', 'json']);
+
+    if ($error !== NULL) {
+      return $this->failure([$error]);
+    }
+
     $errors = $this->planRunner->validate($this->list($modules));
 
     if ($options['format'] === 'json') {
