@@ -238,7 +238,7 @@ final readonly class Generator {
 
     foreach ($changes as $result) {
       if ($result->previousPath !== NULL) {
-        $this->rename($result->absolutePath);
+        $this->rename($result->absolutePath, basename($result->previousPath));
       }
 
       match ($result->status) {
@@ -255,11 +255,28 @@ final readonly class Generator {
    * A write to an existing file keeps the letter case of its name. A rename
    * between 2 names of 1 file can do nothing, so the file gets another name in
    * between.
+   *
+   * @param string $absolute
+   *   The absolute path with the new name.
+   * @param string $previous_name
+   *   The name of the file on disk.
+   *
+   * @throws \Symfony\Component\Filesystem\Exception\IOException
+   *   When the file cannot be renamed. The file has its previous name, or the
+   *   message holds its temporary path.
    */
-  protected function rename(string $absolute): void {
+  protected function rename(string $absolute, string $previous_name): void {
     $temporary = $this->filesystem->tempnam(dirname($absolute), basename($absolute));
     $this->filesystem->rename($absolute, $temporary, TRUE);
-    $this->filesystem->rename($temporary, $absolute);
+
+    try {
+      $this->filesystem->rename($temporary, $absolute);
+    }
+    catch (IOException $exception) {
+      $this->filesystem->rename($temporary, dirname($absolute) . '/' . $previous_name);
+
+      throw $exception;
+    }
   }
 
   /**

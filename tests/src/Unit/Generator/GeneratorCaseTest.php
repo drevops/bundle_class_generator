@@ -288,14 +288,74 @@ class GeneratorCaseTest extends UnitTestCase {
   }
 
   /**
+   * Tests a file keeps its content when it can't get its new name.
+   *
+   * @param list<string> $refused
+   *   The names no file can be renamed to.
+   * @param string $expected
+   *   The pattern of the name the file is left with.
+   */
+  #[DataProvider('dataProviderRenameRefused')]
+  public function testRenameRefused(array $refused, string $expected): void {
+    $old = self::page('Story', ['getA' => 'edited']);
+    $filesystem = new class($refused) extends Filesystem {
+
+      /**
+       * @param list<string> $refused
+       *   The names no file can be renamed to.
+       */
+      public function __construct(protected array $refused) {}
+
+      /**
+       * {@inheritdoc}
+       */
+      public function rename(string $origin, string $target, bool $overwrite = FALSE): void {
+        if (in_array(basename($target), $this->refused, TRUE)) {
+          throw new IOException(sprintf('Cannot rename "%s" to "%s".', $origin, $target));
+        }
+
+        parent::rename($origin, $target, $overwrite);
+      }
+
+    };
+    $generator = $this->createGenerator(self::INSENSITIVE, ['src/Story.php' => $old], $filesystem);
+    $results = $this->compare($generator, 'src/STORY.php', self::page('STORY', ['getA' => 'a']), ['src/Story.php' => $generator->record($old)]);
+    $message = '';
+
+    try {
+      $generator->apply($results);
+    }
+    catch (IOException $exception) {
+      $message = $exception->getMessage();
+    }
+
+    $names = $this->names('src');
+    $this->assertCount(1, $names);
+    $this->assertMatchesRegularExpression($expected, $names[0]);
+    $this->assertSame($old, file_get_contents($this->scratch . '/ct/src/' . $names[0]));
+    $this->assertStringContainsString(sprintf('to "%s/ct/src/%s"', $this->scratch, $refused[array_key_last($refused)]), $message);
+    $this->assertStringContainsString('Cannot rename "' . $this->scratch . '/ct/src/STORY.php', $message);
+  }
+
+  /**
+   * Data provider for testRenameRefused.
+   */
+  public static function dataProviderRenameRefused(): \Iterator {
+    yield 'gets its old name back' => [['STORY.php'], '/^Story\.php$/'];
+    yield 'stays under the temporary name in the message' => [['STORY.php', 'Story.php'], '/^STORY\.php.+$/'];
+  }
+
+  /**
    * Creates a generator and a module with files on a filesystem.
    *
    * @param string $filesystem
    *   The filesystem.
    * @param array<string, string> $files
    *   The content of each file, keyed by path relative to the module.
+   * @param \Symfony\Component\Filesystem\Filesystem $writer
+   *   The service the generator changes files with.
    */
-  protected function createGenerator(string $filesystem, array $files): Generator {
+  protected function createGenerator(string $filesystem, array $files, Filesystem $writer = new Filesystem()): Generator {
     if ($filesystem === self::DISK) {
       $this->scratch = $this->root . '/sites/simpletest/bcg-case-' . getmypid();
       (new Filesystem())->remove($this->scratch);
@@ -322,7 +382,7 @@ class GeneratorCaseTest extends UnitTestCase {
       file_put_contents($this->scratch . '/ct/' . $path, $content);
     }
 
-    return new Generator($this->scratch . '/templates');
+    return new Generator($this->scratch . '/templates', $writer);
   }
 
   /**
