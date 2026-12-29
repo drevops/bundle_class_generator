@@ -289,6 +289,12 @@ class DrushCommandsTest extends BrowserTestBase {
     $this->assertSame(['field_subtitle', 'field_tags', 'field_subtitle', 'field_venue'], array_column($rows, 'field'));
     $this->assertSame('', trim($this->getErrorOutput()));
 
+    $this->drush('bcg:fields', [], ['bundle' => 'missing', 'format' => 'table']);
+    $this->assertStringContainsString('Entity type', $this->getOutput());
+    $this->assertStringNotContainsString('<info>', $this->getOutput());
+    $this->drush('bcg:fields', [], ['bundle' => 'missing', 'format' => 'json']);
+    $this->assertSame('[]', $this->getOutput());
+
     $this->drush('bcg:coverage', [], ['entity-type' => 'missing'], NULL, NULL, 1);
     $this->assertSame('[error] Entity type missing does not exist.', $this->getOutput());
   }
