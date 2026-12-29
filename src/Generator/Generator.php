@@ -149,7 +149,8 @@ final readonly class Generator {
    * Checks whether an existing file is the file of a produced path.
    *
    * A filesystem can match names that differ in more than letter case, such as
-   * 2 Unicode normalization forms, so the files are compared by inode.
+   * 2 Unicode normalization forms, so the files are compared by device and
+   * inode.
    *
    * @param string $absolute
    *   The absolute path of the file.
@@ -159,15 +160,17 @@ final readonly class Generator {
    *   The produced paths relative to the module directory, as keys.
    */
   protected function isProducedFile(string $absolute, string $directory, array $produced): bool {
-    $inode = fileinode($absolute);
+    $stat = stat($absolute);
 
     // A filesystem without inodes reports 0 for every file.
-    if ($inode === FALSE || $inode === 0) {
+    if ($stat === FALSE || $stat['ino'] === 0) {
       return FALSE;
     }
 
     foreach (array_keys($produced) as $path) {
-      if (is_file($directory . '/' . $path) && fileinode($directory . '/' . $path) === $inode) {
+      $other = is_file($directory . '/' . $path) ? stat($directory . '/' . $path) : FALSE;
+
+      if ($other !== FALSE && $other['ino'] === $stat['ino'] && $other['dev'] === $stat['dev']) {
         return TRUE;
       }
     }
