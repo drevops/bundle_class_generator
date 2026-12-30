@@ -21,6 +21,7 @@ use Drupal\bcg_fixture_upstream\Entity\Node\TagsFieldTrait;
 use Drupal\bcg_fixture_upstream\Entity\SubtitleFieldInterface;
 use Drupal\bundle_class_generator\Analysis\AccessorInfo;
 use Drupal\bundle_class_generator\Analysis\ClassInspector;
+use Drupal\bundle_class_generator\Registry\EntityTypeException;
 use Drupal\node\Entity\Node;
 use Drupal\node\NodeInterface as CoreNodeInterface;
 use Drupal\Tests\bundle_class_generator\Unit\Fixtures\FixtureRoot;
@@ -99,7 +100,34 @@ class ClassInspectorTest extends UnitTestCase {
     ];
     yield 'bundle filter' => [['node'], ['fx_story', 'fx_plain', 'fx_missing'], ['node' => ['fx_story' => SiteStory::class]]];
     yield 'entity type without bundle classes' => [['media'], [], []];
-    yield 'unknown entity type' => [['[TEST] unknown'], [], []];
+  }
+
+  /**
+   * Tests a listed entity type that does not exist is an error.
+   *
+   * @param list<string> $entity_type_ids
+   *   The entity types.
+   * @param list<string> $bundles
+   *   The bundles.
+   */
+  #[DataProvider('dataProviderBundleClassesUnknownEntityType')]
+  public function testBundleClassesUnknownEntityType(array $entity_type_ids, array $bundles): void {
+    $inspector = $this->createInspector(self::BUNDLE_INFO);
+
+    $this->expectException(EntityTypeException::class);
+    $this->expectExceptionMessage('Entity type missing does not exist.');
+
+    $inspector->bundleClasses($entity_type_ids, $bundles);
+  }
+
+  /**
+   * Data provider for testBundleClassesUnknownEntityType.
+   */
+  public static function dataProviderBundleClassesUnknownEntityType(): \Iterator {
+    yield 'only entity type' => [['missing'], []];
+    yield 'after a known entity type' => [['node', 'missing'], []];
+    yield 'before a known entity type' => [['missing', 'node'], []];
+    yield 'with a bundle filter' => [['missing'], ['fx_story']];
   }
 
   /**
@@ -135,7 +163,7 @@ class ClassInspectorTest extends UnitTestCase {
   #[DataProvider('dataProviderIsInspected')]
   public function testIsInspected(string $name, bool $drupal_root, bool $expected): void {
     $inspector = $this->createInspector();
-    $inspector = $drupal_root ? new ClassInspector($this->createBundleInfo([]), $this->root) : $inspector;
+    $inspector = $drupal_root ? new ClassInspector($this->createBundleInfo([]), $this->root, $this->createKnownTypesResolver([])) : $inspector;
 
     $this->assertSame($expected, $inspector->isInspected($name));
   }

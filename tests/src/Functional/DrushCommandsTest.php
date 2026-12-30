@@ -182,6 +182,11 @@ class DrushCommandsTest extends BrowserTestBase {
     $this->drush('php:eval', ['$node = ' . Node::class . '::create(["type" => "event", "title" => "Launch"]); $node->setSubtitle("Q3")->setVenue("Town hall")->save(); $loaded = ' . Node::class . '::load($node->id()); print get_class($loaded) . "|" . ($loaded instanceof \Drupal\yoursite_entity\Entity\Node\SubtitleFieldInterface ? $loaded->getSubtitle() : "") . "|" . $loaded->getVenue();']);
     $this->assertSame('Drupal\yoursite_entity\Entity\Node\Event|Q3|Town hall', $this->getOutput());
 
+    foreach (['bcg:diagram' => [], 'bcg:migration' => ['yoursite_entity']] as $command => $arguments) {
+      $this->drush($command, $arguments, ['entity-type' => 'missing'], NULL, NULL, 1);
+      $this->assertSame('[error] Entity type missing does not exist.', $this->getOutput(), $command);
+    }
+
     $this->assertPassesLinters(dirname($this->moduleDirectory));
   }
 

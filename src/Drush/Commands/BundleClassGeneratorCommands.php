@@ -533,7 +533,13 @@ final class BundleClassGeneratorCommands extends DrushCommands {
     }
 
     $entity_types = $this->entityTypes($options['entity-type']);
-    $diagram = $this->diagramBuilder->render($entity_types, $this->list($options['bundle']), $this->list($options['module']), (bool) $options['methods'], (string) $options['format']);
+
+    try {
+      $diagram = $this->diagramBuilder->render($entity_types, $this->list($options['bundle']), $this->list($options['module']), (bool) $options['methods'], (string) $options['format']);
+    }
+    catch (EntityTypeException $exception) {
+      return $this->failure([$exception->getMessage()]);
+    }
 
     if ($options['output'] === NULL) {
       $this->print($diagram);

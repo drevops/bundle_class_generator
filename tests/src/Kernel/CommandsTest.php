@@ -912,6 +912,58 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
   }
 
   /**
+   * Tests the diagram and migration commands reject an unknown entity type.
+   */
+  #[DataProvider('dataProviderReportUnknownEntityType')]
+  public function testReportUnknownEntityType(string $entity_type, string $expected): void {
+    $command = $this->command();
+    $options = ['entity-type' => $entity_type, 'bundle' => NULL];
+    $file = $this->scratch . '/diagram.txt';
+
+    foreach ([NULL, $file] as $output) {
+      $this->assertSame(1, $command->diagram($options + ['format' => 'ascii', 'module' => NULL, 'methods' => FALSE, 'output' => $output]));
+      $this->assertSame($expected, $this->buffer->fetch());
+    }
+
+    $this->assertFileDoesNotExist($file);
+
+    $this->assertSame(1, $command->migrationReport('bcg_test_generated', $options + ['format' => 'table']));
+    $this->assertSame($expected, $this->buffer->fetch());
+  }
+
+  /**
+   * Data provider for testReportUnknownEntityType.
+   */
+  public static function dataProviderReportUnknownEntityType(): \Iterator {
+    yield 'only entity type' => ['missing', "[error] Entity type missing does not exist.\n"];
+    yield 'after a known entity type' => ['node,missing', "[error] Entity type missing does not exist.\n"];
+    yield 'control character' => ["missing\e[2K", "[error] Entity type missing\u{FFFD}[2K does not exist.\n"];
+  }
+
+  /**
+   * Tests an existing entity type without bundle classes is not an error.
+   */
+  #[DataProvider('dataProviderReportWithoutBundleClasses')]
+  public function testReportWithoutBundleClasses(string $entity_type): void {
+    $command = $this->command();
+    $options = ['entity-type' => $entity_type, 'bundle' => NULL];
+
+    $this->assertSame(0, $command->diagram($options + ['format' => 'ascii', 'module' => NULL, 'methods' => FALSE, 'output' => NULL]));
+    $this->assertSame('', $this->buffer->fetch());
+
+    $this->assertSame(0, $command->migrationReport('bcg_test_generated', $options + ['format' => 'table']));
+    $this->assertSame("No bundle is claimed by a class other than the generated one.\n", $this->buffer->fetch());
+  }
+
+  /**
+   * Data provider for testReportWithoutBundleClasses.
+   */
+  public static function dataProviderReportWithoutBundleClasses(): \Iterator {
+    yield 'content entity type' => ['user'];
+    yield 'config entity type' => ['node_type'];
+  }
+
+  /**
    * Creates the command with a fresh output buffer.
    */
   protected function command(): BundleClassGeneratorCommands {
