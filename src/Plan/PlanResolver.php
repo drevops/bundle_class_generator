@@ -132,12 +132,16 @@ final class PlanResolver {
   }
 
   /**
-   * Records an error when a bundle class shares a name with another class.
+   * Records an error when a bundle class name is invalid or already taken.
    *
-   * The other class is a bundle class of the same entity type, or the base
-   * class or interface the lowest layer listing the entity type generates.
-   * Both would be written to 1 file. PHP compares class names
-   * case-insensitively.
+   * PHP must be able to declare the name, and the name must differ from:
+   * - The other bundle classes the layer generates for the entity type.
+   * - The base class and interface of the entity type, when the layer is the
+   *   lowest one listing the entity type and so generates them.
+   * - The trait of each concept the layer maps to the entity type, and the
+   *   interface of each such concept scoped to the entity type.
+   *
+   * PHP compares class names case-insensitively, so letter case is ignored.
    *
    * @param \Drupal\bundle_class_generator\Plan\Layer $layer
    *   The layer.
