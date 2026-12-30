@@ -15,6 +15,7 @@ use Drupal\bcg_fixture_upstream\Entity\Node\Story;
 use Drupal\bundle_class_generator\Analysis\ClassInspector;
 use Drupal\bundle_class_generator\Analysis\MigrationReport;
 use Drupal\bundle_class_generator\Plan\PlanException;
+use Drupal\bundle_class_generator\Registry\EntityTypeException;
 use Drupal\bundle_class_generator\Registry\EntityTypeInfo;
 use Drupal\bundle_class_generator\Registry\EntityTypeResolverInterface;
 use Drupal\Tests\bundle_class_generator\Unit\Fixtures\FixtureRoot;
@@ -129,7 +130,7 @@ class MigrationReportTest extends UnitTestCase {
   public function testBuildWithoutCoreAncestor(): void {
     // Prepare.
     FixtureRoot::register();
-    $inspector = new ClassInspector($this->createBundleInfo(['node' => ['fx_story' => ['class' => LegacyStory::class]]]), '/[TEST] elsewhere');
+    $inspector = new ClassInspector($this->createBundleInfo(['node' => ['fx_story' => ['class' => LegacyStory::class]]]), '/[TEST] elsewhere', $this->createKnownTypesResolver(['node']));
     $report = new MigrationReport($inspector, $this->createManifestRepository(), FixtureRoot::path(), $this->createResolver());
 
     // Act.
@@ -152,6 +153,21 @@ class MigrationReportTest extends UnitTestCase {
 
     // Act.
     $report->build('bcg_fixture_ids', ['node'], []);
+  }
+
+  /**
+   * Tests a listed entity type that does not exist.
+   */
+  public function testBuildUnknownEntityType(): void {
+    // Prepare.
+    $report = $this->createReport(['fx_story' => LegacyStory::class]);
+
+    // Assert.
+    $this->expectException(EntityTypeException::class);
+    $this->expectExceptionMessage('Entity type missing does not exist.');
+
+    // Act.
+    $report->build('bcg_fixture_upstream', ['node', 'missing'], []);
   }
 
   /**

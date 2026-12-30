@@ -4,8 +4,13 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\bundle_class_generator\Unit\Fixtures;
 
+use BcgCore\CoreEntity;
+use BcgCore\CoreEntityInterface;
 use Drupal\bundle_class_generator\Analysis\ClassInspector;
 use Drupal\bundle_class_generator\Manifest\ManifestRepository;
+use Drupal\bundle_class_generator\Registry\EntityTypeException;
+use Drupal\bundle_class_generator\Registry\EntityTypeInfo;
+use Drupal\bundle_class_generator\Registry\EntityTypeResolverInterface;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
 use Drupal\Core\Extension\ModuleExtensionList;
@@ -38,7 +43,20 @@ trait InspectorTrait {
   protected function createInspector(array $bundle_info = []): ClassInspector {
     FixtureRoot::register();
 
-    return new ClassInspector($this->createBundleInfo($bundle_info), FixtureRoot::path());
+    return new ClassInspector($this->createBundleInfo($bundle_info), FixtureRoot::path(), $this->createKnownTypesResolver(array_keys($bundle_info)));
+  }
+
+  /**
+   * Creates a resolver that throws for every entity type it does not know.
+   *
+   * @param list<string> $entity_type_ids
+   *   The entity types that exist.
+   */
+  protected function createKnownTypesResolver(array $entity_type_ids): EntityTypeResolverInterface {
+    $resolver = $this->createMock(EntityTypeResolverInterface::class);
+    $resolver->method('entityType')->willReturnCallback(static fn(string $entity_type_id): EntityTypeInfo => in_array($entity_type_id, $entity_type_ids, TRUE) ? new EntityTypeInfo($entity_type_id, 'Node', CoreEntity::class, '[TEST] item', '[TEST] type', '', CoreEntityInterface::class) : throw new EntityTypeException(sprintf('Entity type %s does not exist.', $entity_type_id)));
+
+    return $resolver;
   }
 
   /**

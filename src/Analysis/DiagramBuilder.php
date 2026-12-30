@@ -17,7 +17,7 @@ final readonly class DiagramBuilder {
    * Renders the diagram of the bundle classes of some entity types.
    *
    * @param list<string> $entity_type_ids
-   *   The entity types.
+   *   The entity types, or an empty list for every entity type.
    * @param list<string> $bundles
    *   Bundles to keep, or an empty list for every bundle.
    * @param list<string> $modules
@@ -27,6 +27,9 @@ final readonly class DiagramBuilder {
    *   Whether to list each class's methods.
    * @param string $format
    *   The format: 'ascii' or 'mermaid'.
+   *
+   * @throws \Drupal\bundle_class_generator\Registry\EntityTypeException
+   *   When a listed entity type does not exist.
    */
   public function render(array $entity_type_ids, array $bundles, array $modules, bool $methods, string $format): string {
     $nodes = [];

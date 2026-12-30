@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\bundle_class_generator\Analysis;
 
+use Drupal\bundle_class_generator\Registry\EntityTypeResolverInterface;
 use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
 
 /**
@@ -25,6 +26,7 @@ final class ClassInspector {
   public function __construct(
     protected readonly EntityTypeBundleInfoInterface $entityTypeBundleInfo,
     protected readonly string $root,
+    protected readonly EntityTypeResolverInterface $entityTypeResolver,
     protected readonly FieldReadParser $fieldReadParser = new FieldReadParser(),
   ) {}
 
@@ -39,8 +41,17 @@ final class ClassInspector {
    * @return array<string, array<string, class-string>>
    *   The classes, keyed by entity type ID and bundle, both sorted. Bundles
    *   without a bundle class are left out.
+   *
+   * @throws \Drupal\bundle_class_generator\Registry\EntityTypeException
+   *   When a listed entity type does not exist.
    */
   public function bundleClasses(array $entity_type_ids, array $bundles = []): array {
+    // Bundle info is empty both for an unknown entity type and for one without
+    // bundles.
+    foreach ($entity_type_ids as $entity_type_id) {
+      $this->entityTypeResolver->entityType($entity_type_id);
+    }
+
     $classes = [];
     $entity_type_ids = $entity_type_ids === [] ? array_map(strval(...), array_keys($this->entityTypeBundleInfo->getAllBundleInfo())) : $entity_type_ids;
 

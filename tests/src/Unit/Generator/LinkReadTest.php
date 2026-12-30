@@ -237,9 +237,10 @@ class LinkReadTest extends UnitTestCase {
    * Creates a migration report over the scratch root.
    */
   protected function report(ManifestRepository $repository): MigrationReport {
-    $inspector = new ClassInspector($this->createMock(EntityTypeBundleInfoInterface::class), $this->scratch . '/root');
+    $resolver = $this->createMock(EntityTypeResolverInterface::class);
+    $inspector = new ClassInspector($this->createMock(EntityTypeBundleInfoInterface::class), $this->scratch . '/root', $resolver);
 
-    return new MigrationReport($inspector, $repository, $this->scratch . '/root', $this->createMock(EntityTypeResolverInterface::class));
+    return new MigrationReport($inspector, $repository, $this->scratch . '/root', $resolver);
   }
 
 }
