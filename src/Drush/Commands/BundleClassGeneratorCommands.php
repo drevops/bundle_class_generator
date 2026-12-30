@@ -63,7 +63,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
    */
   #[CLI\Command(name: 'bundle-class-generator:fields', aliases: ['bcg:fields'])]
   #[CLI\Option(name: 'source', description: 'Where to read fields from: site (active configuration) or dir (field.storage and field.field YAML).')]
-  #[CLI\Option(name: 'dir', description: 'Config directory to read when --source=dir.')]
+  #[CLI\Option(name: 'dir', description: 'Config directory to read. Required with --source=dir.')]
   #[CLI\Option(name: 'entity-type', description: 'Limit to these entity types, comma separated.')]
   #[CLI\Option(name: 'bundle', description: 'Limit to these bundles, comma separated.')]
   #[CLI\Option(name: 'exclude', description: 'Skip these fields, comma separated. Accepts wildcards, such as field_n_metatags*.')]
@@ -94,7 +94,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
       'format' => 'table',
     ],
   ): LiteralRows|int {
-    $error = $this->invalidOption('source', $options['source'], [Layer::SOURCE_SITE, Layer::SOURCE_DIR]);
+    $error = $this->invalidOption('source', $options['source'], [Layer::SOURCE_SITE, Layer::SOURCE_DIR]) ?? $this->missingDirectory($options['source'], $options['dir']);
 
     if ($error !== NULL) {
       return $this->failure([$error], $this->errorOutput());
@@ -450,7 +450,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
    */
   #[CLI\Command(name: 'bundle-class-generator:coverage', aliases: ['bcg:coverage'])]
   #[CLI\Option(name: 'source', description: 'Fields to check against: site or dir.')]
-  #[CLI\Option(name: 'dir', description: 'Config directory when --source=dir.')]
+  #[CLI\Option(name: 'dir', description: 'Config directory to read. Required with --source=dir.')]
   #[CLI\Option(name: 'module', description: 'Limit the per-module section to these modules, comma separated. The combined section always covers every module.')]
   #[CLI\Option(name: 'entity-type', description: 'Limit to these entity types, comma separated.')]
   #[CLI\Option(name: 'bundle', description: 'Limit to these bundles, comma separated.')]
@@ -479,6 +479,7 @@ final class BundleClassGeneratorCommands extends DrushCommands {
     $show = (string) $options['show'];
     $errors = array_values(array_filter([
       $this->invalidOption('source', $options['source'], [Layer::SOURCE_SITE, Layer::SOURCE_DIR]),
+      $this->missingDirectory($options['source'], $options['dir']),
       $this->invalidOption('show', $show, CoverageReport::SHOW),
       $this->invalidOption('format', $options['format'], ['table', 'json', 'markdown']),
     ]));
@@ -624,6 +625,21 @@ final class BundleClassGeneratorCommands extends DrushCommands {
    */
   protected function invalidOption(string $name, mixed $value, array $accepted): ?string {
     return is_string($value) && in_array($value, $accepted, TRUE) ? NULL : sprintf('--%s is "%s". Use %s.', $name, $this->printable((string) $value), implode(', ', $accepted));
+  }
+
+  /**
+   * Builds the error for a directory source without a directory.
+   *
+   * @param mixed $source
+   *   The value of the --source option.
+   * @param mixed $directory
+   *   The value of the --dir option.
+   *
+   * @return string|null
+   *   The error, or NULL when the source needs no directory or has one.
+   */
+  protected function missingDirectory(mixed $source, mixed $directory): ?string {
+    return $source === Layer::SOURCE_DIR && (string) $directory === '' ? '--source=dir needs --dir. Name the config directory to read.' : NULL;
   }
 
   /**
