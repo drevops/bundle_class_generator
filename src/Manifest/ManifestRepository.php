@@ -174,7 +174,7 @@ final class ManifestRepository {
    */
   public function plan(array $manifests): Plan {
     if ($manifests === []) {
-      throw new PlanException([sprintf('No module has a %s. Run "drush bcg:plan MODULE" to create one, or "drush bcg:export MODULE" for a module that holds bundle classes.', Manifest::FILENAME)]);
+      throw self::noManifests();
     }
 
     $schemes = array_unique(array_map(static fn(Manifest $manifest): string => $manifest->scheme(), $manifests));
@@ -186,6 +186,13 @@ final class ManifestRepository {
     $layers = array_values(array_map(static fn(Manifest $manifest): array => $manifest->layer(), $manifests));
 
     return $this->planLoader->fromArray(['scheme' => reset($schemes), 'layers' => $layers]);
+  }
+
+  /**
+   * Creates the exception for a project without manifests.
+   */
+  public static function noManifests(): PlanException {
+    return new PlanException([sprintf('No module has a %s. Run "drush bcg:plan MODULE" to create one, or "drush bcg:export MODULE" for a module that holds bundle classes.', Manifest::FILENAME)]);
   }
 
   /**
