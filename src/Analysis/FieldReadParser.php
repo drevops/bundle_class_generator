@@ -20,7 +20,7 @@ use PhpParser\ParserFactory;
 /**
  * Finds the fields a piece of code reads or writes.
  *
- * It recognises a method call whose first argument is a string literal, such
+ * It recognizes a method call whose first argument is a string literal, such
  * as get('field_x'), set('field_x', ...), hasField('field_x') or the typed
  * readers, and a property fetch of a field_ name, such as $node->field_x.
  * Nullsafe calls and fetches count the same way. Callers keep only the names
@@ -107,18 +107,30 @@ final class FieldReadParser {
   protected function find(string $code, string $methods, bool $fetches, bool $direct = FALSE): array {
     $names = [];
 
-    foreach ($this->nodes($code, static fn(Node $node): bool => $node instanceof MethodCall || $node instanceof NullsafeMethodCall || $node instanceof PropertyFetch || $node instanceof NullsafePropertyFetch) as $node) {
-      $receiver = $node instanceof MethodCall || $node instanceof NullsafeMethodCall || $node instanceof PropertyFetch || $node instanceof NullsafePropertyFetch ? $node->var : NULL;
-
-      if ($direct && (!$receiver instanceof Variable || $receiver->name !== 'this')) {
+    foreach ($this->nodes($code, static fn(Node $node): bool => TRUE) as $node) {
+      if (!$node instanceof MethodCall && !$node instanceof NullsafeMethodCall && !$node instanceof PropertyFetch && !$node instanceof NullsafePropertyFetch) {
         continue;
       }
 
-      $name = match (TRUE) {
-        ($node instanceof MethodCall || $node instanceof NullsafeMethodCall) && !$node->isPartialFunctionApplication() && $node->name instanceof Identifier && preg_match($methods, $node->name->toString()) === 1 && ($node->getArgs()[0]->value ?? NULL) instanceof String_ => $node->getArgs()[0]->value->value,
-        $fetches && ($node instanceof PropertyFetch || $node instanceof NullsafePropertyFetch) && $node->name instanceof Identifier && str_starts_with($node->name->toString(), 'field_') => $node->name->toString(),
-        default => NULL,
-      };
+      if (!$node->name instanceof Identifier) {
+        continue;
+      }
+
+      if ($direct && (!$node->var instanceof Variable || $node->var->name !== 'this')) {
+        continue;
+      }
+
+      $member = $node->name->toString();
+      $is_call = $node instanceof MethodCall || $node instanceof NullsafeMethodCall;
+      $name = NULL;
+
+      if ($is_call && !$node->isPartialFunctionApplication() && preg_match($methods, $member) === 1) {
+        $argument = $node->getArgs()[0]->value ?? NULL;
+        $name = $argument instanceof String_ ? $argument->value : NULL;
+      }
+      elseif (!$is_call && $fetches && str_starts_with($member, 'field_')) {
+        $name = $member;
+      }
 
       if (is_string($name) && preg_match('/^[a-z][a-z0-9_]*$/', $name) === 1) {
         $names[$name] = TRUE;
