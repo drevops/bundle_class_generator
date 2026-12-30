@@ -95,7 +95,6 @@ puppeteer
 pushd
 qrcode
 qrencode
-recognises
 rector
 renovatebot
 ruleset
