@@ -58,14 +58,26 @@ class PlanRunnerTest extends UnitTestCase {
 
   /**
    * Tests a check without manifests fails instead of reporting no changes.
+   *
+   * @param list<string> $modules
+   *   The modules to compare.
    */
-  public function testCompareWithoutManifests(): void {
+  #[DataProvider('dataProviderCompareWithoutManifests')]
+  public function testCompareWithoutManifests(array $modules): void {
     // Assert.
     $this->expectException(PlanException::class);
     $this->expectExceptionMessage('No module has a bundle_class_generator.manifest.yml. Run "drush bcg:plan MODULE" to create one, or "drush bcg:export MODULE" for a module that holds bundle classes.');
 
     // Act.
-    $this->createRunner()->compare();
+    $this->createRunner()->compare($modules);
+  }
+
+  /**
+   * Data provider for testCompareWithoutManifests.
+   */
+  public static function dataProviderCompareWithoutManifests(): \Iterator {
+    yield 'every module' => [[]];
+    yield 'a named module' => [['site_entity']];
   }
 
   /**
@@ -173,6 +185,35 @@ class PlanRunnerTest extends UnitTestCase {
     yield 'existing manifest' => [TRUE, 'site', 'Module site already has a bundle_class_generator.manifest.yml. Edit its plan section, or add --force to replace it with a new draft.'];
     yield 'unreadable upstream source' => [FALSE, 'site', '[TEST] Cannot read the source.'];
     yield 'unreadable source' => [FALSE, 'upstream_free', '[TEST] Cannot read the source.'];
+  }
+
+  /**
+   * Tests the problems that stop an export before it reads the code.
+   *
+   * @param string $module
+   *   The module to export.
+   * @param string $message
+   *   The expected error.
+   */
+  #[DataProvider('dataProviderExportErrors')]
+  public function testExportErrors(string $module, string $message): void {
+    // Prepare.
+    $runner = $this->createRunner($this->draftProject(TRUE), 'vfs://root');
+
+    // Assert.
+    $this->expectException(PlanException::class);
+    $this->expectExceptionMessage($message);
+
+    // Act.
+    $runner->export($module, []);
+  }
+
+  /**
+   * Data provider for testExportErrors.
+   */
+  public static function dataProviderExportErrors(): \Iterator {
+    yield 'unknown module' => ['missing', 'Module missing does not exist.'];
+    yield 'existing manifest' => ['site', 'Module site already has a bundle_class_generator.manifest.yml. Edit its plan section, or add --force to rebuild it from the code.'];
   }
 
   /**

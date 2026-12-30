@@ -137,7 +137,7 @@ final readonly class PlanRunner {
     $chains = array_values(array_filter($this->manifestRepository->chains(), static fn(array $chain): bool => $modules === [] || array_intersect($modules, array_keys($chain)) !== []));
 
     if ($chains === []) {
-      throw new PlanException([sprintf('No module has a %s. Run "drush bcg:plan MODULE" to create one, or "drush bcg:export MODULE" for a module that holds bundle classes.', Manifest::FILENAME)]);
+      throw ManifestRepository::noManifests();
     }
 
     return $chains;
@@ -191,28 +191,14 @@ final readonly class PlanRunner {
    *   directory, the manifest included, passes through a symbolic link.
    */
   public function export(string $module, array $settings, bool $force = FALSE): FileResult {
-    if (!$this->moduleExtensionList->exists($module)) {
-      throw new PlanException([sprintf('Module %s does not exist.', $module)]);
-    }
-
-    $manifests = $this->manifests($force ? [$module] : []);
+    $manifests = $this->replaceable($module, $force, 'rebuild it from the code');
     $previous = $manifests[$module] ?? NULL;
-
-    if ($previous instanceof Manifest && !$force) {
-      throw new PlanException([sprintf('Module %s already has a %s. Edit its plan section, or add --force to rebuild it from the code.', $module, Manifest::FILENAME)]);
-    }
-
     $directory = $this->modulePath($module);
     $layer = $this->planExporter->layer($module, $directory, $settings);
     $layer_module = $layer['module'];
     unset($layer['module']);
     $manifests[$module] = new Manifest((string) $layer_module, $directory, ['scheme' => ConceptTraitScheme::ID] + $layer);
-    $chain = [];
-
-    foreach ($this->manifestRepository->arrange($manifests) as $candidate) {
-      $chain = isset($candidate[$module]) ? $candidate : $chain;
-    }
-
+    $chain = $this->chainOf($manifests, $module);
     $plan = $this->manifestRepository->plan($chain);
     $scheme = $this->scheme($plan);
     $files = array_values(array_filter($scheme->files($this->resolve($plan)), static fn(GeneratedFile $file): bool => $file->module === $module));
@@ -254,28 +240,14 @@ final readonly class PlanRunner {
    *   When the manifest file is a symbolic link.
    */
   public function draft(string $module, array $settings, bool $force = FALSE): array {
-    if (!$this->moduleExtensionList->exists($module)) {
-      throw new PlanException([sprintf('Module %s does not exist.', $module)]);
-    }
-
-    $manifests = $this->manifests($force ? [$module] : []);
+    $manifests = $this->replaceable($module, $force, 'replace it with a new draft');
     $previous = $manifests[$module] ?? NULL;
-
-    if ($previous instanceof Manifest && !$force) {
-      throw new PlanException([sprintf('Module %s already has a %s. Edit its plan section, or add --force to replace it with a new draft.', $module, Manifest::FILENAME)]);
-    }
-
     $directory = $this->modulePath($module);
     $source_dir = is_string($settings['source_dir'] ?? NULL) && $settings['source_dir'] !== '' ? $settings['source_dir'] : NULL;
     $entity_type_ids = is_array($settings['entity_types'] ?? NULL) ? array_values(array_map(strval(...), $settings['entity_types'])) : [];
     $placeholder = ['scheme' => ConceptTraitScheme::ID, 'entity_types' => array_fill_keys($entity_type_ids, [])];
     $manifests[$module] = new Manifest($module, $directory, $placeholder);
-    $chain = [];
-
-    foreach ($this->manifestRepository->arrange($manifests) as $candidate) {
-      $chain = isset($candidate[$module]) ? $candidate : $chain;
-    }
-
+    $chain = $this->chainOf($manifests, $module);
     [$owned, $lower_concepts, $lower_methods] = $this->lowerNames(array_slice($chain, 0, (int) array_search($module, array_keys($chain), TRUE), TRUE));
 
     try {
@@ -304,6 +276,62 @@ final readonly class PlanRunner {
     $manifest = new Manifest($module, $directory, $built->plan, $built->files, $previous?->generatedAt);
 
     return ['file' => $this->manifestResult($manifest), 'errors' => $errors];
+  }
+
+  /**
+   * Reads the manifests when the manifest of 1 module can be written.
+   *
+   * @param string $module
+   *   The module.
+   * @param bool $force
+   *   Whether the module can already have a manifest, including one that is
+   *   invalid.
+   * @param string $effect
+   *   What --force does to an existing manifest, to complete the error.
+   *
+   * @return array<string, \Drupal\bundle_class_generator\Manifest\Manifest>
+   *   The manifests, keyed by module.
+   *
+   * @throws \Drupal\bundle_class_generator\Plan\PlanException
+   *   When the module does not exist, the module has a manifest and $force is
+   *   not set, or another manifest is invalid.
+   */
+  protected function replaceable(string $module, bool $force, string $effect): array {
+    if (!$this->moduleExtensionList->exists($module)) {
+      throw new PlanException([sprintf('Module %s does not exist.', $module)]);
+    }
+
+    $manifests = $this->manifests($force ? [$module] : []);
+
+    if (isset($manifests[$module]) && !$force) {
+      throw new PlanException([sprintf('Module %s already has a %s. Edit its plan section, or add --force to %s.', $module, Manifest::FILENAME, $effect)]);
+    }
+
+    return $manifests;
+  }
+
+  /**
+   * Finds the chain of layers holding a module.
+   *
+   * @param array<string, \Drupal\bundle_class_generator\Manifest\Manifest> $manifests
+   *   The manifests, keyed by module.
+   * @param string $module
+   *   The module.
+   *
+   * @return array<string, \Drupal\bundle_class_generator\Manifest\Manifest>
+   *   The manifests of the chain, upstream first.
+   *
+   * @throws \Drupal\bundle_class_generator\Plan\PlanException
+   *   When 2 layers of a chain do not depend on each other.
+   */
+  protected function chainOf(array $manifests, string $module): array {
+    $chain = [];
+
+    foreach ($this->manifestRepository->arrange($manifests) as $candidate) {
+      $chain = isset($candidate[$module]) ? $candidate : $chain;
+    }
+
+    return $chain;
   }
 
   /**
@@ -391,7 +419,7 @@ final readonly class PlanRunner {
     $manifests = $this->manifests();
 
     if ($manifests === []) {
-      throw new PlanException([sprintf('No module has a %s. Run "drush bcg:plan MODULE" to create one, or "drush bcg:export MODULE" for a module that holds bundle classes.', Manifest::FILENAME)]);
+      throw ManifestRepository::noManifests();
     }
 
     $modules = $modules === [] ? array_keys($manifests) : $modules;
