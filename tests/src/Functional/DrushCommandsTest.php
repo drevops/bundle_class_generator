@@ -274,6 +274,7 @@ class DrushCommandsTest extends BrowserTestBase {
   public function testFieldsOutput(): void {
     $errors = [
       '[error] Entity type missing does not exist.' => ['entity-type' => 'missing'],
+      '[error] --source=dir needs --dir. Name the config directory to read.' => ['source' => 'dir'],
       '[error] Cannot read the config directory ' . $this->root . '/modules/missing.' => ['source' => 'dir', 'dir' => 'modules/missing'],
     ];
 
@@ -298,6 +299,11 @@ class DrushCommandsTest extends BrowserTestBase {
 
     $this->drush('bcg:coverage', [], ['entity-type' => 'missing'], NULL, NULL, 1);
     $this->assertSame('[error] Entity type missing does not exist.', $this->getOutput());
+
+    foreach ([[], ['dir' => '']] as $options) {
+      $this->drush('bcg:coverage', [], $options + ['source' => 'dir', 'check' => NULL], NULL, NULL, 1);
+      $this->assertSame('[error] --source=dir needs --dir. Name the config directory to read.', $this->getOutput());
+    }
   }
 
   /**

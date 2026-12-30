@@ -805,6 +805,8 @@ class CommandsTest extends BundleClassGeneratorKernelTestBase {
     yield 'unknown entity type with a config directory' => [['source' => 'dir', 'dir' => self::FIXTURE_DIR, 'entity-type' => 'missing'], 'Entity type missing does not exist.'];
     yield 'control character in the entity type' => [['entity-type' => "missing\e[2K"], "Entity type missing\u{FFFD}[2K does not exist."];
     yield 'entity type that cannot hold fields' => [['entity-type' => 'node_type'], 'Entity type node_type cannot hold fields.'];
+    yield 'config directory not given' => [['source' => 'dir'], '--source=dir needs --dir. Name the config directory to read.'];
+    yield 'empty config directory option' => [['source' => 'dir', 'dir' => ''], '--source=dir needs --dir. Name the config directory to read.'];
     yield 'unreadable config directory' => [['source' => 'dir', 'dir' => 'modules/missing'], 'Cannot read the config directory %s/modules/missing.'];
   }
 
