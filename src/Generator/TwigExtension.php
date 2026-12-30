@@ -8,7 +8,7 @@ use Twig\Extension\AbstractExtension;
 use Twig\TwigFilter;
 
 /**
- * Adds the filters the generator templates use to lay out docblocks.
+ * Adds the template filters that lay out docblocks and sort import statements.
  */
 final class TwigExtension extends AbstractExtension {
 
