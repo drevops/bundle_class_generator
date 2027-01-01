@@ -34,7 +34,7 @@ final readonly class ResolvedBundle {
     public string $module,
     public Bundle $bundle,
     public string $className,
-    public ?ResolvedBundle $parent,
+    public ?self $parent,
     public array $concepts,
     public array $plain,
     public array $traits,
